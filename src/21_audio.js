@@ -23,6 +23,7 @@ G.Audio = (() => {
     buildLoops();
     A.ready = true;
     G.events.on('settings', s => { A.master.gain.setTargetAtTime(A.muted ? 0 : s.volume, ctx.currentTime, 0.05); });
+    G.events.on('wrecked', e => { if (G.Player && e.model === G.Player.dmg) A.death(); });
     G.events.on('impact', e => { if (e.self === (G.Player && G.Player.vc)) A.impact(e.strength); });
     G.events.on('carHit', e => A.impact(e.strength * 0.5, A.distGain(e.x, e.z)));
     G.events.on('explosion', e => A.explosion(e.x, e.z, e.power));
@@ -183,20 +184,41 @@ G.Audio = (() => {
   A.rocket = function () { if (!A.ready) return; tone('sawtooth', 420, 70, 0.55, 0.035); tone('triangle', 900, 200, 0.3, 0.03); };
   A.thwop = function (v = 1) { if (!A.ready) return; tone('sine', 75, 38, 0.09, 0.14 * v); };
   A.alien = function (v = 1) { if (!A.ready) return; tone('sine', 280, 950, 1.3, 0.07 * v); tone('triangle', 640, 190, 1.5, 0.05 * v, 0.25); tone('sine', 120, 60, 1.8, 0.09 * v); };
-  // radio voice: the browser's speech voice pitched down, wrapped in squelch clicks and a ring-mod buzz
+  // duck the game (music + all effects) for a while so something can be heard over it
+  A.duck = function (level, secs) {
+    if (!A.ready) return;
+    const ctx = A.ctx, t = ctx.currentTime, full = A.muted ? 0 : G.Save.settings.volume;
+    A.master.gain.cancelScheduledValues(t); A.master.gain.setTargetAtTime(full * level, t, 0.06); A.master.gain.setTargetAtTime(full, t + secs, 0.4);
+    const el = A.music.el; if (el) { const v0 = el.volume; el.volume = v0 * level; clearTimeout(A._duckT); A._duckT = setTimeout(() => A.musicVolume(), secs * 1000); }
+  };
+  // radio voice: the browser's speech voice at full volume, pitched down, wrapped in squelch clicks and
+  // a ring-mod buzz, with the game ducked underneath so it cuts through the music and engine
   A.say = function (text) {
     if (A.muted || !window.speechSynthesis) return;
     const vol = G.Save.settings.volume; if (!(vol > 0)) return;
-    if (A.ready) { tone('square', 1800, 1700, 0.05, 0.04); tone('sawtooth', 62, 60, 1.1, 0.035 * vol, 0.12); tone('square', 1500, 1400, 0.05, 0.035, 1.2); }
+    if (A.ready) { tone('square', 1800, 1700, 0.06, 0.09); tone('sawtooth', 62, 60, 1.2, 0.05, 0.12); tone('square', 1500, 1400, 0.06, 0.08, 1.3); A.duck(0.3, 1.9); }
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/!/g, '.'));
-      u.pitch = 0.2; u.rate = 0.82; u.volume = Math.min(1, vol * 1.4);
+      u.pitch = 0.2; u.rate = 0.9; u.volume = 1;
       const v = speechSynthesis.getVoices().find(v => /en[-_](GB|US)/i.test(v.lang) && /male|david|george|mark|daniel/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
       if (v) u.voice = v;
+      u.onend = () => { if (A.ready) A.musicVolume(); };
       setTimeout(() => speechSynthesis.speak(u), 120);
     } catch (e) { }
   };
+  // your car is wrecked: metal crunch, glass, a deep boom, then a falling 8-bit "game over" sting
+  A.death = function () {
+    if (!A.ready) return;
+    A.duck(0.35, 3.2);
+    burst(0.5, 2600, 200, 'lowpass', 0.9, 0.9); tone('square', 160, 55, 0.4, 0.12); tone('sine', 95, 30, 0.6, 0.9);
+    for (let k = 0; k < 6; k++) burst(0.25, 5000 + Math.random() * 3000, 2500, 'bandpass', 0.18, 4, 0.03 + k * 0.05); // glass
+    burst(2.4, 3500, 50, 'lowpass', 1.0, 0.7, 0.12); tone('sine', 55, 20, 1.8, 0.9, 0.12); // the fireball
+    const notes = [523, 392, 330, 262]; // falling arpeggio
+    notes.forEach((f, i) => { tone('square', f, f * 0.985, 0.2, 0.09, 0.85 + i * 0.2); tone('triangle', f / 2, f / 2 * 0.98, 0.22, 0.08, 0.85 + i * 0.2); });
+    tone('square', 196, 98, 1.3, 0.1, 1.7); tone('triangle', 98, 49, 1.4, 0.12, 1.7);
+  };
+  A.jump = function () { if (!A.ready) return; tone('square', 220, 520, 0.14, 0.07); burst(0.25, 900, 200, 'lowpass', 0.3, 0.8); tone('sine', 90, 50, 0.18, 0.3); };
   A.blip = function (f = 880, v = 0.045) { if (!A.ready) return; tone('square', f, f * 1.01, 0.07, v); };
   A.thump = function () { if (!A.ready) return; tone('sine', 150, 45, 0.3, 0.3); tone('square', 220, 110, 0.12, 0.04); };
   A.cash = function () { if (!A.ready) return; tone('sine', 1320, 1320, 0.09, 0.06); tone('sine', 1980, 1980, 0.16, 0.05, 0.07); };

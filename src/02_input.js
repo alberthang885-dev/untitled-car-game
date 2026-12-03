@@ -22,6 +22,7 @@ G.Input = {
     rollL: ['KeyQ'],
     rollR: ['KeyE'],
     camera: ['KeyC'],
+    jump: ['KeyF', 'KeyJ'],
     reset: ['KeyR'],
     pause: ['Escape', 'KeyP'],
     lights: ['KeyL'],
@@ -75,6 +76,7 @@ G.Input = {
         look = Math.max(look, b(10)); horn = Math.max(horn, b(11));
       }
       if (edge(3)) this._padPressed.camera = true;
+      if (edge(2)) this._padPressed.jump = true;
       if (edge(8)) this._padPressed.reset = true;
       if (edge(9)) this._padPressed.pause = true;
       if (this.menuHandler) {

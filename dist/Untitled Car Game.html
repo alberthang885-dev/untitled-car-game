@@ -583,6 +583,7 @@ G.Input = {
     rollL: ['KeyQ'],
     rollR: ['KeyE'],
     camera: ['KeyC'],
+    jump: ['KeyF', 'KeyJ'],
     reset: ['KeyR'],
     pause: ['Escape', 'KeyP'],
     lights: ['KeyL'],
@@ -636,6 +637,7 @@ G.Input = {
         look = Math.max(look, b(10)); horn = Math.max(horn, b(11));
       }
       if (edge(3)) this._padPressed.camera = true;
+      if (edge(2)) this._padPressed.jump = true;
       if (edge(8)) this._padPressed.reset = true;
       if (edge(9)) this._padPressed.pause = true;
       if (this.menuHandler) {
@@ -5872,6 +5874,24 @@ G.Player = (() => {
   };
   P.repair = function () { const vis = P.visual.root.visible; P.setCar(P.carId || P.def.id); P.visual.root.visible = vis; P.visual.blob.visible = vis; };
   // stuck? put the car back on the nearest road — no repair, no free escape button
+  // JUMP (F): a hop that also flips you back onto your wheels or pops you out of wherever you're wedged
+  P.jump = function () {
+    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
+    if ((P.jumpCd || 0) > G.time) return;
+    const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;
+    if (!vc.grounded && !wedged && !vc.flipped) return; // no double jumps in normal flight
+    P.jumpCd = G.time + 1.1;
+    const fx = Math.sin(vc.heading), fz = Math.cos(vc.heading);
+    if (vc.flipped) { // pop up and roll back over in the air
+      const r = vc.gRoll + vc.flipRoll; vc.flipped = false; vc.flipRoll = 0; vc.flipT = 0;
+      vc.grounded = true; vc.launch(9, 0); vc.roll = r; vc.rollRate = 0; vc.pitch = vc.gPitch; P.rightT = 1.1;
+    } else if (wedged) { vc.pos.y += 1.2; vc.vel.y = 9; vc.vel.x -= fx * 3; vc.vel.z -= fz * 3; }
+    else { const stuck = vc.speed < 2; vc.launch(stuck ? 10.5 : 8, 0); if (stuck) { vc.vel.x += fx * 2; vc.vel.z += fz * 2; } }
+    P.stuckT = 0;
+    G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.alpha.emit({ x: vc.pos.x + Math.cos(a) * 1.4, y: vc.pos.y + 0.1, z: vc.pos.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 3, vy: 0.6, vz: Math.sin(a) * 3, life: 0.6, size: 0.6, size1: 1.8, c0: [0.8, 0.78, 0.74, 0.5], c1: [0.6, 0.6, 0.6, 0], frame: 0, grav: -0.2 }); });
+    G.Audio && G.Audio.jump && G.Audio.jump();
+    G.events.emit('jump', { self: vc });
+  };
   P.unstick = function () {
     const n = G.City.nearestLane(P.safe ? P.safe.x : P.vc.pos.x, P.safe ? P.safe.z : P.vc.pos.z);
     P.vc.reset(n.x, G.World.groundHeight(n.x, n.z, 100, 200), n.z, n.heading);
@@ -5889,6 +5909,8 @@ G.Player = (() => {
   };
   P.fixedStep = function (dt) {
     const vc = P.vc, inp = G.Input.state;
+    // jump-to-right assist: steer the roll (and pitch) back to level while airborne, no overshoot
+    if (P.rightT > 0) { P.rightT -= dt; if (vc.grounded) P.rightT = 0; else { const er = M.wrap(vc.roll), ep = M.wrap(vc.pitch); vc.rollRate = M.clamp(-er * 9, -9, 9); vc.pitchRate = M.clamp(-ep * 6, -6, 6); } }
     if (P.enabled && !P.dmg.wrecked) {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
@@ -5928,7 +5950,7 @@ G.Player = (() => {
       if (wedged) P.stuckT = (P.stuckT || 0) + dt; else P.stuckT = Math.max(0, (P.stuckT || 0) - dt * 2);
       if (P.stuckT > 6) { P.stuckT = 0; P.dirMask = 0; P.unstick(); }
       if (vc.flipped && vc.flipT > 9) P.unstick();
-      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('A / D TO ROLL BACK OVER'); } else if (!vc.flipped) P.flipHint = false;
+      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('F TO JUMP BACK OVER  ·  A / D TO ROLL'); } else if (!vc.flipped) P.flipHint = false;
     }
     // stats
     if (P.enabled) {
@@ -8139,6 +8161,7 @@ G.Audio = (() => {
     buildLoops();
     A.ready = true;
     G.events.on('settings', s => { A.master.gain.setTargetAtTime(A.muted ? 0 : s.volume, ctx.currentTime, 0.05); });
+    G.events.on('wrecked', e => { if (G.Player && e.model === G.Player.dmg) A.death(); });
     G.events.on('impact', e => { if (e.self === (G.Player && G.Player.vc)) A.impact(e.strength); });
     G.events.on('carHit', e => A.impact(e.strength * 0.5, A.distGain(e.x, e.z)));
     G.events.on('explosion', e => A.explosion(e.x, e.z, e.power));
@@ -8299,20 +8322,41 @@ G.Audio = (() => {
   A.rocket = function () { if (!A.ready) return; tone('sawtooth', 420, 70, 0.55, 0.035); tone('triangle', 900, 200, 0.3, 0.03); };
   A.thwop = function (v = 1) { if (!A.ready) return; tone('sine', 75, 38, 0.09, 0.14 * v); };
   A.alien = function (v = 1) { if (!A.ready) return; tone('sine', 280, 950, 1.3, 0.07 * v); tone('triangle', 640, 190, 1.5, 0.05 * v, 0.25); tone('sine', 120, 60, 1.8, 0.09 * v); };
-  // radio voice: the browser's speech voice pitched down, wrapped in squelch clicks and a ring-mod buzz
+  // duck the game (music + all effects) for a while so something can be heard over it
+  A.duck = function (level, secs) {
+    if (!A.ready) return;
+    const ctx = A.ctx, t = ctx.currentTime, full = A.muted ? 0 : G.Save.settings.volume;
+    A.master.gain.cancelScheduledValues(t); A.master.gain.setTargetAtTime(full * level, t, 0.06); A.master.gain.setTargetAtTime(full, t + secs, 0.4);
+    const el = A.music.el; if (el) { const v0 = el.volume; el.volume = v0 * level; clearTimeout(A._duckT); A._duckT = setTimeout(() => A.musicVolume(), secs * 1000); }
+  };
+  // radio voice: the browser's speech voice at full volume, pitched down, wrapped in squelch clicks and
+  // a ring-mod buzz, with the game ducked underneath so it cuts through the music and engine
   A.say = function (text) {
     if (A.muted || !window.speechSynthesis) return;
     const vol = G.Save.settings.volume; if (!(vol > 0)) return;
-    if (A.ready) { tone('square', 1800, 1700, 0.05, 0.04); tone('sawtooth', 62, 60, 1.1, 0.035 * vol, 0.12); tone('square', 1500, 1400, 0.05, 0.035, 1.2); }
+    if (A.ready) { tone('square', 1800, 1700, 0.06, 0.09); tone('sawtooth', 62, 60, 1.2, 0.05, 0.12); tone('square', 1500, 1400, 0.06, 0.08, 1.3); A.duck(0.3, 1.9); }
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/!/g, '.'));
-      u.pitch = 0.2; u.rate = 0.82; u.volume = Math.min(1, vol * 1.4);
+      u.pitch = 0.2; u.rate = 0.9; u.volume = 1;
       const v = speechSynthesis.getVoices().find(v => /en[-_](GB|US)/i.test(v.lang) && /male|david|george|mark|daniel/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
       if (v) u.voice = v;
+      u.onend = () => { if (A.ready) A.musicVolume(); };
       setTimeout(() => speechSynthesis.speak(u), 120);
     } catch (e) { }
   };
+  // your car is wrecked: metal crunch, glass, a deep boom, then a falling 8-bit "game over" sting
+  A.death = function () {
+    if (!A.ready) return;
+    A.duck(0.35, 3.2);
+    burst(0.5, 2600, 200, 'lowpass', 0.9, 0.9); tone('square', 160, 55, 0.4, 0.12); tone('sine', 95, 30, 0.6, 0.9);
+    for (let k = 0; k < 6; k++) burst(0.25, 5000 + Math.random() * 3000, 2500, 'bandpass', 0.18, 4, 0.03 + k * 0.05); // glass
+    burst(2.4, 3500, 50, 'lowpass', 1.0, 0.7, 0.12); tone('sine', 55, 20, 1.8, 0.9, 0.12); // the fireball
+    const notes = [523, 392, 330, 262]; // falling arpeggio
+    notes.forEach((f, i) => { tone('square', f, f * 0.985, 0.2, 0.09, 0.85 + i * 0.2); tone('triangle', f / 2, f / 2 * 0.98, 0.22, 0.08, 0.85 + i * 0.2); });
+    tone('square', 196, 98, 1.3, 0.1, 1.7); tone('triangle', 98, 49, 1.4, 0.12, 1.7);
+  };
+  A.jump = function () { if (!A.ready) return; tone('square', 220, 520, 0.14, 0.07); burst(0.25, 900, 200, 'lowpass', 0.3, 0.8); tone('sine', 90, 50, 0.18, 0.3); };
   A.blip = function (f = 880, v = 0.045) { if (!A.ready) return; tone('square', f, f * 1.01, 0.07, v); };
   A.thump = function () { if (!A.ready) return; tone('sine', 150, 45, 0.3, 0.3); tone('square', 220, 110, 0.12, 0.04); };
   A.cash = function () { if (!A.ready) return; tone('sine', 1320, 1320, 0.09, 0.06); tone('sine', 1980, 1980, 0.16, 0.05, 0.07); };
@@ -8377,7 +8421,8 @@ G.CameraRig = (() => {
     let target = vc.heading;
     if (sp > 3 && fwd > -1) target = vc.heading + M.clamp(M.wrap(velAng - vc.heading), -0.75, 0.75) * 0.55;
     if (G.Input.state.lookBack) target += Math.PI;
-    R.yaw = R._snap ? target : M.dampAngle(R.yaw, target, vc.grounded ? 5 : 2.2, dt);
+    if (R._snap) R.yaw = target;
+    else { const ny = M.dampAngle(R.yaw, target, vc.grounded ? 5 : 2.2, dt), lim = (G.Input.state.lookBack ? 30 : 2.6) * dt; R.yaw += M.clamp(M.wrap(ny - R.yaw), -lim, lim); } // capped swing: crashes don't whip the camera round
     const far = R.mode === 1;
     let dist = (far ? 8.8 + b.L * 0.55 : 5.2 + b.L * 0.42) + Math.min(sp, 80) * 0.022;
     let hgt = (far ? 2.9 + H * 0.5 : 1.45 + H * 0.55);
@@ -8389,20 +8434,34 @@ G.CameraRig = (() => {
     let look = tmp.set(p.x + Math.sin(vc.heading) * (1.5 + Math.min(sp, 60) * 0.04), lookY, p.z + Math.cos(vc.heading) * (1.5 + Math.min(sp, 60) * 0.04));
     if (R.mode === 2) {
       const hx = p.x + Math.sin(vc.heading) * (b.L * 0.1), hz = p.z + Math.cos(vc.heading) * (b.L * 0.1);
-      R.pos.set(hx, p.y + H * 0.92 + 0.12 + vc.heave, hz);
+      R.pos.set(hx, p.y + H * 0.92 + 0.12 + vc.heave, hz); R.base = null;
       R.look.set(p.x + Math.sin(vc.heading) * 30, p.y + H * 0.8 - 1.2 - vc.pitch * 20, p.z + Math.cos(vc.heading) * 30);
     } else {
       const tx = p.x - fx * dist, tz = p.z - fz * dist, ty = p.y + hgt;
-      if (R._snap) R.pos.set(tx, ty, tz);
-      else { R.pos.x = M.damp(R.pos.x, tx, 11, dt); R.pos.z = M.damp(R.pos.z, tz, 11, dt); R.pos.y = M.damp(R.pos.y, ty, vc.grounded ? 7 : 4, dt); }
-      // keep a minimum distance (prevents the car swallowing the lens on big impacts)
-      const dx = R.pos.x - p.x, dz = R.pos.z - p.z, d = Math.hypot(dx, dz);
-      if (d < dist * 0.7) { R.pos.x = p.x + dx / (d || 1) * dist * 0.7; R.pos.z = p.z + dz / (d || 1) * dist * 0.7; }
+      // follow state lives in R.base (occlusion offsets below never feed back into it). The camera's own velocity is
+      // low-passed, so a car stopping dead in a crash makes the camera ease in instead of jolting to a halt.
+      const B = R.base || (R.base = R.pos.clone()), V = R.bvel || (R.bvel = new THREE.Vector3());
+      if (R._snap || !isFinite(B.x)) { B.set(tx, ty, tz); V.set(0, 0, 0); }
+      else {
+        const nx = M.damp(B.x, tx, 11, dt), nz = M.damp(B.z, tz, 11, dt), ny = M.damp(B.y, ty, vc.grounded ? 7 : 4, dt);
+        const k = 1 - Math.exp(-16 * dt);
+        V.x += ((nx - B.x) / dt - V.x) * k; V.y += ((ny - B.y) / dt - V.y) * k; V.z += ((nz - B.z) / dt - V.z) * k;
+        B.x += V.x * dt; B.y += V.y * dt; B.z += V.z * dt;
+      }
+      // keep a minimum distance (prevents the car swallowing the lens on big impacts) - soft, then hard
+      const dx = B.x - p.x, dz = B.z - p.z, d = Math.hypot(dx, dz) || 1, dmin = dist * 0.72;
+      if (d < dmin) { const want = Math.max(d + (dmin - d) * (1 - Math.exp(-10 * dt)), dist * 0.5); B.x = p.x + dx / d * want; B.z = p.z + dz / d * want; const vr = (V.x * dx + V.z * dz) / d; if (vr < 0) { V.x -= dx / d * vr; V.z -= dz / d * vr; } }
+      R.pos.copy(B);
       R.look.lerp(look, R._snap ? 1 : 1 - Math.exp(-14 * dt));
       // occlusion
       const t = G.World.segmentHit(R.look.x, R.look.y, R.look.z, R.pos.x, R.pos.y, R.pos.z, 2.5);
-      R.occ = M.damp(R.occ == null ? 1 : R.occ, t, t < (R.occ || 1) ? 40 : 3, dt);
-      if (R.occ < 0.999) { R.pos.x = R.look.x + (R.pos.x - R.look.x) * Math.max(0.12, R.occ - 0.04); R.pos.z = R.look.z + (R.pos.z - R.look.z) * Math.max(0.12, R.occ - 0.04); R.pos.y = R.look.y + (R.pos.y - R.look.y) * Math.max(0.3, R.occ); }
+      R.occ = M.damp(R.occ == null ? 1 : R.occ, t, t < (R.occ || 1) ? 14 : 3, dt);
+      // a wall in the way: ease in a little and rise up to look over it, instead of snapping into the car
+      if (R.occ < 0.999) { const k = Math.max(0.45, R.occ); R.pos.x = R.look.x + (R.pos.x - R.look.x) * k; R.pos.z = R.look.z + (R.pos.z - R.look.z) * k; R.pos.y += (1 - R.occ) * 4.5; }
+      // backed right up against a wall: the eased pull-in can still leave the lens inside it - stop short of the face (eased fast, so it doesn't jolt)
+      const t2 = G.World.segmentHit(R.look.x, R.look.y, R.look.z, R.pos.x, R.pos.y, R.pos.z, 0.6), fT = t2 < 1 ? Math.max(0.15, t2 - 0.08) : 1;
+      R.cf = R._snap || R.cf == null ? fT : M.damp(R.cf, fT, fT < R.cf ? 22 : 4, dt);
+      if (R.cf < 0.999) { const f = R.cf; R.pos.x = R.look.x + (R.pos.x - R.look.x) * f; R.pos.z = R.look.z + (R.pos.z - R.look.z) * f; R.pos.y += (1 - f) * 2; }
       const gh = G.World.groundHeight(R.pos.x, R.pos.z, R.pos.y + 0.5);
       if (R.pos.y < gh + 0.5) R.pos.y = gh + 0.5;
     }
@@ -8827,7 +8886,7 @@ G.HUD = (() => {
   };
   H.hints = function (show) {
     const h = $('hints');
-    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SPACE</b> handbrake', '<b>SHIFT</b> nitro', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
+    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SPACE</b> handbrake', '<b>SHIFT</b> nitro', '<b>F</b> jump', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
     h.classList.toggle('fade', !show);
   };
   return H;
@@ -9179,7 +9238,7 @@ G.UI = (() => {
   U.screens.controls = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
-    const rows = [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Handbrake (drift)', ['SPACE']], ['Nitro', ['SHIFT']], ['Air: pitch / spin', ['W', 'S', 'A', 'D']], ['Air: barrel roll', ['Q', 'E']], ['Horn', ['H']], ['Look back', ['B']], ['Camera', ['C']], ['Pause', ['ESC']]];
+    const rows = [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Handbrake (drift)', ['SPACE']], ['Nitro', ['SHIFT']], ['Jump / flip back / unstick', ['F']], ['Air: pitch / spin', ['W', 'S', 'A', 'D']], ['Air: barrel roll', ['Q', 'E']], ['Horn', ['H']], ['Look back', ['B']], ['Camera', ['C']], ['Pause', ['ESC']]];
     d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera, Back reset.</div>
       <div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>
       <div class="sub" style="margin-top:22px">Tip: tap the handbrake while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro refills slowly on its own.</div>`;
@@ -9758,6 +9817,7 @@ G.Game = (() => {
       if (st === 'play') {
         if (In.pressed('pause')) { Gm.pause(); In.endFrame(); return; }
         if (In.pressed('camera')) G.CameraRig.cycle();
+        if (In.pressed('jump')) G.Player.jump();
         // hit-stop freezes the world for a few frames; slow-mo stretches big moments
         let sdt = dt;
         if (Gm.hitStop > 0) { Gm.hitStop -= dt; sdt = 0.0001; } else if (Gm.slowT > 0) { Gm.slowT -= dt; sdt = dt * M.lerp(1, Gm.slowK, M.clamp01(Gm.slowT / 0.25)); }

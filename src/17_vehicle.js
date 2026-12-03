@@ -459,6 +459,24 @@ G.Player = (() => {
   };
   P.repair = function () { const vis = P.visual.root.visible; P.setCar(P.carId || P.def.id); P.visual.root.visible = vis; P.visual.blob.visible = vis; };
   // stuck? put the car back on the nearest road — no repair, no free escape button
+  // JUMP (F): a hop that also flips you back onto your wheels or pops you out of wherever you're wedged
+  P.jump = function () {
+    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
+    if ((P.jumpCd || 0) > G.time) return;
+    const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;
+    if (!vc.grounded && !wedged && !vc.flipped) return; // no double jumps in normal flight
+    P.jumpCd = G.time + 1.1;
+    const fx = Math.sin(vc.heading), fz = Math.cos(vc.heading);
+    if (vc.flipped) { // pop up and roll back over in the air
+      const r = vc.gRoll + vc.flipRoll; vc.flipped = false; vc.flipRoll = 0; vc.flipT = 0;
+      vc.grounded = true; vc.launch(9, 0); vc.roll = r; vc.rollRate = 0; vc.pitch = vc.gPitch; P.rightT = 1.1;
+    } else if (wedged) { vc.pos.y += 1.2; vc.vel.y = 9; vc.vel.x -= fx * 3; vc.vel.z -= fz * 3; }
+    else { const stuck = vc.speed < 2; vc.launch(stuck ? 10.5 : 8, 0); if (stuck) { vc.vel.x += fx * 2; vc.vel.z += fz * 2; } }
+    P.stuckT = 0;
+    G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.alpha.emit({ x: vc.pos.x + Math.cos(a) * 1.4, y: vc.pos.y + 0.1, z: vc.pos.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 3, vy: 0.6, vz: Math.sin(a) * 3, life: 0.6, size: 0.6, size1: 1.8, c0: [0.8, 0.78, 0.74, 0.5], c1: [0.6, 0.6, 0.6, 0], frame: 0, grav: -0.2 }); });
+    G.Audio && G.Audio.jump && G.Audio.jump();
+    G.events.emit('jump', { self: vc });
+  };
   P.unstick = function () {
     const n = G.City.nearestLane(P.safe ? P.safe.x : P.vc.pos.x, P.safe ? P.safe.z : P.vc.pos.z);
     P.vc.reset(n.x, G.World.groundHeight(n.x, n.z, 100, 200), n.z, n.heading);
@@ -476,6 +494,8 @@ G.Player = (() => {
   };
   P.fixedStep = function (dt) {
     const vc = P.vc, inp = G.Input.state;
+    // jump-to-right assist: steer the roll (and pitch) back to level while airborne, no overshoot
+    if (P.rightT > 0) { P.rightT -= dt; if (vc.grounded) P.rightT = 0; else { const er = M.wrap(vc.roll), ep = M.wrap(vc.pitch); vc.rollRate = M.clamp(-er * 9, -9, 9); vc.pitchRate = M.clamp(-ep * 6, -6, 6); } }
     if (P.enabled && !P.dmg.wrecked) {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
@@ -515,7 +535,7 @@ G.Player = (() => {
       if (wedged) P.stuckT = (P.stuckT || 0) + dt; else P.stuckT = Math.max(0, (P.stuckT || 0) - dt * 2);
       if (P.stuckT > 6) { P.stuckT = 0; P.dirMask = 0; P.unstick(); }
       if (vc.flipped && vc.flipT > 9) P.unstick();
-      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('A / D TO ROLL BACK OVER'); } else if (!vc.flipped) P.flipHint = false;
+      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('F TO JUMP BACK OVER  ·  A / D TO ROLL'); } else if (!vc.flipped) P.flipHint = false;
     }
     // stats
     if (P.enabled) {

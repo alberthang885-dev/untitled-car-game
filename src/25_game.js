@@ -168,6 +168,7 @@ G.Game = (() => {
       if (st === 'play') {
         if (In.pressed('pause')) { Gm.pause(); In.endFrame(); return; }
         if (In.pressed('camera')) G.CameraRig.cycle();
+        if (In.pressed('jump')) G.Player.jump();
         // hit-stop freezes the world for a few frames; slow-mo stretches big moments
         let sdt = dt;
         if (Gm.hitStop > 0) { Gm.hitStop -= dt; sdt = 0.0001; } else if (Gm.slowT > 0) { Gm.slowT -= dt; sdt = dt * M.lerp(1, Gm.slowK, M.clamp01(Gm.slowT / 0.25)); }

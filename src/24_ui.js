@@ -152,7 +152,7 @@ G.UI = (() => {
   U.screens.controls = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
-    const rows = [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Handbrake (drift)', ['SPACE']], ['Nitro', ['SHIFT']], ['Air: pitch / spin', ['W', 'S', 'A', 'D']], ['Air: barrel roll', ['Q', 'E']], ['Horn', ['H']], ['Look back', ['B']], ['Camera', ['C']], ['Pause', ['ESC']]];
+    const rows = [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Handbrake (drift)', ['SPACE']], ['Nitro', ['SHIFT']], ['Jump / flip back / unstick', ['F']], ['Air: pitch / spin', ['W', 'S', 'A', 'D']], ['Air: barrel roll', ['Q', 'E']], ['Horn', ['H']], ['Look back', ['B']], ['Camera', ['C']], ['Pause', ['ESC']]];
     d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera, Back reset.</div>
       <div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>
       <div class="sub" style="margin-top:22px">Tip: tap the handbrake while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro refills slowly on its own.</div>`;
