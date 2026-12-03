@@ -686,7 +686,7 @@ G.Render = (() => {
     }`;
   const DOWN = /* glsl */`
     uniform sampler2D tSrc; uniform vec2 texel; varying vec2 vUv;
-    vec3 t(vec2 o){ return texture2D(tSrc, vUv + texel * o).rgb; }
+    vec3 t(vec2 o){ vec3 v = texture2D(tSrc, vUv + texel * o).rgb; return (any(isnan(v)) || any(isinf(v))) ? vec3(0.0) : clamp(v, 0.0, 60.0); } // one NaN pixel would grow into a black square at 1/8 res
     void main(){
       vec3 a=t(vec2(-2.,2.)), b=t(vec2(0.,2.)), c=t(vec2(2.,2.)), d=t(vec2(-2.,0.)), e=t(vec2(0.,0.)), f=t(vec2(2.,0.));
       vec3 g=t(vec2(-2.,-2.)), h=t(vec2(0.,-2.)), i=t(vec2(2.,-2.)), j=t(vec2(-1.,1.)), k=t(vec2(1.,1.)), l=t(vec2(-1.,-1.)), m=t(vec2(1.,-1.));
@@ -734,11 +734,12 @@ G.Render = (() => {
         for (int i = 1; i <= 7; i++) { float t = float(i) / 7.0; acc += texture2D(tScene, uv - dir * t * m * 0.055).rgb; wsum += 1.0; }
         col = acc / wsum;
       }
+      if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
       if (cine > 0.0) { // tilt-shift: the top and bottom of the frame drift out of focus (miniature feel)
         float tilt = smoothstep(0.3, 0.6, abs(uv.y - 0.46)) * (uv.y < 0.46 ? 1.0 : 0.0); // bottom edge only: blurring the sky smeared clouds into dark wedges
-        col = mix(col, texture2D(tBlur, uv).rgb, tilt * 0.45 * cine);
+        if (tilt > 0.0) col = mix(col, texture2D(tBlur, uv).rgb, tilt * 0.45 * cine);
       }
-      col += texture2D(tBloom, uv).rgb * bloomStrength;
+      { vec3 bl = texture2D(tBloom, uv).rgb; if (!(any(isnan(bl)) || any(isinf(bl)))) col += bl * bloomStrength; }
       col *= tint;
       vec3 hdr = col * exposure;
       col = aces(hdr);
@@ -2895,8 +2896,8 @@ G.Ground = (() => {
         rectG(2, cx - IX, cz - IZ, cx + IX, cz - PZ, CB); rectG(2, cx - IX, cz + PZ, cx + IX, cz + IZ, CB);
         rectG(2, cx - IX, cz - PZ, cx - PX, cz + PZ, CB); rectG(2, cx + PX, cz - PZ, cx + IX, cz + PZ, CB);
         rectG(7, cx - PX, cz - PZ, cx + PX, cz + PZ, D);
-        curb(cx - PX, cz - PZ, cx + PX, cz - PZ, CB, D, 0, 0, 1); curb(cx - PX, cz + PZ, cx + PX, cz + PZ, CB, D, 0, 0, -1);
-        curb(cx - PX, cz - PZ, cx - PX, cz + PZ, CB, D, 1, 0, 0); curb(cx + PX, cz - PZ, cx + PX, cz + PZ, CB, D, -1, 0, 0);
+        curb(cx - PX, cz - PZ, cx + PX, cz - PZ, CB, D, 0, 1); curb(cx - PX, cz + PZ, cx + PX, cz + PZ, CB, D, 0, -1); // (an extra 0 here gave these walls zero normals -> NaN pixels -> black squares)
+        curb(cx - PX, cz - PZ, cx - PX, cz + PZ, CB, D, 1, 0); curb(cx + PX, cz - PZ, cx + PX, cz + PZ, CB, D, -1, 0);
       } else rectG(b.kind === 'yard' ? 7 : 2, cx - IX, cz - IZ, cx + IX, cz + IZ, CB);
     curb(cx - OX, cz - OZ, cx + OX, cz - OZ, CB, 0, 0, -1); curb(cx - OX, cz + OZ, cx + OX, cz + OZ, CB, 0, 0, 1);
     curb(cx - OX, cz - OZ, cx - OX, cz + OZ, CB, 0, -1, 0); curb(cx + OX, cz - OZ, cx + OX, cz + OZ, CB, 0, 1, 0);

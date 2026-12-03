@@ -59,8 +59,8 @@ G.Ground = (() => {
         rectG(2, cx - IX, cz - IZ, cx + IX, cz - PZ, CB); rectG(2, cx - IX, cz + PZ, cx + IX, cz + IZ, CB);
         rectG(2, cx - IX, cz - PZ, cx - PX, cz + PZ, CB); rectG(2, cx + PX, cz - PZ, cx + IX, cz + PZ, CB);
         rectG(7, cx - PX, cz - PZ, cx + PX, cz + PZ, D);
-        curb(cx - PX, cz - PZ, cx + PX, cz - PZ, CB, D, 0, 0, 1); curb(cx - PX, cz + PZ, cx + PX, cz + PZ, CB, D, 0, 0, -1);
-        curb(cx - PX, cz - PZ, cx - PX, cz + PZ, CB, D, 1, 0, 0); curb(cx + PX, cz - PZ, cx + PX, cz + PZ, CB, D, -1, 0, 0);
+        curb(cx - PX, cz - PZ, cx + PX, cz - PZ, CB, D, 0, 1); curb(cx - PX, cz + PZ, cx + PX, cz + PZ, CB, D, 0, -1); // (an extra 0 here gave these walls zero normals -> NaN pixels -> black squares)
+        curb(cx - PX, cz - PZ, cx - PX, cz + PZ, CB, D, 1, 0); curb(cx + PX, cz - PZ, cx + PX, cz + PZ, CB, D, -1, 0);
       } else rectG(b.kind === 'yard' ? 7 : 2, cx - IX, cz - IZ, cx + IX, cz + IZ, CB);
     curb(cx - OX, cz - OZ, cx + OX, cz - OZ, CB, 0, 0, -1); curb(cx - OX, cz + OZ, cx + OX, cz + OZ, CB, 0, 0, 1);
     curb(cx - OX, cz - OZ, cx - OX, cz + OZ, CB, 0, -1, 0); curb(cx + OX, cz - OZ, cx + OX, cz + OZ, CB, 0, 1, 0);
