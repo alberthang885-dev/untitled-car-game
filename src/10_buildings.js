@@ -251,12 +251,12 @@ G.Buildings = (() => {
   // opt: { hMin, hMax, styles, shopP, depth: [min,max] }
   B.rowBlock = function (ctx, b, rng, opt) {
     const C = G.City, fb = ctx.fb, LX = C.LXI, LZ = C.LZI;
-    const dNS = opt.rooftop ? [14, 14] : (opt.depth || [12, 16]); // rooftop blocks: one depth, one height -> a drivable roof loop
+    // the north and south rows run back to back and meet in the middle: a solid block with no
+    // walled courtyard to fall into (rooftop blocks: one height -> one big drivable roof)
+    const dNS = [LZ, LZ];
     const sides = [
       { nx: 0, nz: -1, lim: LX, L: LZ, d: dNS }, { nx: 0, nz: 1, lim: LX, L: LZ, d: dNS },
-      { nx: -1, nz: 0, lim: LZ - dNS[1], L: LX, d: [12, 18] }, { nx: 1, nz: 0, lim: LZ - dNS[1], L: LX, d: [12, 18] },
     ];
-    if (opt.rooftop) { sides[2].d = sides[3].d = [14, 14]; }
     const floorH = 3.4;
     for (const s of sides) {
       const tx = Math.abs(s.nz), tz = Math.abs(s.nx); // tangent axis
@@ -264,7 +264,6 @@ G.Buildings = (() => {
       while (t < s.lim - 3) {
         let fw = Math.min(s.lim - t, rng.range(5.5, 10)); // narrow lots: more, smaller buildings
         if (s.lim - t - fw < 4) fw = s.lim - t;
-        if (!opt.rooftop && rng.chance(0.06) && fw > 9) { t += 3.5; continue; } // narrow alley
         const depth = rng.range(s.d[0], s.d[1]);
         const floors = opt.rooftop ? opt.rooftop.floors : Math.max(2, Math.round(rng.range(opt.hMin, opt.hMax) / floorH));
         const H = 0.15 + floors * floorH + 0.8;

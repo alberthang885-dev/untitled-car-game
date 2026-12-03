@@ -229,6 +229,30 @@ G.HUD = (() => {
     clearTimeout(H._bt); H._bt = setTimeout(() => b.classList.remove('show'), 2600);
   };
   H.big = function (msg, color) { const b = $('bigmsg'); b.textContent = msg; b.style.color = color || '#fff'; b.classList.add('show'); clearTimeout(H._bg); H._bg = setTimeout(() => b.classList.remove('show'), 2600); };
+  // comic panel that slides in from the left: a pixel-art radio operator shouting a line
+  const OP = [
+    '......HHHHHHHH......', '....HHHHHHHHHHHH....', '...HHHHHHHHHHHHHH...', '..HHHHHHhHHHHHHHHH..',
+    '..HHHHHHHHHHHHHHHH..', '..hhhhhhhhhhhhhhhh..', '..hSSSSSSSSSSSSSSh..', '...SVVVVVVSVVVVVVS..',
+    '...SVvVVVVSVvVVVVS..', '...SSVVVVSSSVVVVSS..', '...SSSSSSSsSSSSSSS..', '...SSSSSSsSSSSSSSS..',
+    '..mSSSSSSSSSSSSSSS..', '..mmSSSMMMMMMSSSS...', '...mmmSSMMMMSSSSS...', '....mmmSSSSSSSSs....',
+    '.....WSSSSSSSSsW....', '...UUUUUsssssUUUUU..', '.UUUUUUUUUUUUUUUUUU.', 'UUUuUUUUBBUUUUUuUUUU',
+    'UUUuUUUUBBUUUUUuUUUU', 'UUUuUUUUUUUUUUUuUUUU'];
+  const OPC = { H: '#4b5a2a', h: '#2f3a1a', S: '#d9a37a', s: '#a8724e', V: '#121418', v: '#6aff8a', M: '#4a1416', m: '#1c1e22', W: '#2f3a1a', U: '#56663a', u: '#38441f', B: '#e8c84a' };
+  function drawOp(cv, open) {
+    const g = cv.getContext('2d'); g.clearRect(0, 0, 20, 22);
+    OP.forEach((row, y) => { for (let x = 0; x < 20; x++) { let c = row[x] || '.'; if (c === 'M' && !open && y === 14) c = 'S'; if (c === 'M' && !open && y === 13 && (x < 8 || x > 11)) c = 'S'; if (c === '.') continue; g.fillStyle = OPC[c]; g.fillRect(x, y, 1, 1); } });
+  }
+  H.comic = function (line, sub, color = '#6aff8a', dur = 3600) {
+    let el = $('comic');
+    if (!el) { el = document.createElement('div'); el.id = 'comic'; el.innerHTML = '<div class="cface"><canvas width="20" height="22"></canvas></div><div class="cbub"><div class="cl"></div><div class="cs"></div></div>'; $('hud').appendChild(el); }
+    const cv = el.querySelector('canvas'); drawOp(cv, true);
+    const l = el.querySelector('.cl'); l.innerHTML = ''; l.appendChild(G.Pix.canvas(null, line, 4, color, '#0b0d12'));
+    const sl = el.querySelector('.cs'); sl.innerHTML = ''; if (sub) sl.appendChild(G.Pix.canvas(null, sub, 2, '#0b0d12', null));
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearInterval(H._ct); let k = 0; H._ct = setInterval(() => { k++; drawOp(cv, k < 14 && k % 2 === 0); }, 110); // mouth flaps while he talks
+    clearTimeout(H._cx); H._cx = setTimeout(() => { el.classList.remove('show'); clearInterval(H._ct); }, dur);
+    G.Audio && G.Audio.say && G.Audio.say(line);
+  };
   H.toast = function (msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(H._tt); H._tt = setTimeout(() => t.classList.remove('show'), 1600); };
   H.callout = function (title, sub, color) {
     const box = $('popups');

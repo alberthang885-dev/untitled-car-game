@@ -2,7 +2,7 @@
 // THREATS — what the wanted level escalates into. Bazooka rockets (cops from
 // level 1, the army more often, tanks fire shells): they barely scratch the
 // car but throw it high into the air. Helicopters circle overhead from level 3
-// (a military gunship joins at 6). From level 8 it is CODE GREEN: a mothership
+// (a military gunship joins at 6). From level 10 it is CODE GREEN: a mothership
 // fills the sky, saucers with alien pilots hunt you, their tractor beams lift
 // the car (and abduct pedestrians), and aliens turn up in the crowds.
 // ---------------------------------------------------------------------------
@@ -78,7 +78,9 @@ G.Threats = (() => {
     const k = 1 - d / R, up = (e.kind === 'orbital' ? 31 : e.kind === 'well' ? 34 : e.kind === 'shell' ? 27 : e.kind === 'plasma' ? 17 : 22) * (0.55 + 0.45 * k);
     vc.vel.x += dx / d * 7 * k; vc.vel.z += dz / d * 7 * k;
     if (vc.grounded) { vc.pos.y += 0.05; vc.launch(up, G.rand.range(-0.8, 0.8)); } else vc.vel.y = Math.max(vc.vel.y, up * 0.85);
-    vc.dmgModel && vc.dmgModel.hit(new THREE.Vector3(e.x, vc.pos.y + 0.3, e.z).lerp(vc.pos, 0.8), new THREE.Vector3(dx / d, 0.4, dz / d).normalize(), 2.5 + 4 * k);
+    // alien weapons actually hurt (they used to land under the damage threshold and did nothing)
+    const en = e.kind === 'orbital' ? 9 + 9 * k : e.kind === 'well' ? 9 : e.kind === 'plasma' ? 7.5 + 4 * k : 2.5 + 4 * k;
+    vc.dmgModel && vc.dmgModel.hit(new THREE.Vector3(e.x, vc.pos.y + 0.3, e.z).lerp(vc.pos, 0.8), new THREE.Vector3(dx / d, 0.4, dz / d).normalize(), en);
     return true;
   };
 
@@ -175,8 +177,7 @@ G.Threats = (() => {
     if (on) {
       if (!T.mother) { T.mother = mothership(); scene.add(T.mother.g); }
       T.mother.g.visible = true; T.mother.g.position.set(player.pos.x + 500, 620, player.pos.z - 700);
-      G.HUD && G.HUD.big && G.HUD.big('CODE GREEN', '#6aff8a');
-      G.HUD && G.HUD.toast && setTimeout(() => G.HUD.toast('THEY ARE HERE'), 1400);
+      G.HUD && G.HUD.comic && G.HUD.comic('CODE GREEN!', 'ALL UNITS - THEY ARE HERE');
       G.Game.punch && G.Game.punch({ flash: 0.85, color: [0.4, 1, 0.5], shake: 0.9, stop: 0.1 });
       G.Audio && G.Audio.alien && G.Audio.alien();
     } else if (T.mother) T.mother.g.visible = false;
@@ -239,7 +240,7 @@ G.Threats = (() => {
   }
   function alienAttack(player, W) {
     const p = player.pos, lead = (k) => [p.x + player.vel.x * k, p.z + player.vel.z * k];
-    const pick = W >= 12 ? G.rand.pick(['orbital', 'orbital', 'barrage', 'well']) : W >= 10 ? G.rand.pick(['orbital', 'barrage']) : 'orbital';
+    const pick = W >= 14 ? G.rand.pick(['orbital', 'orbital', 'barrage', 'well']) : W >= 12 ? G.rand.pick(['orbital', 'barrage']) : 'orbital';
     if (pick === 'orbital') { const [x, z] = lead(1.8); strike(x + G.rand.range(-4, 4), z + G.rand.range(-4, 4), 2.0, 1); G.HUD && G.HUD.toast && G.HUD.toast('ORBITAL STRIKE INBOUND'); }
     else if (pick === 'barrage') { for (let k = 0; k < 5; k++) { const [x, z] = lead(1.2 + k * 0.6); strike(x + G.rand.range(-6, 6), z + G.rand.range(-6, 6), 1.6 + k * 0.3, 0.6); } G.HUD && G.HUD.toast && G.HUD.toast('ORBITAL BARRAGE'); }
     else {
@@ -254,14 +255,14 @@ G.Threats = (() => {
     if (!scene) return;
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
-    const wantH = chase ? (W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (W >= 12 ? 3 : W >= 8 ? 2 : 0) : 0;
+    const wantH = chase ? (W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
     if (activeU.length < wantU) addUfo(player);
     while (activeH.length > wantH) activeH.pop().leaving = true;
     while (activeU.length > wantU) activeU.pop().leaving = true;
     codeGreen(wantU > 0, player);
-    if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { T.strikeT = W >= 12 ? G.rand.range(4, 7) : G.rand.range(6, 10); alienAttack(player, W); } } else T.strikeT = 4;
+    if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { T.strikeT = W >= 14 ? G.rand.range(4, 7) : G.rand.range(6, 10); alienAttack(player, W); } } else T.strikeT = 4;
     const fx = G.Render.fx; fx.green = M.damp(fx.green || 0, T.codeGreen ? 0.4 : 0, 1.5, dt);
     T.seen = false;
     const px = player.pos.x, py = player.pos.y, pz = player.pos.z, t = G.realTime;
@@ -307,7 +308,7 @@ G.Threats = (() => {
       T.seen = true;
       // tractor beam: lifts the car high into the air and abducts anyone underneath
       u.beamCd -= dt;
-      if (u.beamCd <= 0 && u.beamT <= 0) { u.beamT = 2.8; u.beamCd = G.rand.range(6, 9); G.Audio && G.Audio.alien && G.Audio.alien(0.5); }
+      if (u.beamCd <= 0 && u.beamT <= 0) { u.beamT = 2.2; u.beamCd = G.rand.range(6, 9); G.Audio && G.Audio.alien && G.Audio.alien(0.5); }
       if (u.beamT > 0) {
         u.beamT -= dt;
         const H = p.y - G.World.groundHeight(p.x, p.z, p.y) + 1.2; u.beam.visible = u.core.visible = true; u.beam.scale.set(6.5, 6.5, Math.max(4, H)); u.core.scale.set(2.2, 2.2, Math.max(4, H));
@@ -316,7 +317,13 @@ G.Threats = (() => {
         if (Math.hypot(px - p.x, pz - p.z) < 7 && py < p.y - 3) {
           const vc = player;
           if (vc.grounded) { vc.pos.y += 0.05; vc.launch(9, G.rand.range(-0.4, 0.4)); }
-          else { vc.vel.y = Math.min(vc.vel.y + 34 * dt, 20); vc.vel.x += (p.x - px) * 1.2 * dt; vc.vel.z += (p.z - pz) * 1.2 * dt; }
+          else {
+            vc.vel.y = Math.min(vc.vel.y + 30 * dt, 16); vc.vel.x += (p.x - px) * 0.5 * dt; vc.vel.z += (p.z - pz) * 0.5 * dt;
+            // you can still fight it: throttle/brake push you along your heading and A/D turns you, so you can steer out of the beam
+            const inp = vc.input, push = ((inp.throttle || 0) - (inp.brake || 0)) * 16 * dt;
+            vc.vel.x += Math.sin(vc.heading) * push; vc.vel.z += Math.cos(vc.heading) * push;
+            vc.heading -= (inp.steer || 0) * 1.8 * dt;
+          }
         }
       } else u.beam.visible = u.core.visible = false;
       u.fireT -= dt;

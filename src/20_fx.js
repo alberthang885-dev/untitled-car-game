@@ -93,7 +93,7 @@ G.FX = (() => {
       }
       this.geo.instanceCount = n;
       for (const a of [this.aPos, this.aVel, this.aCol, this.aMisc]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
-      this.mat.uniforms.fogColor.value.copy(G.Sky.fog.color); this.mat.uniforms.fogDensity.value = G.Sky.fog.density;
+      this.mat.uniforms.fogColor.value.copy(G.Sky.fog.color); this.mat.uniforms.fogDensity.value = 1.3 / G.Sky.fog.far;
     }
     copy(from, to) {
       const f3 = (a) => { a[to * 3] = a[from * 3]; a[to * 3 + 1] = a[from * 3 + 1]; a[to * 3 + 2] = a[from * 3 + 2]; };
@@ -133,7 +133,7 @@ G.FX = (() => {
       this.dirty = true;
     }
     update() {
-      this.mat.uniforms.uTime.value = G.time; this.mat.uniforms.fogColor.value.copy(G.Sky.fog.color); this.mat.uniforms.fogDensity.value = G.Sky.fog.density;
+      this.mat.uniforms.uTime.value = G.time; this.mat.uniforms.fogColor.value.copy(G.Sky.fog.color); this.mat.uniforms.fogDensity.value = 1.3 / G.Sky.fog.far;
       if (this.dirty) { this.aPos.needsUpdate = this.aBir.needsUpdate = this.aAlp.needsUpdate = true; this.dirty = false; }
     }
   }

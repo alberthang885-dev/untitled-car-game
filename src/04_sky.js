@@ -124,7 +124,7 @@ G.Sky = (() => {
     dome.frustumCulled = false; dome.renderOrder = -1000;
     S.dome = dome; scene.add(dome);
 
-    S.fog = new THREE.FogExp2(0x9aa8c0, 0.001);
+    S.fog = new THREE.Fog(0x9aa8c0, 300, 720); // linear: clear air close by, solid haze at the streaming edge (~680 m)
     scene.fog = S.fog;
 
     S.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
@@ -135,7 +135,7 @@ G.Sky = (() => {
     const halo = new THREE.Mesh(new THREE.CircleGeometry(150, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.6, 0.35), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     halo.position.z = -20; S.sunMesh.add(sb, halo); S.sunMesh.renderOrder = -999; scene.add(S.sunMesh);
     // low-poly cloud clusters drifting high over the city
-    S.clouds = new THREE.Group(); const cm = new THREE.MeshLambertMaterial({ color: 0xfff2ea, emissive: 0xa88a88, flatShading: true, fog: false }), crng = new G.RNG(31);
+    S.clouds = new THREE.Group(); const cm = new THREE.MeshLambertMaterial({ color: 0x8a7a76, emissive: 0xe8d4cc, flatShading: true, fog: false }) /* mostly self-lit: no dark undersides */, crng = new G.RNG(31);
     for (let k = 0; k < 34; k++) {
       const a = crng.range(0, TAU), d = crng.range(500, 1700), cl = new THREE.Group();
       cl.position.set(Math.cos(a) * d, crng.range(230, 400), Math.sin(a) * d);
@@ -201,7 +201,7 @@ G.Sky = (() => {
     u.uNight.value = S.night; u.uGlow.value.copy(c.glow).multiplyScalar(0.18);
     u.uBandA.value = M.clamp01(1 - Math.abs(S.hour - 17.1) / 1.4) * 0.62;
     const cine = G.Save.settings.gfx !== 'lite';
-    S.fog.color.copy(c.fog); S.fog.density = c.fogD * (cine ? 0.45 : 1);                 // cinematic: clear air
+    S.fog.color.copy(c.fog); { const k = M.clamp01((c.fogD - 0.0008) / 0.001); S.fog.near = (cine ? 380 : 260) - k * 160; S.fog.far = 700 - k * 120; } // cinematic: clearer air; the city edge always vanishes in haze
     S.hemi.color.copy(c.hemiS); S.hemi.groundColor.copy(c.hemiG); S.hemi.intensity = c.hemiI;
     S.sun.color.copy(c.sun); S.sun.intensity = c.sunI;
     if (cine) { // coloured light: warm sun, cool blue sky fill -> light, bluish shadows

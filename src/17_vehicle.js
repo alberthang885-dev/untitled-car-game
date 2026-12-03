@@ -507,26 +507,14 @@ G.Player = (() => {
     if (vc.pos.y < -40) P.unstick();
     // automatic unstick: wheels spinning without going anywhere, or wedged in the air on something
     if (!P.dmg.wrecked) {
-      const trying = vc.input.throttle > 0.5 || vc.input.brake > 0.5;
-      if ((trying && vc.speed < 1.2 && !vc.flipped) || (!vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1)) P.stuckT = (P.stuckT || 0) + dt; else P.stuckT = Math.max(0, (P.stuckT || 0) - dt * 2);
-      if (P.stuckT > 5) P.unstick();
-      // progress check: pressing anything but staying inside an 8 m circle at low speed for 5 s = trapped
-      P.trailT = (P.trailT || 0) - dt;
-      if (P.trailT <= 0) {
-        P.trailT = 0.25; const tr = P.trail || (P.trail = []);
-        const anyIn = vc.input.throttle > 0.3 || vc.input.brake > 0.3 || Math.abs(vc.input.steer) > 0.3 || vc.input.handbrake;
-        tr.push({ x: vc.pos.x, z: vc.pos.z, s: vc.speed, i: anyIn ? 1 : 0 }); if (tr.length > 20) tr.shift();
-        if (tr.length === 20 && !vc.flipped) {
-          let cx = 0, cz = 0, sp = 0, ins = 0; for (const p of tr) { cx += p.x / 20; cz += p.z / 20; sp += p.s / 20; ins += p.i; }
-          let r = 0; for (const p of tr) r = Math.max(r, Math.hypot(p.x - cx, p.z - cz));
-          if (r < 8 && sp < 5 && ins >= 12) { P.trail.length = 0; P.unstick(); }
-        }
-      }
+      // last resort only for a physically wedged car: it can't move forwards OR backwards, or it is
+      // hung up in the air on something. Nose against a wall? Reverse. That never resets you.
+      if (vc.speed > 2.5) P.dirMask = 0;
+      P.dirMask = (P.dirMask || 0) | (vc.input.throttle > 0.5 ? 1 : 0) | (vc.input.brake > 0.5 ? 2 : 0);
+      const wedged = (P.dirMask === 3 && vc.speed < 1 && !vc.flipped) || (!vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1);
+      if (wedged) P.stuckT = (P.stuckT || 0) + dt; else P.stuckT = Math.max(0, (P.stuckT || 0) - dt * 2);
+      if (P.stuckT > 6) { P.stuckT = 0; P.dirMask = 0; P.unstick(); }
       if (vc.flipped && vc.flipT > 9) P.unstick();
-      // landed inside a block's walled courtyard (only reachable by flying in): no way out by road
-      { const C = G.City, b = C.blockAt(vc.pos.x, vc.pos.z); let inYard = false;
-        if (b && !b.park && !b.pond && b.kind === 'normal' && vc.grounded && vc.pos.y < 1.2) inYard = Math.abs(vc.pos.x - b.cx) < C.LXI - 12 && Math.abs(vc.pos.z - b.cz) < C.LZI - 12;
-        P.yardT = inYard ? (P.yardT || 0) + dt : Math.max(0, (P.yardT || 0) - dt * 0.5); if (P.yardT > 4) { P.yardT = 0; P.unstick(); } }
       if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('A / D TO ROLL BACK OVER'); } else if (!vc.flipped) P.flipHint = false;
     }
     // stats

@@ -22,46 +22,11 @@ G.UI = (() => {
     G.Input.menuHandler = (nav) => U.nav(nav);
     document.addEventListener('mousemove', () => { document.body.style.cursor = ''; });
   };
-  // Balatro-style swirling paint behind the menus (its own little low-res shader canvas)
-  let swirl = null;
-  U.setSwirl = function (on) {
-    if (!swirl && on) {
-      const c = document.createElement('canvas'); c.id = 'swirl'; c.width = 320; c.height = 180;
-      document.body.insertBefore(c, document.getElementById('ui'));
-      const gl = c.getContext('webgl'); if (!gl) return;
-      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
-      const p = gl.createProgram();
-      gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }'));
-      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform float t; uniform vec2 r;
-        void main(){
-          vec2 uv = (gl_FragCoord.xy - 0.5 * r) / r.y;
-          float d = length(uv), s = 2.2 * d - t * 0.18;
-          vec2 p = mat2(cos(s), -sin(s), sin(s), cos(s)) * uv * 3.2;
-          for (int i = 0; i < 5; i++) p += 0.42 * vec2(sin(p.y * 1.35 + t * 0.33), cos(p.x * 1.25 - t * 0.29));
-          float v = sin(p.x * 1.3) + sin(p.y * 1.5 + t * 0.15);
-          vec3 red = vec3(0.86, 0.26, 0.26), blue = vec3(0.0, 0.42, 0.72), dark = vec3(0.08, 0.12, 0.14);
-          vec3 col = mix(dark, red, smoothstep(-0.2, 0.7, v));
-          col = mix(col, blue, smoothstep(0.2, 1.1, 0.6 * sin(p.x * 0.9) - v * 0.7));
-          col *= 1.0 - 0.35 * smoothstep(0.5, 1.3, d);
-          gl_FragColor = vec4(col, 1.0);
-        }`));
-      gl.linkProgram(p); gl.useProgram(p);
-      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      const loc = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      const ut = gl.getUniformLocation(p, 't'), ur = gl.getUniformLocation(p, 'r');
-      swirl = { c, on: false };
-      const t0 = performance.now();
-      const frame = () => { requestAnimationFrame(frame); if (!swirl.on) return; gl.viewport(0, 0, c.width, c.height); gl.uniform1f(ut, (performance.now() - t0) / 1000); gl.uniform2f(ur, c.width, c.height); gl.drawArrays(gl.TRIANGLES, 0, 3); };
-      frame();
-    }
-    if (swirl) { swirl.on = on; swirl.c.style.display = on ? 'block' : 'none'; }
-  };
   U.show = function (name, opts = {}) {
     const r = root();
     const old = r.querySelector('.screen');
     if (old) { old.classList.remove('show'); setTimeout(() => old.remove(), 450); }
     U.cur = name;
-    U.setSwirl(['title', 'main', 'settings', 'controls', 'gameover'].includes(name));
     if (!name) { G.Input.menuHandler = null; return; }
     G.Input.menuHandler = (nav) => U.nav(nav);
     const el = document.createElement('div');
@@ -110,7 +75,7 @@ G.UI = (() => {
     G.Render.fx.letterbox = 0;
   };
   U.screens.main = (el) => {
-    el.classList.add('menu', 'balatro'); U.onNav = null;
+    el.classList.add('menu', 'hub'); U.onNav = null;
     el.insertAdjacentHTML('afterbegin', '<div class="blogo">' + logoHTML + '</div>');
     const col = document.createElement('div'); col.className = 'col brow';
     col.appendChild(btn('Drive', () => G.Game.startFreeRoam(), { icon: 'road', primary: true }));

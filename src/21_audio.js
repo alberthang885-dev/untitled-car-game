@@ -183,6 +183,20 @@ G.Audio = (() => {
   A.rocket = function () { if (!A.ready) return; tone('sawtooth', 420, 70, 0.55, 0.035); tone('triangle', 900, 200, 0.3, 0.03); };
   A.thwop = function (v = 1) { if (!A.ready) return; tone('sine', 75, 38, 0.09, 0.14 * v); };
   A.alien = function (v = 1) { if (!A.ready) return; tone('sine', 280, 950, 1.3, 0.07 * v); tone('triangle', 640, 190, 1.5, 0.05 * v, 0.25); tone('sine', 120, 60, 1.8, 0.09 * v); };
+  // radio voice: the browser's speech voice pitched down, wrapped in squelch clicks and a ring-mod buzz
+  A.say = function (text) {
+    if (A.muted || !window.speechSynthesis) return;
+    const vol = G.Save.settings.volume; if (!(vol > 0)) return;
+    if (A.ready) { tone('square', 1800, 1700, 0.05, 0.04); tone('sawtooth', 62, 60, 1.1, 0.035 * vol, 0.12); tone('square', 1500, 1400, 0.05, 0.035, 1.2); }
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/!/g, '.'));
+      u.pitch = 0.2; u.rate = 0.82; u.volume = Math.min(1, vol * 1.4);
+      const v = speechSynthesis.getVoices().find(v => /en[-_](GB|US)/i.test(v.lang) && /male|david|george|mark|daniel/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
+      if (v) u.voice = v;
+      setTimeout(() => speechSynthesis.speak(u), 120);
+    } catch (e) { }
+  };
   A.blip = function (f = 880, v = 0.045) { if (!A.ready) return; tone('square', f, f * 1.01, 0.07, v); };
   A.thump = function () { if (!A.ready) return; tone('sine', 150, 45, 0.3, 0.3); tone('square', 220, 110, 0.12, 0.04); };
   A.cash = function () { if (!A.ready) return; tone('sine', 1320, 1320, 0.09, 0.06); tone('sine', 1980, 1980, 0.16, 0.05, 0.07); };

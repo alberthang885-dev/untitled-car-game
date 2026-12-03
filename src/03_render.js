@@ -74,8 +74,8 @@ G.Render = (() => {
         col = acc / wsum;
       }
       if (cine > 0.0) { // tilt-shift: the top and bottom of the frame drift out of focus (miniature feel)
-        float tilt = smoothstep(0.22, 0.56, abs(uv.y - 0.46));
-        col = mix(col, texture2D(tBlur, uv).rgb, tilt * 0.5 * cine);
+        float tilt = smoothstep(0.3, 0.6, abs(uv.y - 0.46)) * (uv.y < 0.46 ? 1.0 : 0.0); // bottom edge only: blurring the sky smeared clouds into dark wedges
+        col = mix(col, texture2D(tBlur, uv).rgb, tilt * 0.45 * cine);
       }
       col += texture2D(tBloom, uv).rgb * bloomStrength;
       col *= tint;
@@ -89,7 +89,7 @@ G.Render = (() => {
       if (cine > 0.0) { // split toning: cool shadows, warm highlights; lifted, milky blacks
         float lm = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col *= mix(vec3(1.0), mix(vec3(0.93, 0.98, 1.07), vec3(1.06, 1.0, 0.92), smoothstep(0.15, 0.8, lm)), cine);
-        col = mix(col, col * 0.975 + 0.012, cine);
+        col = mix(col, col * 0.985 + 0.006, cine);
       }
       col = clamp(col, 0.0, 1.0);
       col *= 1.0 - vignette * smoothstep(0.35, 1.05, r);
@@ -214,8 +214,8 @@ G.Render = (() => {
     R.canvas.style.imageRendering = retro() ? 'pixelated' : 'auto';
     if (Math.abs(pr - R.pr) > 1e-3 || !hdrRT || hdrRT.samples !== msaa) { R.pr = pr; R.renderer.setPixelRatio(pr); makeTargets(); }
     R.renderer.shadowMap.enabled = !!s.shadows && G.Settings.shadowSize() > 0;
-    // Lite: crisp hard-edged shadows. Cinematic: soft, blurred shadows
-    const st = s.gfx === 'lite' ? THREE.PCFShadowMap : THREE.VSMShadowMap;
+    // Lite: crisp hard-edged shadows. Cinematic: soft-edged PCF shadows
+    const st = s.gfx === 'lite' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // VSM bled light into bright halos round the car and black gradients on ramp sides
     if (R.renderer.shadowMap.type !== st) {
       R.renderer.shadowMap.type = st;
       const sun = G.Sky && G.Sky.sun; if (sun && sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
