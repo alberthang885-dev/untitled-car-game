@@ -35,6 +35,13 @@ window.UCG_MUSIC = { name: ${JSON.stringify(path.basename(t, path.extname(t)))},
 // Guard against accidentally closing the inline <script> tag.
 if (/<\/script/i.test(game)) throw new Error('A source file contains "</script" — split it, e.g. "<\\/script".');
 
+// Build stamp for the in-game updater: a hash of the inputs (line endings normalised, so a Windows build and the
+// CI build of the same commit match) + build time. dist/version.json is what installed copies check against.
+const hash = require('crypto').createHash('sha1').update((template + three + game).replace(/\r/g, '')).digest('hex').slice(0, 12);
+const stamp = { v: hash, t: Date.now() };
+game = `
+window.UCG_BUILD = ${JSON.stringify(stamp)};
+` + game;
 const html = template
   .replace('/*__THREE__*/', () => three)
   .replace('/*__GAME__*/', () => '"use strict";\n' + game);
@@ -42,5 +49,6 @@ fs.writeFileSync(out, html);
 // a copy inside the repo for the GitHub release
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(root, 'dist', 'Untitled Car Game.html'), html);
+fs.writeFileSync(path.join(root, 'dist', 'version.json'), JSON.stringify(Object.assign({ s: Buffer.byteLength(html) }, stamp)) + '\n');
 const kb = (fs.statSync(out).size / 1024).toFixed(0);
-console.log(`Built ${path.basename(out)} — ${files.length} modules, ${game.split('\n').length} game lines, ${kb} KB, ${musicNote}`);
+console.log(`Built ${path.basename(out)} — ${files.length} modules, ${game.split('\n').length} game lines, ${kb} KB, ${musicNote}, build ${hash}`);

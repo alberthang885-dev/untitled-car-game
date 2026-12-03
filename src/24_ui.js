@@ -91,6 +91,7 @@ G.UI = (() => {
     const car = G.Vehicles.get(G.Save.data.player.selectedCar);
     foot.innerHTML = `<b>${car ? car.name : ''}</b> &nbsp;·&nbsp; ${dist} ${kmh ? 'KM' : 'MI'} DRIVEN &nbsp;·&nbsp; TOP ${top} ${kmh ? 'KM/H' : 'MPH'} &nbsp;·&nbsp; ${G.VERSION}`;
     el.appendChild(foot);
+    setTimeout(() => G.Update && G.Update.render(), 0);
   };
   U.screens.gameover = (el, o) => {
     el.classList.add('menu', 'gameover'); U.onNav = null;
