@@ -253,7 +253,7 @@ G.Ground = (() => {
     return Math.max(h, lake < 200 ? -2 : 0.5);
   };
   function buildTerrain() {
-    const x0 = -2400, x1 = 4400, z0 = -2800, z1 = 2800, cs = 40;
+    const x0 = -2400, x1 = 4400, z0 = -2800, z1 = 2800, cs = G.City.LAND ? 200 : 40; // all-land map: the base terrain is flat, so big cells (25x fewer triangles)
     const nx = Math.round((x1 - x0) / cs), nz = Math.round((z1 - z0) / cs);
     const H = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = Gd.terrainH(x0 + i * cs, z0 + j * cs);

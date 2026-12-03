@@ -110,7 +110,7 @@ G.VehicleController = class VehicleController {
     this.longAcc = (vF - prevVF) / dt;
     // ---- steering / yaw
     const spd = Math.abs(vF);
-    const lowF = M.clamp01(spd / 4.5), highF = 1 - 0.62 * M.clamp01(spd / s.topSpeed);
+    const lowF = M.clamp01(spd / 4.5), highF = 1 - 0.62 * M.clamp01(spd / 60); // same reference for every car: equal turn-in at equal speed
     const dirSign = vF >= -0.3 ? 1 : -1;
     const velAng = Math.atan2(this.vel.x, this.vel.z);
     const sp = Math.hypot(this.vel.x, this.vel.z);
@@ -439,7 +439,7 @@ G.Player = (() => {
     P.scene.add(P.visual.root);
     const stats = G.Mods.statsFor(def, cfg);
     if (!P.vc) { P.vc = new G.VehicleController(def); P.vc.setDef(def, stats); } else { const p = P.vc.pos.clone(), h = P.vc.heading; P.vc.setDef(def, stats); P.vc.reset(p.x, p.y, p.z, h); }
-    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 2.6 }); // the player soaks far more than anyone else
+    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 4 }); // the player soaks far more than anyone else
     P.vc.dmg = P.dmg; P.vc.dmgModel = P.dmg; P.wreckT = 0;
     P.vc.smokeRGB = parts.smoke ? new THREE.Color(parts.smoke).toArray() : null; P.vc.flameColor = parts.flames ? new THREE.Color(parts.flames) : null;
     G.Save.data.player.selectedCar = id; G.Save.save();

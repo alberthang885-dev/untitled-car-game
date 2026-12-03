@@ -229,10 +229,11 @@ kbd{font-family:var(--hfont);font-size:12px;font-weight:600;padding:3px 8px;bord
 #dmgbar .tr i{display:block;height:100%;background:linear-gradient(90deg,#ff4d64,#ffd166 50%,#5cffab);transition:width .3s}
 #bigmsg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.8);font-size:72px;font-weight:700;letter-spacing:.2em;opacity:0;transition:all .4s;text-shadow:0 6px 40px rgba(0,0,0,.7)}
 #bigmsg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-#comic{position:absolute;left:0;top:22%;display:flex;align-items:center;gap:0;transform:translateX(-110%) rotate(-2deg);transition:transform .38s cubic-bezier(.2,1.4,.4,1);pointer-events:none;z-index:6}
+#comic{position:absolute;left:0;top:47%;display:flex;align-items:center;gap:0;transform:translateX(-110%) rotate(-2deg);transition:transform .38s cubic-bezier(.2,1.4,.4,1);pointer-events:none;z-index:6}
 #comic.show{transform:translateX(18px) rotate(-2deg)}
-#comic .cface{width:132px;height:145px;border:5px solid #0b0d12;background:#cfe8c4 radial-gradient(circle,#9ccf8c 1.6px,transparent 2px) 0 0/8px 8px;box-shadow:6px 6px 0 #0b0d12;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-#comic .cface canvas{width:120px;height:132px;image-rendering:pixelated}
+#comic .cface{width:106px;height:116px;border:5px solid #0b0d12;background:#cfe8c4 radial-gradient(circle,#9ccf8c 1.6px,transparent 2px) 0 0/8px 8px;box-shadow:6px 6px 0 #0b0d12;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+#comic[data-who=cop] .cface{background:#c4d4ee radial-gradient(circle,#8ca4d4 1.6px,transparent 2px) 0 0/8px 8px}
+#comic .cface canvas{width:96px;height:106px;image-rendering:pixelated}
 #comic .cbub{position:relative;margin-left:22px;background:#f8f6ee;border:5px solid #0b0d12;border-radius:14px;padding:12px 16px;box-shadow:6px 6px 0 #0b0d12;display:flex;flex-direction:column;gap:8px}
 #comic .cbub:before{content:'';position:absolute;left:-26px;top:38%;border:12px solid transparent;border-right:20px solid #0b0d12}
 #comic .cbub canvas{display:block;image-rendering:pixelated}
@@ -3090,7 +3091,7 @@ G.Ground = (() => {
     return Math.max(h, lake < 200 ? -2 : 0.5);
   };
   function buildTerrain() {
-    const x0 = -2400, x1 = 4400, z0 = -2800, z1 = 2800, cs = 40;
+    const x0 = -2400, x1 = 4400, z0 = -2800, z1 = 2800, cs = G.City.LAND ? 200 : 40; // all-land map: the base terrain is flat, so big cells (25x fewer triangles)
     const nx = Math.round((x1 - x0) / cs), nz = Math.round((z1 - z0) / cs);
     const H = new Float32Array((nx + 1) * (nz + 1));
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = Gd.terrainH(x0 + i * cs, z0 + j * cs);
@@ -3600,6 +3601,15 @@ G.Stream = (() => {
   S.update = function (fx, fz) {
     if (!S.on || !S.scene) return;
     for (const b of [...S.blocks.values()]) if (Math.hypot(b.cx - fx, b.cz - fz) > S.unloadR) unload(b);
+    // blocks past the haze are fully fogged anyway: don't draw them at all
+    const cam = G.CameraRig && G.CameraRig.cam, far = (G.Sky && G.Sky.fog && G.Sky.fog.far || 700) + 90;
+    if (cam) for (const b of S.blocks.values()) if (b.grp) b.grp.visible = Math.hypot(b.cx - cam.position.x, b.cz - cam.position.z) < far;
+    // same for the core city's static pieces (building/ground chunks, prop and tree tiles), checked a few times a second
+    if (cam && (S.coreT = (S.coreT || 0) - 1) <= 0) {
+      S.coreT = 8;
+      if (!S.coreList) { S.coreList = []; for (const o of S.scene.children) { if (!o.isMesh || o.frustumCulled === false || o.position.lengthSq() > 0) continue; if (!(o.userData.cullTile || o.material === G.Materials.facade || o.material === G.Materials.ground)) continue; const bs = o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); if (bs && bs.radius < 400) S.coreList.push([o, bs]); } }
+      for (const [o, bs] of S.coreList) o.visible = Math.hypot(bs.center.x - cam.position.x, bs.center.z - cam.position.z) - bs.radius < far;
+    }
     if (--S.cool > 0) return;
     const bi0 = Math.floor((fx - C.X0) / C.BX), bj0 = Math.floor((fz - C.Z0) / C.BZ);
     const rI = Math.ceil(S.loadR / C.BX) + 1, rJ = Math.ceil(S.loadR / C.BZ) + 1;
@@ -4039,8 +4049,7 @@ G.Props = (() => {
     }
     const rng = new G.RNG(31);
     const tint = new THREE.Color();
-    groups.forEach((list, ti) => {
-      if (!list.length) return;
+    groups.forEach((all, ti) => { for (const list of tiles(all, t => [t[0], t[2]])) {
       const bark = new THREE.InstancedMesh(types[ti].bark, G.Materials.bark, list.length);
       const leaf = new THREE.InstancedMesh(types[ti].leaf, G.Materials.foliage, list.length);
       list.forEach((t, i) => {
@@ -4050,8 +4059,8 @@ G.Props = (() => {
         if (rng.chance(0.08) && ti === 0) tint.setRGB(1.6, 0.9, 0.4);
         leaf.setColorAt(i, tint);
       });
-      for (const m of [bark, leaf]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
-    });
+      for (const m of [bark, leaf]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.cullTile = true; scene.add(m); }
+    } });
     // hill trees: cheaper merged trunk+canopy, no shadows
     const hill = [[], []];
     for (const t of G.Ground.hillTrees) hill[t[4]].push(t);
@@ -4114,22 +4123,31 @@ G.Props = (() => {
     SIG.lamps.instanceColor.needsUpdate = true;
   }
 
+  // static instances are split into ~100 m tiles, each its own InstancedMesh with a tight bounding
+  // sphere, so the renderer skips every tile outside the camera (and the shadow camera)
+  const TILE = 200;
+  function tiles(list, xz) { const m = new Map(); for (const it of list) { const [x, z] = xz(it), k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); if (!m.has(k)) m.set(k, []); m.get(k).push(it); } return [...m.values()]; }
+  P.tiles = tiles;
   // ------------------------------------------------------------ instanced meshes for prop types
   function buildPropMeshes(scene) {
     for (const id in P.types) {
       const T = P.types[id]; if (!T.inst.length) continue;
-      T.meshes = T.parts.map(part => {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, T.inst.length);
-        im.castShadow = part.mat !== G.Materials.lamp; im.receiveShadow = true; im.frustumCulled = false;
-        im.layers.set(2); scene.add(im); return im;
-      });
-      T.inst.forEach(p => setInst(p));
+      T.meshes = [];
+      for (const cell of tiles(T.inst, p => [p.x, p.z])) {
+        const ms = T.parts.map(part => {
+          const im = new THREE.InstancedMesh(part.geo, part.mat, cell.length);
+          im.castShadow = part.mat !== G.Materials.lamp; im.receiveShadow = true;
+          im.layers.set(2); im.userData.cullTile = true; scene.add(im); T.meshes.push(im); return im;
+        });
+        cell.forEach((p, li) => { p.cm = ms; p.li = li; setInst(p); });
+        for (const im of ms) { im.computeBoundingSphere(); im.boundingSphere.radius += 3; }
+      }
     }
   }
   function setInst(p) {
     const T = p.type;
     if (p.alive) { Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, p.y, p.z), Q, S); }
-    for (const m of T.meshes) { m.setMatrixAt(p.i, p.alive ? Mm : ZERO); m.instanceMatrix.needsUpdate = true; }
+    if (p.cm) for (const m of p.cm) { m.setMatrixAt(p.li, p.alive ? Mm : ZERO); m.instanceMatrix.needsUpdate = true; }
     if (p.pool >= 0 && P.poolMesh) { if (p.alive) { const s = P.poolsSrc[p.pool]; Mm.makeScale(s[3], 1, s[3]).setPosition(s[0], s[1], s[2]); } P.poolMesh.setMatrixAt(p.pool, p.alive ? Mm : ZERO); P.poolMesh.instanceMatrix.needsUpdate = true; }
   }
   function buildPools(scene) {
@@ -4474,7 +4492,9 @@ G.MOD_SLOTS = [
   G.Mods.statsFor = function (def, cfg) {
     const s = Object.assign({}, def.stats);
     // calmer, easier cars: top speeds pulled together (fast cars lose most), more grip, gentler steering
-    s.topSpeed = 30 + (s.topSpeed - 30) * 0.6; s.accel *= 0.85; s.nitroAccel *= 0.85; s.grip *= 1.15; s.turn *= 0.92;
+    s.topSpeed = 30 + (s.topSpeed - 30) * 0.6; s.accel *= 0.85; s.nitroAccel *= 0.85;
+    // every car handles the same (user call): one grip/steer/brake/drift setup; only pace (speed, accel, nitro) differs
+    Object.assign(s, { grip: 13 * 1.15, turn: 2.1 * 0.92, brake: 28, drift: 0.7, driftAngle: 0.45, driftGrip: 1.75, drive: 'AWD', offroad: false });
     if (cfg) { const cd = G.conditionOf(cfg); s.accel *= cd.mult; s.topSpeed *= Math.sqrt(cd.mult); s.grip *= Math.sqrt(cd.mult); }
     if (cfg) for (const sl of G.MOD_SLOTS) { const m = G.Mods.get((cfg.mods || {})[sl.id]); if (m && m.stats) m.stats(s); }
     return s;
@@ -5503,7 +5523,7 @@ G.VehicleController = class VehicleController {
     this.longAcc = (vF - prevVF) / dt;
     // ---- steering / yaw
     const spd = Math.abs(vF);
-    const lowF = M.clamp01(spd / 4.5), highF = 1 - 0.62 * M.clamp01(spd / s.topSpeed);
+    const lowF = M.clamp01(spd / 4.5), highF = 1 - 0.62 * M.clamp01(spd / 60); // same reference for every car: equal turn-in at equal speed
     const dirSign = vF >= -0.3 ? 1 : -1;
     const velAng = Math.atan2(this.vel.x, this.vel.z);
     const sp = Math.hypot(this.vel.x, this.vel.z);
@@ -5832,7 +5852,7 @@ G.Player = (() => {
     P.scene.add(P.visual.root);
     const stats = G.Mods.statsFor(def, cfg);
     if (!P.vc) { P.vc = new G.VehicleController(def); P.vc.setDef(def, stats); } else { const p = P.vc.pos.clone(), h = P.vc.heading; P.vc.setDef(def, stats); P.vc.reset(p.x, p.y, p.z, h); }
-    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 2.6 }); // the player soaks far more than anyone else
+    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 4 }); // the player soaks far more than anyone else
     P.vc.dmg = P.dmg; P.vc.dmgModel = P.dmg; P.wreckT = 0;
     P.vc.smokeRGB = parts.smoke ? new THREE.Color(parts.smoke).toArray() : null; P.vc.flameColor = parts.flames ? new THREE.Color(parts.flames) : null;
     G.Save.data.player.selectedCar = id; G.Save.save();
@@ -7067,6 +7087,7 @@ G.Threats = (() => {
     if (!scene) return;
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
+    announce(W);
     const wantH = chase ? (W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
@@ -7143,7 +7164,23 @@ G.Threats = (() => {
     }
     if (T.mother && T.mother.g.visible) { const m = T.mother.g; m.position.x = M.damp(m.position.x, px + 500, 0.05, dt); m.position.z = M.damp(m.position.z, pz - 700, 0.05, dt); m.rotation.y += dt * 0.03; T.mother.lights.forEach((l, k) => { l.visible = ((Math.floor(t * 3) + k) % 5) !== 0; }); }
   };
+  // big jumps in the wanted level get a comic panel: who is joining the chase
+  const MILESTONES = [
+    { lv: 3, line: 'AIR SUPPORT!', sub: 'CHOPPER INBOUND - EYES IN THE SKY', color: '#6aa8ff', who: 'cop' },
+    { lv: 5, line: 'SEND THE ARMY!', sub: 'MILITARY UNITS ARE JOINING THE CHASE', color: '#c8d860', who: 'army' },
+    { lv: 6, line: 'GUNSHIP UP!', sub: 'HEAVY AIR SUPPORT ON STATION', color: '#ffa53c', who: 'army' },
+    { lv: 7, line: 'TANKS ROLLING!', sub: 'ARMOUR DEPLOYED - DO NOT ENGAGE', color: '#ff5a64', who: 'army' },
+    { lv: 12, line: 'ORBITAL BARRAGE!', sub: 'THE MOTHERSHIP IS FIRING EVERYTHING', color: '#6aff8a', who: 'army' },
+    { lv: 14, line: 'GRAVITY WELLS!', sub: 'THEY ARE BENDING SPACE - KEEP MOVING', color: '#c77dff', who: 'army' },
+  ];
+  T.annW = 0;
+  function announce(W) {
+    if (W <= T.annW) return;
+    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 ? null : MILESTONES.filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
+    if (hit && G.HUD && G.HUD.comic) G.HUD.comic(hit.line, hit.sub, hit.color, 3400, hit.who);
+  }
   T.reset = function () {
+    T.annW = 0;
     for (const r of T.rockets) scene.remove(r.g); T.rockets.length = 0;
     for (const st of T.strikes) for (const m of [st.ring, st.disc, st.beam]) scene.remove(m); T.strikes.length = 0;
     for (const w of T.wells) scene.remove(w.m); T.wells.length = 0;
@@ -8762,18 +8799,20 @@ G.HUD = (() => {
     '.....WSSSSSSSSsW....', '...UUUUUsssssUUUUU..', '.UUUUUUUUUUUUUUUUUU.', 'UUUuUUUUBBUUUUUuUUUU',
     'UUUuUUUUBBUUUUUuUUUU', 'UUUuUUUUUUUUUUUuUUUU'];
   const OPC = { H: '#4b5a2a', h: '#2f3a1a', S: '#d9a37a', s: '#a8724e', V: '#121418', v: '#6aff8a', M: '#4a1416', m: '#1c1e22', W: '#2f3a1a', U: '#56663a', u: '#38441f', B: '#e8c84a' };
-  function drawOp(cv, open) {
-    const g = cv.getContext('2d'); g.clearRect(0, 0, 20, 22);
-    OP.forEach((row, y) => { for (let x = 0; x < 20; x++) { let c = row[x] || '.'; if (c === 'M' && !open && y === 14) c = 'S'; if (c === 'M' && !open && y === 13 && (x < 8 || x > 11)) c = 'S'; if (c === '.') continue; g.fillStyle = OPC[c]; g.fillRect(x, y, 1, 1); } });
+  // speakers: the army radio operator, or a police dispatcher in navy with blue-tinted shades
+  const WHO = { army: {}, cop: { H: '#1d2b46', h: '#0f1628', U: '#22325a', u: '#141e3a', W: '#0f1628', v: '#6aa8ff', B: '#e8c84a' } };
+  function drawOp(cv, open, who) {
+    const g = cv.getContext('2d'), pal = Object.assign({}, OPC, WHO[who] || {}); g.clearRect(0, 0, 20, 22);
+    OP.forEach((row, y) => { for (let x = 0; x < 20; x++) { let c = row[x] || '.'; if (c === 'M' && !open && y === 14) c = 'S'; if (c === 'M' && !open && y === 13 && (x < 8 || x > 11)) c = 'S'; if (c === '.') continue; g.fillStyle = pal[c]; g.fillRect(x, y, 1, 1); } });
   }
-  H.comic = function (line, sub, color = '#6aff8a', dur = 3600) {
+  H.comic = function (line, sub, color = '#6aff8a', dur = 3600, who = 'army') {
     let el = $('comic');
     if (!el) { el = document.createElement('div'); el.id = 'comic'; el.innerHTML = '<div class="cface"><canvas width="20" height="22"></canvas></div><div class="cbub"><div class="cl"></div><div class="cs"></div></div>'; $('hud').appendChild(el); }
-    const cv = el.querySelector('canvas'); drawOp(cv, true);
-    const l = el.querySelector('.cl'); l.innerHTML = ''; l.appendChild(G.Pix.canvas(null, line, 4, color, '#0b0d12'));
+    const cv = el.querySelector('canvas'); drawOp(cv, true, who); el.dataset.who = who;
+    const l = el.querySelector('.cl'); l.innerHTML = ''; l.appendChild(G.Pix.canvas(null, line, 3, color, '#0b0d12'));
     const sl = el.querySelector('.cs'); sl.innerHTML = ''; if (sub) sl.appendChild(G.Pix.canvas(null, sub, 2, '#0b0d12', null));
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-    clearInterval(H._ct); let k = 0; H._ct = setInterval(() => { k++; drawOp(cv, k < 14 && k % 2 === 0); }, 110); // mouth flaps while he talks
+    clearInterval(H._ct); let k = 0; H._ct = setInterval(() => { k++; drawOp(cv, k < 14 && k % 2 === 0, who); }, 110); // mouth flaps while he talks
     clearTimeout(H._cx); H._cx = setTimeout(() => { el.classList.remove('show'); clearInterval(H._ct); }, dur);
     G.Audio && G.Audio.say && G.Audio.say(line);
   };

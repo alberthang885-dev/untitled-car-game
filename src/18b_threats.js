@@ -255,6 +255,7 @@ G.Threats = (() => {
     if (!scene) return;
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
+    announce(W);
     const wantH = chase ? (W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
@@ -331,7 +332,23 @@ G.Threats = (() => {
     }
     if (T.mother && T.mother.g.visible) { const m = T.mother.g; m.position.x = M.damp(m.position.x, px + 500, 0.05, dt); m.position.z = M.damp(m.position.z, pz - 700, 0.05, dt); m.rotation.y += dt * 0.03; T.mother.lights.forEach((l, k) => { l.visible = ((Math.floor(t * 3) + k) % 5) !== 0; }); }
   };
+  // big jumps in the wanted level get a comic panel: who is joining the chase
+  const MILESTONES = [
+    { lv: 3, line: 'AIR SUPPORT!', sub: 'CHOPPER INBOUND - EYES IN THE SKY', color: '#6aa8ff', who: 'cop' },
+    { lv: 5, line: 'SEND THE ARMY!', sub: 'MILITARY UNITS ARE JOINING THE CHASE', color: '#c8d860', who: 'army' },
+    { lv: 6, line: 'GUNSHIP UP!', sub: 'HEAVY AIR SUPPORT ON STATION', color: '#ffa53c', who: 'army' },
+    { lv: 7, line: 'TANKS ROLLING!', sub: 'ARMOUR DEPLOYED - DO NOT ENGAGE', color: '#ff5a64', who: 'army' },
+    { lv: 12, line: 'ORBITAL BARRAGE!', sub: 'THE MOTHERSHIP IS FIRING EVERYTHING', color: '#6aff8a', who: 'army' },
+    { lv: 14, line: 'GRAVITY WELLS!', sub: 'THEY ARE BENDING SPACE - KEEP MOVING', color: '#c77dff', who: 'army' },
+  ];
+  T.annW = 0;
+  function announce(W) {
+    if (W <= T.annW) return;
+    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 ? null : MILESTONES.filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
+    if (hit && G.HUD && G.HUD.comic) G.HUD.comic(hit.line, hit.sub, hit.color, 3400, hit.who);
+  }
   T.reset = function () {
+    T.annW = 0;
     for (const r of T.rockets) scene.remove(r.g); T.rockets.length = 0;
     for (const st of T.strikes) for (const m of [st.ring, st.disc, st.beam]) scene.remove(m); T.strikes.length = 0;
     for (const w of T.wells) scene.remove(w.m); T.wells.length = 0;

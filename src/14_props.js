@@ -163,8 +163,7 @@ G.Props = (() => {
     }
     const rng = new G.RNG(31);
     const tint = new THREE.Color();
-    groups.forEach((list, ti) => {
-      if (!list.length) return;
+    groups.forEach((all, ti) => { for (const list of tiles(all, t => [t[0], t[2]])) {
       const bark = new THREE.InstancedMesh(types[ti].bark, G.Materials.bark, list.length);
       const leaf = new THREE.InstancedMesh(types[ti].leaf, G.Materials.foliage, list.length);
       list.forEach((t, i) => {
@@ -174,8 +173,8 @@ G.Props = (() => {
         if (rng.chance(0.08) && ti === 0) tint.setRGB(1.6, 0.9, 0.4);
         leaf.setColorAt(i, tint);
       });
-      for (const m of [bark, leaf]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
-    });
+      for (const m of [bark, leaf]) { m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.cullTile = true; scene.add(m); }
+    } });
     // hill trees: cheaper merged trunk+canopy, no shadows
     const hill = [[], []];
     for (const t of G.Ground.hillTrees) hill[t[4]].push(t);
@@ -238,22 +237,31 @@ G.Props = (() => {
     SIG.lamps.instanceColor.needsUpdate = true;
   }
 
+  // static instances are split into ~100 m tiles, each its own InstancedMesh with a tight bounding
+  // sphere, so the renderer skips every tile outside the camera (and the shadow camera)
+  const TILE = 200;
+  function tiles(list, xz) { const m = new Map(); for (const it of list) { const [x, z] = xz(it), k = Math.floor(x / TILE) + ',' + Math.floor(z / TILE); if (!m.has(k)) m.set(k, []); m.get(k).push(it); } return [...m.values()]; }
+  P.tiles = tiles;
   // ------------------------------------------------------------ instanced meshes for prop types
   function buildPropMeshes(scene) {
     for (const id in P.types) {
       const T = P.types[id]; if (!T.inst.length) continue;
-      T.meshes = T.parts.map(part => {
-        const im = new THREE.InstancedMesh(part.geo, part.mat, T.inst.length);
-        im.castShadow = part.mat !== G.Materials.lamp; im.receiveShadow = true; im.frustumCulled = false;
-        im.layers.set(2); scene.add(im); return im;
-      });
-      T.inst.forEach(p => setInst(p));
+      T.meshes = [];
+      for (const cell of tiles(T.inst, p => [p.x, p.z])) {
+        const ms = T.parts.map(part => {
+          const im = new THREE.InstancedMesh(part.geo, part.mat, cell.length);
+          im.castShadow = part.mat !== G.Materials.lamp; im.receiveShadow = true;
+          im.layers.set(2); im.userData.cullTile = true; scene.add(im); T.meshes.push(im); return im;
+        });
+        cell.forEach((p, li) => { p.cm = ms; p.li = li; setInst(p); });
+        for (const im of ms) { im.computeBoundingSphere(); im.boundingSphere.radius += 3; }
+      }
     }
   }
   function setInst(p) {
     const T = p.type;
     if (p.alive) { Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, p.y, p.z), Q, S); }
-    for (const m of T.meshes) { m.setMatrixAt(p.i, p.alive ? Mm : ZERO); m.instanceMatrix.needsUpdate = true; }
+    if (p.cm) for (const m of p.cm) { m.setMatrixAt(p.li, p.alive ? Mm : ZERO); m.instanceMatrix.needsUpdate = true; }
     if (p.pool >= 0 && P.poolMesh) { if (p.alive) { const s = P.poolsSrc[p.pool]; Mm.makeScale(s[3], 1, s[3]).setPosition(s[0], s[1], s[2]); } P.poolMesh.setMatrixAt(p.pool, p.alive ? Mm : ZERO); P.poolMesh.instanceMatrix.needsUpdate = true; }
   }
   function buildPools(scene) {

@@ -114,6 +114,15 @@ G.Stream = (() => {
   S.update = function (fx, fz) {
     if (!S.on || !S.scene) return;
     for (const b of [...S.blocks.values()]) if (Math.hypot(b.cx - fx, b.cz - fz) > S.unloadR) unload(b);
+    // blocks past the haze are fully fogged anyway: don't draw them at all
+    const cam = G.CameraRig && G.CameraRig.cam, far = (G.Sky && G.Sky.fog && G.Sky.fog.far || 700) + 90;
+    if (cam) for (const b of S.blocks.values()) if (b.grp) b.grp.visible = Math.hypot(b.cx - cam.position.x, b.cz - cam.position.z) < far;
+    // same for the core city's static pieces (building/ground chunks, prop and tree tiles), checked a few times a second
+    if (cam && (S.coreT = (S.coreT || 0) - 1) <= 0) {
+      S.coreT = 8;
+      if (!S.coreList) { S.coreList = []; for (const o of S.scene.children) { if (!o.isMesh || o.frustumCulled === false || o.position.lengthSq() > 0) continue; if (!(o.userData.cullTile || o.material === G.Materials.facade || o.material === G.Materials.ground)) continue; const bs = o.isInstancedMesh ? (o.boundingSphere || (o.computeBoundingSphere(), o.boundingSphere)) : (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); if (bs && bs.radius < 400) S.coreList.push([o, bs]); } }
+      for (const [o, bs] of S.coreList) o.visible = Math.hypot(bs.center.x - cam.position.x, bs.center.z - cam.position.z) - bs.radius < far;
+    }
     if (--S.cool > 0) return;
     const bi0 = Math.floor((fx - C.X0) / C.BX), bj0 = Math.floor((fz - C.Z0) / C.BZ);
     const rI = Math.ceil(S.loadR / C.BX) + 1, rJ = Math.ceil(S.loadR / C.BZ) + 1;
