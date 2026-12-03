@@ -1,0 +1,24 @@
+# Rebuilds the game on every push to main and publishes it as the "latest" release,
+# so `Update Untitled Car Game.cmd` (or the Releases page) always gets the newest build.
+name: build-release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node build.js
+      - name: Publish latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest "dist/Untitled Car Game.html" --title "Latest build" --notes "Built from ${GITHUB_SHA::7}. Download and double-click to play." --latest

@@ -1,0 +1,46 @@
+// Lakeside Rush build script.
+// Concatenates vendor/three.global.js + src/*.js (in filename order) into template.html
+// and writes the single self-contained, double-clickable game file.
+//   node build.js            -> ../Untitled Car Game.html
+const fs = require('fs');
+const path = require('path');
+
+const root = __dirname;
+const out = path.join(root, '..', 'Untitled Car Game.html');
+const template = fs.readFileSync(path.join(root, 'template.html'), 'utf8');
+const three = fs.readFileSync(path.join(root, 'vendor', 'three.global.js'), 'utf8');
+const srcDir = path.join(root, 'src');
+const files = fs.readdirSync(srcDir).filter(f => f.endsWith('.js')).sort();
+
+let game = '';
+for (const f of files) {
+  const code = fs.readFileSync(path.join(srcDir, f), 'utf8');
+  game += `\n// ===================================================================\n// ${f}\n// ===================================================================\n${code}\n`;
+}
+// Built-in soundtrack: the first audio file dropped into lakeside/music/ is embedded as the default track.
+const musicDir = path.join(root, 'music');
+const MIME = { '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.flac': 'audio/flac', '.opus': 'audio/ogg', '.webm': 'audio/webm' };
+let musicNote = 'no built-in music';
+if (fs.existsSync(musicDir)) {
+  const rank = f => ['.mp3', '.ogg', '.opus', '.m4a', '.webm'].includes(path.extname(f).toLowerCase()) ? 0 : 1; // small lossy files first
+  const tracks = fs.readdirSync(musicDir).filter(f => MIME[path.extname(f).toLowerCase()]).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  if (tracks.length) {
+    const t = tracks[0], b64 = fs.readFileSync(path.join(musicDir, t)).toString('base64');
+    game = `
+window.UCG_MUSIC = { name: ${JSON.stringify(path.basename(t, path.extname(t)))}, src: "data:${MIME[path.extname(t).toLowerCase()]};base64,${b64}" };
+` + game;
+    musicNote = 'music: ' + t;
+  }
+}
+// Guard against accidentally closing the inline <script> tag.
+if (/<\/script/i.test(game)) throw new Error('A source file contains "</script" — split it, e.g. "<\\/script".');
+
+const html = template
+  .replace('/*__THREE__*/', () => three)
+  .replace('/*__GAME__*/', () => '"use strict";\n' + game);
+fs.writeFileSync(out, html);
+// a copy inside the repo for the GitHub release
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
+fs.writeFileSync(path.join(root, 'dist', 'Untitled Car Game.html'), html);
+const kb = (fs.statSync(out).size / 1024).toFixed(0);
+console.log(`Built ${path.basename(out)} — ${files.length} modules, ${game.split('\n').length} game lines, ${kb} KB, ${musicNote}`);

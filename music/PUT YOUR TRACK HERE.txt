@@ -1,0 +1,2 @@
+Drop one audio file (mp3/ogg/m4a/wav/flac) in this folder, then run:  node lakeside/build.js
+It gets embedded into Untitled Car Game.html and plays by default (a track loaded in Settings > Music overrides it).

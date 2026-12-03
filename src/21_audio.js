@@ -1,0 +1,215 @@
+// ---------------------------------------------------------------------------
+// AUDIO — fully procedural Web Audio: per-car engine voice (firing-order
+// harmonics, crank lope, distortion, load-tracking filter, supercharger or EV
+// whine), tyre screech, wind, surface rumble, nitro hiss, and one-shots for
+// impacts, scrapes, explosions, splashes, backfires, horns and UI.
+// ---------------------------------------------------------------------------
+G.Audio = (() => {
+  const A = { ctx: null, ready: false };
+  A.muted = /[?&]mute(&|=|$)/.test(location.search); // silent test runs: open the game with ?mute
+  let noiseBuf, brownBuf;
+
+  A.unlock = function () {
+    if (A.ctx) { if (A.ctx.state === 'suspended') A.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ctx = A.ctx = new AC();
+    A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : G.Save.settings.volume;
+    A.comp = ctx.createDynamicsCompressor(); A.comp.threshold.value = -14; A.comp.ratio.value = 4;
+    A.master.connect(A.comp); A.comp.connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    brownBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+    const b = brownBuf.getChannelData(0); let last = 0; for (let i = 0; i < b.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; b[i] = last * 3.5; }
+    buildLoops();
+    A.ready = true;
+    G.events.on('settings', s => { A.master.gain.setTargetAtTime(A.muted ? 0 : s.volume, ctx.currentTime, 0.05); });
+    G.events.on('impact', e => { if (e.self === (G.Player && G.Player.vc)) A.impact(e.strength); });
+    G.events.on('carHit', e => A.impact(e.strength * 0.5, A.distGain(e.x, e.z)));
+    G.events.on('explosion', e => A.explosion(e.x, e.z, e.power));
+    G.events.on('splash', () => A.splash());
+    G.events.on('nitro', e => { if (e.on) A.whoosh(); });
+    G.events.on('land', e => { if (e.impact > 6) A.thud(Math.min(1, e.impact / 25)); });
+    G.events.on('propHit', e => A.propHit(e.type, e.speed));
+    G.events.on('pedHit', () => A.thud(0.35));
+    G.events.on('honk', e => A.horn(0.5, A.distGain(e.x, e.z) * 0.6));
+    G.events.on('shift', e => { if (e.up) A.click(0.04); });
+    G.events.on('pedKilled', () => { burst(0.18, 700, 200, 'lowpass', 0.35); tone('sine', 110, 50, 0.18, 0.3); });
+    G.events.on('busted', () => A.ui('back'));
+    A.loadMusic();
+  };
+
+  function noiseSrc(buf = noiseBuf) { const s = A.ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(A.ctx.currentTime + Math.random() * 0.01, Math.random() * 1.5); return s; }
+  function gain(v = 0) { const g = A.ctx.createGain(); g.gain.value = v; return g; }
+  function filt(type, f, q = 1) { const x = A.ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }
+  function shaper(k) { const s = A.ctx.createWaveShaper(); const n = 1024, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(x * k) / Math.tanh(k); } s.curve = c; s.oversample = '2x'; return s; }
+
+  function buildLoops() {
+    const ctx = A.ctx;
+    // ---- engine
+    const E = A.eng = {};
+    E.out = gain(0); E.out.connect(A.master);
+    E.lp = filt('lowpass', 800, 1.6); E.shape = shaper(2.2); E.lope = gain(1);
+    E.o1 = ctx.createOscillator(); E.o1.type = 'sawtooth';
+    E.o2 = ctx.createOscillator(); E.o2.type = 'square';
+    E.o3 = ctx.createOscillator(); E.o3.type = 'sawtooth';
+    E.g1 = gain(0.5); E.g2 = gain(0.3); E.g3 = gain(0.25);
+    E.o1.connect(E.g1); E.o2.connect(E.g2); E.o3.connect(E.g3);
+    E.mix = gain(1); E.g1.connect(E.mix); E.g2.connect(E.mix); E.g3.connect(E.mix);
+    E.mix.connect(E.shape); E.shape.connect(E.lope); E.lope.connect(E.lp); E.lp.connect(E.out);
+    E.lfo = ctx.createOscillator(); E.lfo.type = 'sine'; E.lfoG = gain(0); E.lfo.connect(E.lfoG); E.lfoG.connect(E.lope.gain);
+    E.whine = ctx.createOscillator(); E.whine.type = 'sine'; E.whineG = gain(0); E.whine.connect(E.whineG); E.whineG.connect(E.out);
+    E.whine2 = ctx.createOscillator(); E.whine2.type = 'triangle'; E.whine2G = gain(0); E.whine2.connect(E.whine2G); E.whine2G.connect(E.out);
+    E.intake = noiseSrc(); E.intakeF = filt('bandpass', 1400, 1.2); E.intakeG = gain(0); E.intake.connect(E.intakeF); E.intakeF.connect(E.intakeG); E.intakeG.connect(E.out);
+    for (const o of [E.o1, E.o2, E.o3, E.lfo, E.whine, E.whine2]) o.start();
+    // ---- tyres, wind, surface, scrape, nitro hiss
+    const L = A.loop = {};
+    const loop = (src, f, g) => { src.connect(f[0]); for (let i = 0; i < f.length - 1; i++) f[i].connect(f[i + 1]); f[f.length - 1].connect(g); g.connect(A.master); return g; };
+    L.tireF = filt('bandpass', 1100, 3.5); L.tireF2 = filt('peaking', 2300, 4); L.tireF2.gain.value = 9; L.tire = loop(noiseSrc(), [L.tireF, L.tireF2], gain(0));
+    L.windF = filt('lowpass', 600, 0.6); L.wind = loop(noiseSrc(), [L.windF], gain(0));
+    L.rumbleF = filt('lowpass', 260, 0.8); L.rumble = loop(noiseSrc(), [L.rumbleF], gain(0));
+    L.scrapeF = filt('bandpass', 3200, 2.5); L.scrape = loop(noiseSrc(), [L.scrapeF], gain(0));
+    L.hissF = filt('highpass', 2600, 0.7); L.hiss = loop(noiseSrc(), [L.hissF], gain(0));
+    L.ambF = filt('lowpass', 220, 0.7); L.amb = loop(noiseSrc(brownBuf), [L.ambF], gain(0.05));
+    // horn (player)
+    A.hornO1 = ctx.createOscillator(); A.hornO1.type = 'square'; A.hornO1.frequency.value = 415;
+    A.hornO2 = ctx.createOscillator(); A.hornO2.type = 'square'; A.hornO2.frequency.value = 523;
+    A.hornF = filt('lowpass', 1800, 1); A.hornG = gain(0);
+    A.hornO1.connect(A.hornF); A.hornO2.connect(A.hornF); A.hornF.connect(A.hornG); A.hornG.connect(A.master); A.hornO1.start(); A.hornO2.start();
+    // police siren voice (wail / yelp via LFO on pitch)
+    A.sirenO = ctx.createOscillator(); A.sirenO.type = 'sawtooth'; A.sirenO.frequency.value = 950;
+    A.sirenL = ctx.createOscillator(); A.sirenL.frequency.value = 0.45; A.sirenLG = gain(380); A.sirenL.connect(A.sirenLG); A.sirenLG.connect(A.sirenO.frequency);
+    A.sirenF = filt('bandpass', 1300, 0.9); A.sirenG = gain(0);
+    A.sirenO.connect(A.sirenF); A.sirenF.connect(A.sirenG); A.sirenG.connect(A.master); A.sirenO.start(); A.sirenL.start();
+  }
+
+  A.setCar = function (def) { A.profile = def.sound || { cyl: 6, base: 1, rough: 0.5, whine: 0.1 }; };
+  A.distGain = function (x, z) { const c = G.CameraRig && G.CameraRig.cam; if (!c) return 0.5; const d = Math.hypot(c.position.x - x, c.position.z - z); return M.clamp(1 - d / 220, 0, 1) ** 1.5; };
+
+  A.update = function (vc, dt, active) {
+    if (!A.ready || !vc) return;
+    const ctx = A.ctx, t = ctx.currentTime, E = A.eng, L = A.loop, p = A.profile || { cyl: 6, base: 1, rough: 0.5, whine: 0.1 };
+    const tc = 0.03;
+    const on = active ? 1 : 0;
+    const thr = vc.input.throttle, rpm = vc.rpm, sp = vc.speed;
+    if (!p.ev) {
+      const f = rpm / 60 * Math.max(2, p.cyl) / 2 * p.base;
+      E.o1.frequency.setTargetAtTime(f * 0.5, t, tc); E.o2.frequency.setTargetAtTime(f * 0.25, t, tc); E.o3.frequency.setTargetAtTime(f * 1.006, t, tc);
+      E.lfo.frequency.setTargetAtTime(rpm / 60 / 2, t, tc);
+      E.lfoG.gain.setTargetAtTime(p.rough * 0.35, t, 0.1);
+      E.lp.frequency.setTargetAtTime(350 + rpm * 0.32 * (0.45 + thr * 0.75), t, tc);
+      E.g1.gain.setTargetAtTime(0.5, t, 0.1); E.g2.gain.setTargetAtTime(0.25 + p.rough * 0.25, t, 0.1); E.g3.gain.setTargetAtTime(0.22, t, 0.1);
+      E.out.gain.setTargetAtTime(on * (0.07 + thr * 0.09 + (rpm / 8000) * 0.05), t, 0.05);
+      E.whine.frequency.setTargetAtTime(rpm * 0.16, t, tc); E.whineG.gain.setTargetAtTime(on * p.whine * 0.025 * (0.3 + thr), t, 0.05);
+      E.whine2G.gain.setTargetAtTime(0, t, 0.1);
+      E.intakeF.frequency.setTargetAtTime(900 + rpm * 0.15, t, tc); E.intakeG.gain.setTargetAtTime(on * thr * 0.035, t, 0.05);
+    } else {
+      E.out.gain.setTargetAtTime(on * 0.05, t, 0.05);
+      E.g1.gain.setTargetAtTime(0, t, 0.05); E.g2.gain.setTargetAtTime(0, t, 0.05); E.g3.gain.setTargetAtTime(0, t, 0.05); E.lfoG.gain.setTargetAtTime(0, t, 0.05);
+      E.whine.frequency.setTargetAtTime(180 + sp * 26, t, tc); E.whineG.gain.setTargetAtTime(on * (0.05 + thr * 0.06), t, 0.05);
+      E.whine2.frequency.setTargetAtTime(520 + sp * 61, t, tc); E.whine2G.gain.setTargetAtTime(on * (0.012 + thr * 0.02), t, 0.05);
+      E.intakeF.frequency.setTargetAtTime(600 + sp * 20, t, tc); E.intakeG.gain.setTargetAtTime(on * 0.02 * thr, t, 0.05);
+    }
+    // tyres
+    const loose = vc.surface === 'grass' || vc.surface === 'dirt' || vc.surface === 'sand';
+    const skid = vc.grounded && !loose ? Math.min(1, (vc.drifting ? 0.75 : 0) + Math.abs(vc.slip) * 1.6 * M.clamp01(sp / 12) + vc.wheelspin * 0.8 + (vc.input.brake > 0.8 && vc.fwdSpeed > 12 ? 0.5 : 0)) : 0;
+    L.tire.gain.setTargetAtTime(on * skid * 0.16, t, 0.05);
+    L.tireF.frequency.setTargetAtTime(900 + Math.abs(vc.slip) * 500 + sp * 4, t, 0.05);
+    L.wind.gain.setTargetAtTime(on * Math.min(0.32, (sp / 85) ** 2 * 0.3 + (vc.grounded ? 0 : 0.04)), t, 0.1);
+    L.windF.frequency.setTargetAtTime(350 + sp * 18, t, 0.1);
+    L.rumble.gain.setTargetAtTime(on * (loose && vc.grounded ? Math.min(0.25, sp * 0.008) : 0), t, 0.1);
+    L.scrape.gain.setTargetAtTime(on * (vc.scrape > 4 ? Math.min(0.22, vc.scrape * 0.012) : 0), t, 0.03);
+    L.hiss.gain.setTargetAtTime(on * (vc.nitroActive ? 0.09 : 0), t, 0.06);
+    L.amb.gain.setTargetAtTime(0.045, t, 0.5);
+    A.hornG.gain.setTargetAtTime(on * (G.Input.state.horn ? 0.07 : 0), t, 0.02);
+  };
+
+  function burst(dur, f0, f1, type, g0, q = 1, delay = 0) {
+    const ctx = A.ctx, t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    const f = filt(type, f0, q); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f); f.connect(g); g.connect(A.master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  }
+  function tone(type, f0, f1, dur, g0, delay = 0) {
+    const ctx = A.ctx, t = ctx.currentTime + delay;
+    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
+    const g = gain(0); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g); g.connect(A.master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  A.impact = function (s, k = 1) {
+    if (!A.ready) return; const v = M.clamp(s / 25, 0.05, 1) * k;
+    burst(0.35 + v * 0.3, 900 + s * 90, 120, 'lowpass', 0.5 * v, 0.8);
+    tone('sine', 90, 38, 0.35, 0.5 * v);
+    tone('square', 190 + Math.random() * 60, 140, 0.12, 0.06 * v);
+    burst(0.18, 3500, 1800, 'bandpass', 0.12 * v, 3, 0.02);
+  };
+  A.thud = function (v) { if (!A.ready) return; tone('sine', 70, 32, 0.3, 0.45 * v); burst(0.25, 500, 90, 'lowpass', 0.25 * v); };
+  A.explosion = function (x, z, pw = 1) {
+    if (!A.ready) return; const k = Math.max(0.15, A.distGain(x, z)) * pw;
+    burst(2.2, 4000, 60, 'lowpass', 0.9 * k, 0.7); tone('sine', 60, 22, 1.4, 0.8 * k); tone('sawtooth', 120, 30, 0.6, 0.15 * k);
+    burst(0.12, 6000, 2000, 'highpass', 0.4 * k, 0.5);
+  };
+  A.splash = function () { if (!A.ready) return; burst(1.3, 2500, 400, 'bandpass', 0.45, 0.6); burst(0.5, 600, 120, 'lowpass', 0.4, 0.8); };
+  A.pop = function () { if (!A.ready) return; burst(0.09, 1600, 300, 'bandpass', 0.35, 1.2); tone('square', 120, 60, 0.06, 0.08); };
+  A.whoosh = function () { if (!A.ready) return; const ctx = A.ctx, t = ctx.currentTime; const s = ctx.createBufferSource(); s.buffer = noiseBuf; const f = filt('bandpass', 300, 2); f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.45); const g = gain(0); g.gain.linearRampToValueAtTime(0.3, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); s.connect(f); f.connect(g); g.connect(A.master); s.start(); s.stop(t + 0.8); };
+  A.horn = function (dur, k) { if (!A.ready || k < 0.02) return; tone('square', 392, 392, dur, 0.05 * k); tone('square', 494, 494, dur, 0.04 * k); };
+  A.click = function (v = 0.05) { if (!A.ready) return; tone('triangle', 1800, 900, 0.04, v); };
+  A.ui = function (kind) { if (!A.ready) return; if (kind === 'hover') tone('sine', 1400, 1500, 0.05, 0.03); else if (kind === 'back') tone('triangle', 700, 420, 0.12, 0.06); else { tone('triangle', 900, 1600, 0.09, 0.07); tone('sine', 1800, 2400, 0.12, 0.03, 0.03); } };
+  A.propHit = function (type, sp) {
+    if (!A.ready) return; const v = M.clamp(sp / 30, 0.15, 1);
+    if (type === 'cone') { burst(0.12, 1800, 700, 'bandpass', 0.25 * v, 2); tone('triangle', 420, 260, 0.08, 0.05 * v); }
+    else if (type === 'lamp' || type === 'lamp2' || type === 'hydrant' || type === 'newsbox' || type === 'mailbox') { tone('square', 260 + Math.random() * 80, 180, 0.35, 0.07 * v); tone('sine', 820, 760, 0.6, 0.05 * v); burst(0.2, 2400, 600, 'bandpass', 0.2 * v, 1.5); }
+    else { burst(0.22, 900, 150, 'lowpass', 0.35 * v); tone('sine', 120, 60, 0.15, 0.2 * v); }
+  };
+  A.siren = function (level, yelp) {
+    if (!A.ready) return; const t = A.ctx.currentTime;
+    A.sirenG.gain.setTargetAtTime(level * 0.11, t, 0.15);
+    A.sirenL.frequency.setTargetAtTime(yelp ? 3.4 : 0.45, t, 0.3);
+  };
+  A.crunch = function (v) {
+    if (!A.ready) return;
+    burst(0.4 + v * 0.4, 1800, 160, 'lowpass', 0.45 * v, 0.7);
+    burst(0.25, 2600, 900, 'bandpass', 0.22 * v, 4, 0.01);
+    for (let k = 0; k < 2 + v * 4; k++) tone('square', 140 + Math.random() * 320, 90 + Math.random() * 60, 0.06 + Math.random() * 0.12, 0.05 * v, Math.random() * 0.12);
+    tone('sine', 75, 34, 0.4, 0.5 * v);
+  };
+  A.glass = function () {
+    if (!A.ready) return;
+    burst(0.35, 7000, 3000, 'highpass', 0.18, 0.7);
+    for (let k = 0; k < 9; k++) tone('sine', 2200 + Math.random() * 3800, 1800 + Math.random() * 2000, 0.05 + Math.random() * 0.15, 0.03, Math.random() * 0.22);
+  };
+  A.clank = function () { if (!A.ready) return; tone('square', 230, 120, 0.18, 0.06); burst(0.2, 1400, 400, 'bandpass', 0.18, 2); };
+  A.sputter = function () { if (!A.ready) return; const g = A.eng.out.gain, t = A.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(0.01, t); g.setTargetAtTime(0.1, t + 0.12, 0.05); A.pop(); };
+  A.rocket = function () { if (!A.ready) return; tone('sawtooth', 420, 70, 0.55, 0.035); tone('triangle', 900, 200, 0.3, 0.03); };
+  A.thwop = function (v = 1) { if (!A.ready) return; tone('sine', 75, 38, 0.09, 0.14 * v); };
+  A.alien = function (v = 1) { if (!A.ready) return; tone('sine', 280, 950, 1.3, 0.07 * v); tone('triangle', 640, 190, 1.5, 0.05 * v, 0.25); tone('sine', 120, 60, 1.8, 0.09 * v); };
+  A.blip = function (f = 880, v = 0.045) { if (!A.ready) return; tone('square', f, f * 1.01, 0.07, v); };
+  A.thump = function () { if (!A.ready) return; tone('sine', 150, 45, 0.3, 0.3); tone('square', 220, 110, 0.12, 0.04); };
+  A.cash = function () { if (!A.ready) return; tone('sine', 1320, 1320, 0.09, 0.06); tone('sine', 1980, 1980, 0.16, 0.05, 0.07); };
+
+  // ---- music: the player can load their own track (kept in IndexedDB between sessions)
+  A.music = { el: null, name: '' };
+  function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open('ucg-music', 1); r.onupgradeneeded = () => r.result.createObjectStore('m'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+  async function idbPut(v) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('m', 'readwrite'); tx.objectStore('m').put(v, 'track'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+  async function idbGet() { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('m', 'readonly'); const r = tx.objectStore('m').get('track'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  function playSrc(src, name) {
+    if (A.music.el) { A.music.el.pause(); if (A.music.el.src.startsWith('blob:')) URL.revokeObjectURL(A.music.el.src); }
+    const el = new Audio(src); el.loop = true; el.preload = 'auto';
+    el.addEventListener('ended', () => { el.currentTime = 0; el.play().catch(() => {}); }); // belt and braces for the loop
+    A.music.el = el; A.music.name = name || 'Custom track';
+    A.musicVolume(); el.play().catch(() => {});
+    G.events.emit('musicChanged', A.music);
+  }
+  function playBlob(blob, name) { playSrc(URL.createObjectURL(blob), name); }
+  // the built-in track (embedded at build time from lakeside/music/) plays when no own track is loaded
+  function playBuiltin() { if (window.UCG_MUSIC) playSrc(window.UCG_MUSIC.src, window.UCG_MUSIC.name); }
+  // browsers block audio until the first click/key: retry then
+  const kick = () => { if (A.music.el && A.music.el.paused) A.music.el.play().catch(() => {}); };
+  addEventListener('pointerdown', kick); addEventListener('keydown', kick);
+  A.musicVolume = function () { if (A.music.el) A.music.el.volume = A.muted ? 0 : M.clamp01((G.Save.settings.musicVolume ?? 1) * (0.6 + 0.4 * (G.Save.settings.volume ?? 0.75))); };
+  A.loadMusic = async function () { try { const r = await idbGet(); if (r && r.blob) { playBlob(r.blob, r.name); return; } } catch (e) { /* no storage */ } playBuiltin(); };
+  A.setMusicFile = async function (file) { playBlob(file, file.name); try { await idbPut({ blob: file, name: file.name }); } catch (e) { /* session only */ } };
+  A.clearMusic = async function () { if (A.music.el) { A.music.el.pause(); A.music.el = null; } A.music.name = ''; try { await idbPut(null); } catch (e) {} playBuiltin(); G.events.emit('musicChanged', A.music); };
+  G.events.on('settings', () => A.musicVolume());
+  return A;
+})();
