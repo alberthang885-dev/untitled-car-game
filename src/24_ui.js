@@ -25,7 +25,7 @@ G.UI = (() => {
   U.show = function (name, opts = {}) {
     const r = root();
     const old = r.querySelector('.screen');
-    if (old) { old.classList.remove('show'); setTimeout(() => old.remove(), 450); }
+    if (old) { old.classList.remove('show'); setTimeout(() => old.remove(), 300); }
     U.cur = name;
     if (!name) { G.Input.menuHandler = null; return; }
     G.Input.menuHandler = (nav) => U.nav(nav);
@@ -64,6 +64,8 @@ G.UI = (() => {
     const a = G.Pix.canvas(null, 'UNTITLED', 9, '#ffcf4a', '#0b0d12', '#fff1b8').toDataURL(), b = G.Pix.canvas(null, 'CAR GAME', 7, '#f2efe6', '#0b0d12', '#ffffff').toDataURL(), c = G.Pix.canvas(null, 'DRIVE - CRASH - REPEAT', 2, '#8a93a6', '#0b0d12').toDataURL();
     return `<div class="logo px"><img src="${a}"><img src="${b}"><img class="tg" src="${c}"></div>`;
   })();
+  // dialog heading -> pixel title
+  const ptitle = d => { const h = d.querySelector('h2'); if (!h) return; const t = h.textContent.trim(); h.innerHTML = `<span class="sr">${t}</span>`; h.appendChild(G.Pix.canvas(null, t, 4, '#ffcf4a', '#0b0d12', '#fff1b8')); };
   // swap a plain-text button's label for pixel text
   U.pixify = (b, s = 2, col = '#f2efe6') => { const t = b.textContent.trim(); if (!t) return b; b.innerHTML = `<span class="sr">${t}</span>`; const c = G.Pix.canvas(null, t.toUpperCase(), s, col, '#0b0d12'); c.className = 'pl'; b.appendChild(c); return b; };
 
@@ -105,7 +107,7 @@ G.UI = (() => {
     const kmh = G.Save.settings.units !== 'mph', mins = Math.floor((r.time || 0) / 60), secs = Math.floor((r.time || 0) % 60);
     const st = document.createElement('div'); st.className = 'go-st';
     for (const [a, b] of [['TOP SPEED', Math.round(r.top * (kmh ? 3.6 : 2.237)) + (kmh ? ' KM/H' : ' MPH')], ['BEST AIR', r.bestAir.toFixed(1) + 'S'], ['TRICKS', r.tricks], ['MAX WANTED', r.maxW], ['SURVIVED', mins + ':' + String(secs).padStart(2, '0')]]) {
-      const row = document.createElement('div'); row.append(G.Pix.canvas(null, a, 2, '#8a93a6'), G.Pix.canvas(null, String(b), 2, '#f2efe6')); st.appendChild(row);
+      const row = document.createElement('div'); row.append(G.Pix.canvas(null, a, 3, '#8a93a6'), G.Pix.canvas(null, String(b), 3, '#f2efe6')); st.appendChild(row);
     }
     col.appendChild(st);
     col.appendChild(btn('Drive Again', () => G.Game.startFreeRoam(), { icon: 'road', primary: true }));
@@ -141,7 +143,7 @@ G.UI = (() => {
       c.addEventListener('click', () => { s.timeOfDay = t.id; G.Save.save(); G.Sky.setMode(t.id); tod.querySelectorAll('.card').forEach(x => x.classList.remove('on')); c.classList.add('on'); G.Audio.ui('ok'); });
       tod.appendChild(c);
     });
-    d.appendChild(tod);
+    d.appendChild(tod); ptitle(d);
     const act = document.createElement('div'); act.className = 'actions';
     act.appendChild(btn('Change Car', () => G.Game.openGarage('freeroam'), { small: true, icon: 'car' }));
     act.appendChild(btn(o.resume ? 'Resume' : 'Drive', () => o.resume ? G.Game.resume() : G.Game.startFreeRoam(), { small: true, primary: true, icon: 'play' }));
@@ -153,10 +155,13 @@ G.UI = (() => {
   U.screens.controls = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
-    const rows = [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Handbrake (drift)', ['SPACE']], ['Nitro', ['SHIFT']], ['Jump / flip back / unstick', ['F']], ['Air: pitch / spin', ['W', 'S', 'A', 'D']], ['Air: barrel roll', ['Q', 'E']], ['Horn', ['H']], ['Look back', ['B']], ['Camera', ['C']], ['Pause', ['ESC']]];
-    d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera, Back reset.</div>
-      <div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>
-      <div class="sub" style="margin-top:22px">Tip: tap the handbrake while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro refills slowly on its own.</div>`;
+    const groups = [['DRIVING', [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Drift (handbrake)', ['SHIFT']], ['Nitro', ['Q']], ['Horn', ['H']]]],
+      ['AIR', [['Jump / flip back / unstick', ['SPACE']], ['Pitch (hold Shift)', ['W', 'S']], ['Spin', ['A', 'D']]]],
+      ['VIEW', [['Camera', ['C']], ['Look back', ['B']], ['Pause', ['ESC']]]]];
+    d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera.</div>
+      ${groups.map(([t, rows]) => `<div class="sectionT">${t}</div><div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>`).join('')}
+      <div class="sub tip">Tip: tap Shift while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro (Q) refills slowly on its own.</div>`;
+    ptitle(d);
     const act = document.createElement('div'); act.className = 'actions';
     act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));
     d.appendChild(act);
@@ -167,7 +172,7 @@ G.UI = (() => {
     el.classList.add('center');
     const s = G.Save.settings;
     const d = document.createElement('div'); d.className = 'dialog panel';
-    d.innerHTML = `<div class="close-x">ESC · BACK</div><h2>SETTINGS</h2><div class="sub">Changes apply instantly and are saved on this device.</div>`;
+    d.innerHTML = `<div class="close-x">ESC · BACK</div><h2>SETTINGS</h2><div class="sub">Changes apply instantly and are saved on this device.</div>`; ptitle(d);
     const row = (label, help, control) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<label>${label}${help ? `<small>${help}</small>` : ''}</label>`; r.appendChild(control); d.appendChild(r); };
     const seg = (opts, get, set) => {
       const w = document.createElement('div'); w.className = 'seg';
@@ -223,14 +228,16 @@ G.UI = (() => {
     el.appendChild(d);
   };
   U.screens.pause = (el) => {
-    el.classList.add('menu'); U.onNav = null;
-    const col = document.createElement('div'); col.className = 'col';
-    col.innerHTML = '<div class="logo"><span class="l1" style="font-size:clamp(34px,4vw,60px)">PAUSED</span><span class="tag" style="padding-left:0">LAKESIDE CITY · FREE ROAM</span></div>';
+    el.classList.add('menu', 'pausev'); U.onNav = null;
+    const col = document.createElement('div'); col.className = 'col pcol panel';
+    const hd = document.createElement('div'); hd.className = 'phead';
+    hd.append(G.Pix.canvas(null, 'PAUSED', 6, '#ffcf4a', '#0b0d12', '#fff1b8'), G.Pix.canvas(null, 'LAKESIDE CITY - FREE ROAM', 2, '#8a93a6')); col.appendChild(hd);
     col.appendChild(btn('Resume', () => G.Game.resume(), { icon: 'play', primary: true, key: 'ESC', back: true }));
     col.appendChild(btn('Garage', () => G.Game.openGarage('pause'), { icon: 'car' }));
     col.appendChild(btn('Settings', () => U.show('settings', { back: 'pause' }), { icon: 'gear' }));
     col.appendChild(btn('Controls', () => U.show('controls', { back: 'pause' }), { icon: 'keys' }));
     col.appendChild(btn('Quit to Menu', () => G.Game.quitToMenu(), { icon: 'exit' }));
+    const bs = col.querySelectorAll('.btn'); ['bb', 'bo', 'bg', 'bk', 'br'].forEach((c, i) => bs[i].classList.add(c)); bs[0].classList.remove('backb');
     el.appendChild(col);
   };
 

@@ -143,8 +143,9 @@ G.Props = (() => {
   // ------------------------------------------------------------ vegetation
   function treeGeos() {
     const round = { bark: geo(g => { g.color('#4a3426'); g.cyl(0, 0, 0, 0.26, 3.2, 6, false, 0.16); g.beam([0, 2.4, 0], [0.9, 3.6, 0.2], 0.16); g.beam([0, 2.6, 0], [-0.7, 3.7, -0.4], 0.14); }),
-      leaf: geo(g => { const parts = [[0, 4.6, 0, 2.3], [1.1, 4.0, 0.5, 1.6], [-1.0, 4.1, -0.6, 1.7], [0.2, 5.6, -0.3, 1.5], [-0.3, 3.9, 1.1, 1.4]];
-        parts.forEach(([x, y, z, r], i) => { g.color(['#3f6e2a', '#4c7c30', '#365f24', '#5a8a36', '#47742c'][i]); g.sphere(x, y, z, r, 7, 5, 0.85); }); }) };
+      leaf: geo(g => { // stylised clump: dark underside, light crown (two-tone), chunky 6x4 blobs
+        [[0, 3.9, 0, 2.5, '#2b5420', 0.8], [1.3, 4.3, 0.5, 1.7, '#3a6a28', 0.9], [-1.2, 4.4, -0.6, 1.8, '#376526', 0.9], [0.1, 5.4, 0, 1.9, '#58903a', 0.9], [0.8, 6.0, -0.4, 1.1, '#76ab44', 0.9]]
+          .forEach(([x, y, z, r, c, sy]) => { g.color(c); g.sphere(x, y, z, r, 6, 4, sy); }); }) };
     const conifer = { bark: geo(g => { g.color('#3e2c20'); g.cyl(0, 0, 0, 0.22, 2.0, 6, false, 0.18); }),
       leaf: geo(g => { [[1.0, 2.2, 2.6], [3.2, 1.8, 2.2], [5.0, 1.3, 1.9], [6.6, 0.8, 1.5]].forEach(([y, r, h], i) => { g.color(['#1f4a2a', '#24532e', '#2a5c33', '#2f6638'][i]); g.cone(0, y, 0, r * 1.1, h, 8, i * 0.3); }); }) };
     const palm = { bark: geo(g => { g.color('#7a6448'); let p = [0, 0, 0]; for (let k = 1; k <= 7; k++) { const q = [Math.sin(k * 0.18) * 0.9, k * 1.25, 0]; g.beam(p, q, 0.34 - k * 0.025); p = q; } g.color('#4a3a22'); g.sphere(p[0], p[1] - 0.2, p[2], 0.45, 6, 4); }),
@@ -294,7 +295,7 @@ G.Props = (() => {
   function spOn(b) {
     const sp = b.sp; sp.on = true;
     for (const p of sp.props) {
-      const T = p.type, pl = SP.pools[T.id]; if (!pl) continue;
+      if (p.dead) continue; const T = p.type, pl = SP.pools[T.id]; if (!pl) continue; // knocked props stay gone
       const li = slotAlloc(pl); if (li < 0) continue;
       p.cm = pl.ms; p.li = li; p.alive = true; setInst(p);
       if (T.pool) { const c = Math.cos(p.rot), s = Math.sin(p.rot), [ox, , oz, sz] = T.pool, pi = slotAlloc(SP.pool); if (pi >= 0) { p.pool = pi; p.poolMesh = SP.pool.ms[0]; p.poolSrc = [p.x + ox * c + oz * s, p.y + 0.03, p.z - ox * s + oz * c, sz]; setInst(p); } }
@@ -394,7 +395,7 @@ G.Props = (() => {
   };
   P.knock = function (p, vx, vz, source) {
     if (!p.alive) return;
-    p.alive = false; setInst(p);
+    p.alive = false; p.dead = true; setInst(p);
     const sp = Math.hypot(vx, vz), rng = G.rand;
     const d = spawnDebris(p);
     if (d) {
@@ -432,7 +433,7 @@ G.Props = (() => {
   }
   function releaseDebris(d, restore) {
     d.g.visible = false; (debrisPools[d.p.type.id] || []).push(d.g);
-    if (restore) { d.p.alive = true; setInst(d.p); }
+    if (restore) { d.p.alive = true; d.p.dead = false; setInst(d.p); }
   }
   const dq = new THREE.Quaternion(), wv = new THREE.Vector3();
   P.update = function (dt, focus) {

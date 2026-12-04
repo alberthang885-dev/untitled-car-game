@@ -105,15 +105,14 @@ G.Economy = {
     G.events.on('land', e => {
       if (!live() || !e.self || e.self !== G.Player.vc || e.grade === 'crash') return;
       if (e.airTime < 1.5) return; // little hops don't pay
-      const flips = Math.floor(e.flips / (TAU * 0.92)), rolls = Math.floor(e.rolls / (TAU * 0.92)), spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92));
+      const flips = Math.floor(e.flips / (TAU * 0.92)), spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92));
       const air = Math.min(e.airTime, 6); // tractor beams and rockets can't print money
-      const chips = Math.round((10 + air * 15 + (flips + rolls) * 50 + spins * 30) / 5) * 5;
+      const chips = Math.round((10 + air * 15 + flips * 50 + spins * 30) / 5) * 5;
       const mults = [];
       if (air > 1) mults.push({ name: 'AIR ' + e.airTime.toFixed(1) + 'S', add: +((air - 1) * 0.4).toFixed(1) });
       if (flips) mults.push({ name: (flips > 1 ? flips + 'X ' : '') + 'FLIP', add: flips });
-      if (rolls) mults.push({ name: (rolls > 1 ? rolls + 'X ' : '') + 'BARREL ROLL', add: rolls });
       if (e.grade === 'clean' && e.impact < 17 && e.mis < 0.3) mults.push({ name: 'PERFECT LANDING', mul: 1.5 });
-      G.Score.trick(flips || rolls ? 'STUNT' : spins ? 'SPIN' : e.airTime > 2.2 ? 'HUGE AIR' : 'AIR', chips, mults);
+      G.Score.trick(flips ? 'STUNT' : spins ? 'SPIN' : e.airTime > 2.2 ? 'HUGE AIR' : 'AIR', chips, mults);
     });
     G.events.on('nearMiss', () => { if (live()) { this.add(10); G.Score.bump(); } });
     G.events.on('propHit', e => { if (live() && e.source === 'player') this.add(e.type === 'lamp' || e.type === 'hydrant' ? 4 : 1); });

@@ -11,11 +11,17 @@ G.Peds = (() => {
   const C = G.City;
   const SKIN = ['#f1c9a5', '#e0ac82', '#c68642', '#8d5524', '#5a3a22', '#ffdbac', '#d9a27a'];
   const HAIR = ['#1a1410', '#3a2414', '#6a4422', '#b88a4a', '#d8c08a', '#8a8a8a', '#a8321e', '#222', '#4a2a1a'];
-  const SHIRT = ['#e63946', '#f1faee', '#a8dadc', '#457b9d', '#1d3557', '#2a9d8f', '#e9c46a', '#f4a261', '#264653', '#9b5de5', '#f15bb5', '#fee440', '#00bbf9', '#3a3a3a', '#d8d8d8', '#6a994e', '#ffffff', '#c9ada7'];
-  const PANTS = ['#1d3557', '#2b2d42', '#3a3a3a', '#5c4b3a', '#264653', '#6c757d', '#8d99ae', '#14213d', '#a68a64', '#3d405b', '#222222'];
+  const SHIRT = ['#cf4a45', '#ece6d8', '#8fb8c4', '#3f6f94', '#26385c', '#2f8f7f', '#dcb455', '#e08a52', '#2d4a52', '#7d5bb0', '#d9739e', '#e8d24a', '#3aa3d0', '#454a50', '#c9ccd0', '#6f9a52', '#f4f1ea', '#b8a299'];
+  const PANTS = ['#2a4a78', '#2b2d42', '#3a3a3a', '#5c4b3a', '#264653', '#6c757d', '#6f86b0', '#14213d', '#a68a64', '#3d405b', '#222222', '#34507a'];
   const JACKET = ['#2b2d42', '#5c4033', '#3a5a40', '#8d0801', '#1d3557', '#6b705c', '#e9c46a', '#111111', '#b5838d'];
 
-  // ---- geometry: colour attribute encodes (bone part, material id, optional flag)
+  // ---- body dimensions (metres, feet at y=0, facing +z). One source of truth for the mesh, the shader pivots and the ragdoll skeleton.
+  const D = { hip: 0.86, knee: 0.47, ank: 0.09, lx: 0.105, sh: 1.27, sx: 0.25, el: 1.0, ex: 0.268, wr: 0.76, wx: 0.274, neck: 1.33, head: 1.52, waist: 0.96 };
+  Pd.D = D;
+  // ---- geometry: colour attribute encodes (bone part, material id, optional-feature id)
+  // parts: 0 chest, 1 pelvis, 2 head+neck, 4/5 L upper/forearm, 6/7 R upper/forearm, 8/9/10 L thigh/shin/foot, 11/12/13 R thigh/shin/foot
+  // mats: 0 shirt 1 pants 2 skin 3 hair 4 belt 5 jacket 6 black 7 dark jacket 8 white 9 cap 10 skirt 11 skin shade 12 shoe
+  // opts: 16 belt (not with skirt), 1 long hair 2 bun 3 cap 4 coat panels 5 backpack 6 skirt 7 hair top 8 hoodie 9 hood 10 beanie 11 sleeves 12 fringe 13 side bag 14 shades 15 beard
   function humanGeo() {
     const g = new G.Geo({ uv: false });
     const set = (p, m, o = 0) => g.rgb(p, m, o);
@@ -25,128 +31,192 @@ G.Peds = (() => {
       const f = (i0, i1, i2, i3, n) => g.quad(P[i0], P[i1], P[i2], P[i3], n);
       f(0, 1, 2, 3, [0, 1, 0]); f(4, 7, 6, 5, [0, -1, 0]); f(0, 4, 5, 1, [0, 0, -1]); f(3, 2, 6, 7, [0, 0, 1]); f(0, 3, 7, 4, [-1, 0, 0]); f(1, 5, 6, 2, [1, 0, 0]);
     };
-    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => { const sides = 7; for (let i = 0; i < sides; i++) {
+    const limb = (x0, y0, z0, x1, y1, z1, r0, r1) => { const sides = 6; for (let i = 0; i < sides; i++) {
       const a0 = (i / sides) * TAU, a1 = ((i + 1) / sides) * TAU, am = (a0 + a1) / 2;
       g.quad([x0 + Math.cos(a0) * r0, y0, z0 + Math.sin(a0) * r0], [x0 + Math.cos(a1) * r0, y0, z0 + Math.sin(a1) * r0], [x1 + Math.cos(a1) * r1, y1, z1 + Math.sin(a1) * r1], [x1 + Math.cos(a0) * r1, y1, z1 + Math.sin(a0) * r1], [Math.cos(am), 0, Math.sin(am)]);
     } };
+    const H = D.head;
     for (const s of [1, -1]) {
-      const o = s > 0 ? 0 : 3, oa = s > 0 ? 0 : 2, x = 0.095 * s;
-      set(10 + o, 4); g.cube(x, 0.045, 0.045, 0.11, 0.07, 0.27); set(10 + o, 8); g.cube(x, 0.012, 0.045, 0.118, 0.024, 0.285);
-      set(9 + o, 1); limb(x, 0.08, -0.005, x, 0.5, 0.01, 0.052, 0.063);
-      set(8 + o, 1); limb(x, 0.5, 0.01, x, 0.94, 0, 0.068, 0.088);
-      const sx = 0.215 * s, ex = 0.235 * s, wx = 0.245 * s;
-      set(4 + oa, 0); limb(sx, 1.43, 0, ex, 1.15, 0, 0.056, 0.047);
-      set(4 + oa, 5, 4); limb(sx, 1.44, 0, ex, 1.14, 0, 0.066, 0.056);
-      set(5 + oa, 2); limb(ex, 1.15, 0, wx, 0.9, 0.02, 0.043, 0.035);
-      set(5 + oa, 5, 4); limb(ex, 1.15, 0, wx * 0.99, 0.96, 0.018, 0.053, 0.046);
-      set(5 + oa, 2); g.cube(wx, 0.85, 0.025, 0.055, 0.1, 0.04);
+      const o = s > 0 ? 0 : 3, oa = s > 0 ? 0 : 2, x = D.lx * s, sx = D.sx * s, ex = D.ex * s, wx = D.wx * s;
+      // shoes: white sole, upper and toe cap in the shoe colour
+      set(10 + o, 8); g.cube(x, 0.02, 0.05, 0.116, 0.04, 0.31);
+      set(10 + o, 12); g.cube(x, 0.073, 0.015, 0.106, 0.066, 0.2); g.cube(x, 0.055, 0.14, 0.1, 0.05, 0.1);
+      // legs (knee sphere hides the hinge gap)
+      set(9 + o, 1); limb(x, D.knee, 0.01, x, D.ank + 0.03, 0, 0.07, 0.054); g.sphere(x, D.knee, 0.01, 0.073, 6, 4);
+      set(8 + o, 1); limb(x, D.hip + 0.05, 0, x, D.knee, 0.01, 0.1, 0.074);
+      // arms: shirt sleeve, skin forearm, chunky hand; opt 11 = long sleeve over the whole arm
+      set(4 + oa, 0); limb(sx, D.sh + 0.01, 0, ex, D.el, 0, 0.064, 0.053); g.sphere(sx, D.sh - 0.005, 0, 0.074, 6, 4);
+      set(4 + oa, 5, 11); limb(sx, D.sh + 0.01, 0, ex, D.el, 0, 0.073, 0.06); g.sphere(sx, D.sh - 0.005, 0, 0.082, 6, 4);
+      set(5 + oa, 2); limb(ex, D.el, 0, wx, D.wr + 0.03, 0.015, 0.048, 0.04); g.sphere(ex, D.el, 0, 0.05, 6, 4);
+      g.cube(wx, D.wr - 0.045, 0.02, 0.07, 0.1, 0.055); g.cube(wx - s * 0.04, D.wr - 0.03, 0.05, 0.025, 0.055, 0.03);
+      set(5 + oa, 5, 11); limb(ex, D.el, 0, wx, D.wr + 0.04, 0.015, 0.058, 0.05); g.sphere(ex, D.el, 0, 0.062, 6, 4);
+      set(5 + oa, 11, 11); g.cube(wx, D.wr + 0.035, 0.015, 0.092, 0.03, 0.09); // cuff
     }
-    set(1, 1); seg([0, 1.04, 0], [0, 0.9, 0], 0.165, 0.16, 0.105, 0.1);
-    set(1, 6); seg([0, 1.05, 0], [0, 1.02, 0], 0.168, 0.168, 0.108, 0.108);
-    set(1, 1, 6); limb(0, 1.02, 0, 0, 0.6, 0, 0.18, 0.27);
-    set(0, 0); seg([0, 1.47, 0.005], [0, 1.04, 0], 0.195, 0.16, 0.11, 0.1);
-    set(0, 5, 4); seg([0, 1.48, -0.035], [0, 1.0, -0.035], 0.205, 0.17, 0.085, 0.075);
-    for (const s of [1, -1]) seg([s * 0.12, 1.48, 0.07], [s * 0.1, 1.0, 0.065], 0.085, 0.07, 0.05, 0.045);
-    set(0, 7, 5); g.cube(0, 1.22, -0.17, 0.27, 0.34, 0.12); for (const s of [1, -1]) g.cube(s * 0.11, 1.33, 0.0, 0.04, 0.3, 0.23);
-    set(2, 2); limb(0, 1.46, 0, 0, 1.54, 0.005, 0.048, 0.044);
-    g.sphere(0, 1.645, 0.005, 0.105, 10, 8, 1.14);
-    g.cube(0, 1.63, 0.108, 0.028, 0.045, 0.04); for (const s of [1, -1]) g.cube(s * 0.104, 1.64, 0, 0.022, 0.05, 0.035);
-    set(2, 6); for (const s of [1, -1]) g.cube(s * 0.04, 1.665, 0.1, 0.024, 0.018, 0.012); g.cube(0, 1.596, 0.103, 0.042, 0.008, 0.01);
-    set(2, 3); for (const s of [1, -1]) g.cube(s * 0.04, 1.69, 0.1, 0.034, 0.01, 0.012);
-    set(2, 3, 7); g.sphere(0, 1.675, -0.012, 0.113, 10, 5, 0.85);
-    set(2, 3, 1); g.sphere(0, 1.675, -0.012, 0.115, 10, 5, 0.85); g.cube(0, 1.53, -0.075, 0.21, 0.3, 0.06);
-    set(2, 3, 2); g.sphere(0, 1.765, -0.07, 0.06, 7, 5);
-    set(2, 9, 3); g.cyl(0, 1.7, -0.005, 0.118, 0.075, 12, true, 0.11); g.cube(0, 1.71, 0.11, 0.2, 0.018, 0.11);
+    // pelvis + skirt
+    set(1, 1); seg([0, D.waist, 0], [0, D.hip - 0.04, 0], 0.185, 0.195, 0.115, 0.12);
+    set(1, 10, 6); limb(0, D.hip + 0.12, 0, 0, 0.5, 0, 0.17, 0.27);
+    // torso
+    set(0, 0); seg([0, 1.385, 0], [0, D.waist, 0], 0.215, 0.18, 0.125, 0.11);
+    set(0, 4, 16); g.cube(0, D.waist - 0.005, 0, 0.372, 0.04, 0.226);
+    set(0, 5, 4); seg([0, 1.395, -0.03], [0, 0.8, -0.03], 0.228, 0.205, 0.095, 0.09);
+    for (const s of [1, -1]) seg([s * 0.14, 1.395, 0.078], [s * 0.125, 0.8, 0.072], 0.088, 0.078, 0.05, 0.045);
+    set(0, 5, 8); seg([0, 1.395, 0], [0, 0.88, 0], 0.232, 0.212, 0.138, 0.128);
+    set(0, 7, 8); g.cube(0, 1.04, 0.13, 0.2, 0.1, 0.03);
+    set(0, 7, 5); g.cube(0, 1.14, -0.17, 0.28, 0.34, 0.12); g.cube(0, 1.04, -0.235, 0.2, 0.12, 0.04); for (const s of [1, -1]) g.cube(s * 0.12, 1.25, 0.0, 0.045, 0.3, 0.27);
+    set(0, 7, 13); g.beam([-0.17, 1.4, 0], [0.2, 0.93, 0], 0.27, 0.045); g.cube(0.1, 0.89, -0.15, 0.24, 0.2, 0.085);
+    // neck + head
+    set(2, 2); limb(0, D.neck - 0.05, 0, 0, D.neck + 0.08, 0.005, 0.052, 0.046);
+    g.sphere(0, H, 0.005, 0.135, 9, 7, 1.1);
+    for (const s of [1, -1]) g.cube(s * 0.133, H, 0.0, 0.022, 0.05, 0.04);
+    set(2, 11); g.cube(0, H - 0.005, 0.14, 0.034, 0.05, 0.04); g.cube(0, H - 0.058, 0.121, 0.056, 0.012, 0.02);
+    set(2, 8); for (const s of [1, -1]) g.cube(s * 0.052, H + 0.025, 0.12, 0.05, 0.044, 0.03);
+    set(2, 6); for (const s of [1, -1]) g.cube(s * 0.046, H + 0.025, 0.128, 0.026, 0.04, 0.03);
+    set(2, 3); for (const s of [1, -1]) g.cube(s * 0.052, H + 0.062, 0.118, 0.062, 0.014, 0.02);
+    set(2, 3, 7); g.sphere(0, H + 0.055, -0.035, 0.15, 9, 6, 0.92);
+    set(2, 3, 12); g.cube(0, H + 0.098, 0.1, 0.22, 0.048, 0.07);
+    set(2, 3, 1); g.cube(0, H - 0.1, -0.085, 0.3, 0.32, 0.08); for (const s of [1, -1]) g.cube(s * 0.14, H - 0.02, -0.02, 0.035, 0.2, 0.1);
+    set(2, 3, 2); g.sphere(0, H + 0.18, -0.095, 0.07, 6, 4);
+    set(2, 3, 15); g.cube(0, H - 0.075, 0.075, 0.2, 0.07, 0.1);
+    set(2, 9, 3); g.cyl(0, H + 0.04, -0.005, 0.15, 0.075, 10, true, 0.14); g.cube(0, H + 0.055, 0.14, 0.22, 0.02, 0.12);
+    set(2, 5, 10); g.sphere(0, H + 0.045, -0.015, 0.158, 9, 5, 0.95); g.cyl(0, H + 0.02, -0.015, 0.16, 0.05, 9, true); g.sphere(0, H + 0.19, -0.015, 0.03, 5, 3);
+    set(2, 5, 9); g.cube(0, 1.405, -0.07, 0.27, 0.13, 0.15);
+    set(2, 6, 14); g.cube(0, H + 0.025, 0.127, 0.17, 0.04, 0.025); for (const s of [1, -1]) g.cube(s * 0.136, H + 0.025, 0.03, 0.012, 0.02, 0.2);
     return g.build();
   }
-
+  Pd.getGeo = () => Pd._geo || (Pd._geo = humanGeo());
+  const f3 = v => v.toFixed(3);
   const ANIM = /* glsl */`
-    float ph = aAnim.x, amp = aAnim.y, mode = aAnim.z;
+    float ph = aAnim.x, amp = aAnim.y, mode = aAnim.z, vr = aAnim.w;
     float part = color.r, matId = color.g, opt = color.b;
-    float hipL = sin(ph) * 0.6 * amp, hipR = -hipL;
-    float kneeL = -max(0.0, sin(ph + 1.9)) * 1.1 * amp, kneeR = -max(0.0, sin(ph + 1.9 + 3.14159)) * 1.1 * amp;
-    float shL = -hipL * 0.85, shR = -hipR * 0.85;
-    float elL = -0.25 - 0.35 * amp, elR = -0.25 - 0.35 * amp;
-    float bob = abs(sin(ph)) * 0.035 * amp;
-    if (mode > 0.5 && mode < 1.5) { hipL = hipR = 0.0; kneeL = kneeR = 0.0; shL = 0.05 * sin(ph * 0.3); shR = -shL; elL = elR = -0.15; bob = 0.0; }
-    if (mode > 1.5 && mode < 2.5) { hipL = 0.35 * sin(ph * 3.0); hipR = -hipL; kneeL = kneeR = -0.4; shL = -2.7 + 0.3 * sin(ph * 4.0); shR = -2.7 - 0.3 * sin(ph * 4.0); elL = elR = 0.0; bob = 0.0; }
-    if (mode > 3.5) { hipL = hipR = 0.0; kneeL = kneeR = -0.1 * abs(sin(ph * 9.0)); shL = -2.85 + 0.3 * sin(ph * 9.0); shR = -2.85 - 0.3 * sin(ph * 9.0); elL = elR = -0.35; bob = 0.07 * abs(sin(ph * 9.0)); } // cheering
-    if (mode > 2.5 && mode < 3.5) { hipL = 0.15; hipR = -0.1; kneeL = -0.3; kneeR = -0.1; shL = -2.9; shR = -0.4; elL = -0.2; elR = -0.6; bob = 0.0; }
-    vec3 pivHipL = vec3(0.095, 0.94, 0.0), pivKneeL = vec3(0.095, 0.5, 0.01), pivHipR = vec3(-0.095, 0.94, 0.0), pivKneeR = vec3(-0.095, 0.5, 0.01);
-    vec3 pivShL = vec3(0.215, 1.42, 0.0), pivElL = vec3(0.235, 1.15, 0.0), pivShR = vec3(-0.215, 1.42, 0.0), pivElR = vec3(-0.235, 1.15, 0.0);
-    float vis = 1.0;
-    if (opt > 0.5 && opt < 1.5) vis = aStyle.x; else if (opt > 1.5 && opt < 2.5) vis = aStyle.y; else if (opt > 2.5 && opt < 3.5) vis = aStyle.z;
-    else if (opt > 3.5 && opt < 4.5) vis = aStyle.w; else if (opt > 4.5 && opt < 5.5) vis = aStyle2.x; else if (opt > 5.5 && opt < 6.5) vis = aStyle2.y;
-    else if (opt > 6.5) vis = 1.0 - max(aStyle.z, aStyle.x);
+    float act = step(0.5, amp), ru = clamp((amp - 1.0) * 2.5, 0.0, 1.0);
+    float thm = 0.46 + ru * 0.24, sn = sin(ph), cs = cos(ph);
+    float thL = thm * sn * act;
+    hipL = -thL; hipR = thL;
+    float kmax = 0.95 + ru * 0.65;
+    kneeL = act * (0.06 + kmax * pow(max(0.0, cs), 2.0)); kneeR = act * (0.06 + kmax * pow(max(0.0, -cs), 2.0));
+    ankL = 0.3 * thL - 0.6 * kneeL; ankR = -0.3 * thL - 0.6 * kneeR;
+    shL = (0.85 + ru * 0.5) * thL; shR = -shL;
+    elL = -(0.22 + 0.6 * max(0.0, -shL) + ru * 0.9) * act; elR = -(0.22 + 0.6 * max(0.0, -shR) + ru * 0.9) * act;
+    abL = 0.07 * act; abR = -abL;
+    gTw = 0.1 * sn * act * (1.0 + ru * 0.5); gSw = 0.035 * cs * act; gLn = (0.04 + ru * 0.2) * act;
+    gHy = 0.12 * sin(ph * 0.37 + vr * 20.0) * act; gHp = -0.8 * gLn + 0.03 * cos(2.0 * ph) * act;
+    float bob = act * (-${f3(D.hip)} * (1.0 - cos(thL)) * (1.0 - 0.55 * ru) + ru * 0.05 * cos(2.0 * ph));
+    if (mode > 0.5 && mode < 1.5) { // standing about: weight shift, breathing, looking around, sometimes on the phone
+      float sw = sin(ph * 0.45 + vr * 40.0);
+      kneeL = max(0.0, sw) * 0.18; kneeR = max(0.0, -sw) * 0.18; ankL = -0.5 * kneeL; ankR = -0.5 * kneeR;
+      gSw = 0.03 * sw; shL = 0.05 + 0.04 * sin(ph * 0.9); shR = 0.05 - 0.04 * sin(ph * 0.9 + 1.0); elL = elR = -0.18; abL = 0.09; abR = -0.09;
+      gHy = 0.5 * sin(ph * 0.31 + vr * 17.0) * sin(ph * 0.17 + vr * 5.0); gHp = 0.05 * sin(ph * 0.5); bob = 0.004 * sin(ph * 1.8);
+      if (vr > 0.6 && vr < 0.85) { shR = -1.05; elR = -1.35; abR = 0.0; gHp = 0.38; gHy = 0.0; }
+    }
+    if (mode > 1.5 && mode < 2.5) { hipL = 0.35 * sin(ph * 3.0); hipR = -hipL; kneeL = kneeR = 0.5; ankL = ankR = 0.0; shL = -2.7 + 0.3 * sin(ph * 4.0); shR = -2.7 - 0.3 * sin(ph * 4.0); elL = elR = 0.0; abL = -0.4; abR = 0.4; gHp = -0.3; gHy = 0.0; gTw = gSw = gLn = 0.0; bob = 0.0; }
+    if (mode > 2.5 && mode < 3.5) { hipL = 0.15; hipR = -0.1; kneeL = 0.3; kneeR = 0.1; ankL = ankR = 0.0; shL = -2.9; shR = -0.4; elL = -0.2; elR = -0.6; abL = -0.2; abR = 0.2; gTw = gSw = gLn = 0.0; gHy = gHp = 0.0; bob = 0.0; }
+    if (mode > 3.5) { // cheering: arms up in a V, hopping
+      float cb = abs(sin(ph * 9.0));
+      hipL = hipR = -0.12 * cb; kneeL = kneeR = 0.15 + 0.35 * cb; ankL = ankR = -(hipL + kneeL) * 0.8;
+      shL = -2.75 + 0.35 * sin(ph * 9.0); shR = -2.75 - 0.35 * sin(ph * 9.0); elL = elR = 0.3; abL = -0.28; abR = 0.28;
+      bob = 0.09 * cb; gSw = 0.06 * sin(ph * 4.5); gHp = -0.25; gLn = -0.08; gHy = 0.2 * sin(ph * 3.0); gTw = 0.0;
+    }
+    float lng = aStyle.x, bun = aStyle.y, cap = aStyle.z, coat = aStyle.w, bag = aStyle2.x, skirt = aStyle2.y, ex = aStyle2.w;
+    float hoodie = step(0.5, ex) * step(ex, 1.5), beanie = step(1.5, ex) * step(ex, 2.5), shades = step(2.5, ex) * step(ex, 3.5);
+    float vis = 1.0; int oi = int(opt + 0.5);
+    if (oi == 1) vis = lng; else if (oi == 2) vis = bun; else if (oi == 3) vis = cap; else if (oi == 4) vis = coat; else if (oi == 5) vis = bag * step(vr, 0.5);
+    else if (oi == 6) vis = skirt; else if (oi == 7) vis = 1.0 - max(cap, beanie); else if (oi == 8 || oi == 9) vis = hoodie; else if (oi == 10) vis = beanie;
+    else if (oi == 11) vis = max(coat, hoodie); else if (oi == 12) vis = step(0.35, vr) * step(vr, 0.75) * (1.0 - max(cap, beanie));
+    else if (oi == 13) vis = bag * step(0.5, vr); else if (oi == 14) vis = shades; else if (oi == 15) vis = step(0.72, vr) * (1.0 - lng) * (1.0 - skirt); else if (oi == 16) vis = 1.0 - skirt;
   `;
   const ROT = /* glsl */`
+    float hipL, hipR, kneeL, kneeR, ankL, ankR, shL, shR, elL, elR, abL, abR, gTw, gSw, gLn, gHy, gHp;
     vec3 rX(vec3 p, vec3 piv, float a){ p -= piv; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + piv; }
-    vec3 rXn(vec3 n, float a){ float c = cos(a), s = sin(a); return vec3(n.x, n.y * c - n.z * s, n.y * s + n.z * c); }
-    vec3 limb(vec3 p, float part, float hipL, float kneeL, float hipR, float kneeR, float shL, float elL, float shR, float elR, vec3 pivHipL, vec3 pivKneeL, vec3 pivHipR, vec3 pivKneeR, vec3 pivShL, vec3 pivElL, vec3 pivShR, vec3 pivElR){
-      if (part > 8.5 && part < 10.5) p = rX(p, pivKneeL, kneeL);
-      if (part > 7.5 && part < 10.5) p = rX(p, pivHipL, hipL);
-      if (part > 11.5 && part < 13.5) p = rX(p, pivKneeR, kneeR);
-      if (part > 10.5 && part < 13.5) p = rX(p, pivHipR, hipR);
-      if (part > 4.5 && part < 5.5) p = rX(p, pivElL, elL);
-      if (part > 3.5 && part < 5.5) p = rX(p, pivShL, shL);
-      if (part > 6.5 && part < 7.5) p = rX(p, pivElR, elR);
-      if (part > 5.5 && part < 7.5) p = rX(p, pivShR, shR);
+    vec3 rY(vec3 p, vec3 piv, float a){ p -= piv; float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + piv; }
+    vec3 rZ(vec3 p, vec3 piv, float a){ p -= piv; float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + piv; }
+    vec3 animate(vec3 p, float part){
+      const vec3 aL = vec3(${f3(D.lx)}, ${f3(D.ank)}, 0.0), aR = vec3(-${f3(D.lx)}, ${f3(D.ank)}, 0.0), kL = vec3(${f3(D.lx)}, ${f3(D.knee)}, 0.01), kR = vec3(-${f3(D.lx)}, ${f3(D.knee)}, 0.01), hL = vec3(${f3(D.lx)}, ${f3(D.hip)}, 0.0), hR = vec3(-${f3(D.lx)}, ${f3(D.hip)}, 0.0);
+      const vec3 sL = vec3(${f3(D.sx)}, ${f3(D.sh)}, 0.0), sR = vec3(-${f3(D.sx)}, ${f3(D.sh)}, 0.0), eL = vec3(${f3(D.ex)}, ${f3(D.el)}, 0.0), eR = vec3(-${f3(D.ex)}, ${f3(D.el)}, 0.0);
+      const vec3 nk = vec3(0.0, ${f3(D.neck)}, 0.0), wa = vec3(0.0, ${f3(D.waist)}, 0.0);
+      if (part > 9.5 && part < 10.5) p = rX(p, aL, ankL);
+      if (part > 12.5 && part < 13.5) p = rX(p, aR, ankR);
+      if (part > 8.5 && part < 10.5) p = rX(p, kL, kneeL);
+      if (part > 7.5 && part < 10.5) p = rX(p, hL, hipL);
+      if (part > 11.5 && part < 13.5) p = rX(p, kR, kneeR);
+      if (part > 10.5 && part < 13.5) p = rX(p, hR, hipR);
+      if (part > 4.5 && part < 5.5) p = rX(p, eL, elL);
+      if (part > 3.5 && part < 5.5) { p = rX(p, sL, shL); p = rZ(p, sL, abL); }
+      if (part > 6.5 && part < 7.5) p = rX(p, eR, elR);
+      if (part > 5.5 && part < 7.5) { p = rX(p, sR, shR); p = rZ(p, sR, abR); }
+      if (part > 1.5 && part < 2.5) { p = rY(p, nk, gHy); p = rX(p, nk, gHp); }
+      if (part < 0.5 || (part > 1.5 && part < 7.5)) { p = rY(p, vec3(0.0), gTw); p = rX(p, wa, gLn); p = rZ(p, wa, gSw); }
+      else if (part < 1.5) p = rY(p, vec3(0.0), -gTw * 0.6);
       return p;
-    }
-    vec3 limbN(vec3 n, float part, float hipL, float kneeL, float hipR, float kneeR, float shL, float elL, float shR, float elR){
-      if (part > 8.5 && part < 10.5) n = rXn(n, kneeL);
-      if (part > 7.5 && part < 10.5) n = rXn(n, hipL);
-      if (part > 11.5 && part < 13.5) n = rXn(n, kneeR);
-      if (part > 10.5 && part < 13.5) n = rXn(n, hipR);
-      if (part > 4.5 && part < 5.5) n = rXn(n, elL);
-      if (part > 3.5 && part < 5.5) n = rXn(n, shL);
-      if (part > 6.5 && part < 7.5) n = rXn(n, elR);
-      if (part > 5.5 && part < 7.5) n = rXn(n, shR);
-      return n;
     }`;
-  const ARGS = 'part, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR, pivHipL, pivKneeL, pivHipR, pivKneeR, pivShL, pivElL, pivShR, pivElR';
-  const NARGS = 'part, hipL, kneeL, hipR, kneeR, shL, elL, shR, elR';
   const ATTRS = 'attribute vec3 color; attribute vec4 aAnim; attribute vec4 aStyle; attribute vec4 aStyle2; attribute vec3 aShirt; attribute vec3 aPants; attribute vec3 aSkin; attribute vec3 aHair; attribute vec3 aJacket;';
+
+  // JS mirrors of the shader's feature switches and colours (the ragdoll bakes them into vertex colours)
+  const _c = {};
+  const fr = x => x - Math.floor(x);
+  Pd.partVis = (oi, L, vr) => {
+    const ex = L.extra || 0, hoodie = ex > 0.5 && ex < 1.5, beanie = ex > 1.5 && ex < 2.5, shades = ex > 2.5 && ex < 3.5;
+    switch (oi) {
+      case 0: return true; case 1: return !!L.long; case 2: return !!L.bun; case 3: return !!L.cap; case 4: return !!L.coat; case 5: return !!L.bag && vr <= 0.5; case 6: return !!L.skirt;
+      case 7: return !(L.cap || beanie); case 8: case 9: return hoodie; case 10: return beanie; case 11: return !!L.coat || hoodie;
+      case 12: return vr >= 0.35 && vr <= 0.75 && !(L.cap || beanie); case 13: return !!L.bag && vr >= 0.5; case 14: return shades; case 15: return vr >= 0.72 && !L.long && !L.skirt; case 16: return !L.skirt;
+    }
+    return true;
+  };
+  Pd.partCol = (m, part, y, L, vr, out) => {
+    const C = (k, hex) => (_c[k + hex] || (_c[k + hex] = new THREE.Color(hex)));
+    const sh = C('s', L.shirt), pa = C('p', L.pants), sk = C('k', L.skin), ha = C('h', L.hair), ja = C('j', L.jacket);
+    let r = sh.r, g = sh.g, b = sh.b;
+    const set = (a, c, d) => { r = a; g = c; b = d; };
+    switch (m) {
+      case 1: if (L.skirt && part > 7.5) set(sk.r, sk.g, sk.b); else set(pa.r, pa.g, pa.b); break;
+      case 2: set(sk.r, sk.g, sk.b); break; case 3: set(ha.r, ha.g, ha.b); break; case 4: set(pa.r * 0.3 + 0.04, pa.g * 0.3 + 0.04, pa.b * 0.3 + 0.04); break;
+      case 5: set(ja.r, ja.g, ja.b); break; case 6: set(0.04, 0.035, 0.04); break; case 7: set(ja.r * 0.6 + 0.05, ja.g * 0.6 + 0.05, ja.b * 0.6 + 0.05); break;
+      case 8: set(0.85, 0.85, 0.85); break; case 9: set(sh.r * 0.7, sh.g * 0.7, sh.b * 0.7); break;
+      case 10: if (fr(ha.r * 37 + pa.g * 11) > 0.5) set(sh.r, sh.g, sh.b); else set(pa.r * 1.2 + 0.03, pa.g * 1.2 + 0.03, pa.b * 1.2 + 0.03); break;
+      case 11: set(sk.r * 0.8, sk.g * 0.62, sk.b * 0.6); break;
+      case 12: { const t = L.shoe || 0; if (t < 0.5) set(0.07, 0.07, 0.08); else if (t < 1.5) set(0.88, 0.88, 0.88); else if (t < 2.5) set(sh.r * 0.9, sh.g * 0.9, sh.b * 0.9); else set(0.3, 0.2, 0.12); break; }
+    }
+    const k = 0.82 + 0.18 * M.clamp01((y - 0.02) / 0.48);
+    out[0] = r * k; out[1] = g * k; out[2] = b * k;
+  };
 
   function makeMaterial() {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0.0, flatShading: true });
     m.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n ${ATTRS}\n varying vec3 vPedCol;\n ${ROT}`)
-        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n ${ANIM}\n objectNormal = limbN(objectNormal, ${NARGS});`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          transformed = limb(transformed, ${ARGS});
+          ${ANIM}
+          transformed = animate(transformed, part);
           transformed.y += bob;
           if (vis < 0.5) transformed = vec3(0.0);
-          vec3 col = aShirt;
-          if (matId > 0.5 && matId < 1.5) col = (aStyle2.y > 0.5 && part > 7.5) ? aSkin : aPants;
-          else if (matId > 1.5 && matId < 2.5) col = aSkin;
-          else if (matId > 2.5 && matId < 3.5) col = aHair;
-          else if (matId > 3.5 && matId < 4.5) col = aPants * 0.3 + 0.04;
-          else if (matId > 4.5 && matId < 5.5) col = aJacket;
-          else if (matId > 5.5 && matId < 6.5) col = vec3(0.05, 0.04, 0.04);
-          else if (matId > 6.5 && matId < 7.5) col = aJacket * 0.6 + 0.05;
-          else if (matId > 7.5 && matId < 8.5) col = vec3(0.85);
-          else if (matId > 8.5) col = aShirt * 0.7;
+          vec3 col = aShirt; int mi = int(matId + 0.5);
+          if (mi == 1) col = (skirt > 0.5 && part > 7.5) ? aSkin : aPants;
+          else if (mi == 2) col = aSkin; else if (mi == 3) col = aHair; else if (mi == 4) col = aPants * 0.3 + 0.04; else if (mi == 5) col = aJacket;
+          else if (mi == 6) col = vec3(0.04, 0.035, 0.04); else if (mi == 7) col = aJacket * 0.6 + 0.05; else if (mi == 8) col = vec3(0.85); else if (mi == 9) col = aShirt * 0.7;
+          else if (mi == 10) col = fract(aHair.r * 37.0 + aPants.g * 11.0) > 0.5 ? aShirt : aPants * 1.2 + 0.03;
+          else if (mi == 11) col = aSkin * vec3(0.8, 0.62, 0.6);
+          else if (mi == 12) { float sht = aStyle2.z; col = sht < 0.5 ? vec3(0.07, 0.07, 0.08) : sht < 1.5 ? vec3(0.88) : sht < 2.5 ? aShirt * 0.9 : vec3(0.3, 0.2, 0.12); }
+          col *= 0.82 + 0.18 * smoothstep(0.02, 0.5, position.y);
           vPedCol = col;`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\n varying vec3 vPedCol;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vPedCol;');
     };
-    m.customProgramCacheKey = () => 'ped2';
+    m.customProgramCacheKey = () => 'ped3';
     const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     d.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\n ${ATTRS}\n ${ROT}`)
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${ANIM}\n transformed = limb(transformed, ${ARGS}); transformed.y += bob; if (vis < 0.5) transformed = vec3(0.0);`);
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n ${ANIM}\n transformed = animate(transformed, part); transformed.y += bob; if (vis < 0.5) transformed = vec3(0.0);`);
     };
-    d.customProgramCacheKey = () => 'pedDepth2';
+    d.customProgramCacheKey = () => 'pedDepth3';
     return [m, d];
   }
 
   const ATTR_LIST = [['aAnim', 4], ['aStyle', 4], ['aStyle2', 4], ['aShirt', 3], ['aPants', 3], ['aSkin', 3], ['aHair', 3], ['aJacket', 3]];
   Pd.init = function (scene) {
-    const geo = humanGeo();
+    const geo = Pd.getGeo();
     const [mat, depth] = makeMaterial();
     const n = Pd.cap;
     for (const [name, k] of ATTR_LIST) { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * k), k); a.setUsage(THREE.DynamicDrawUsage); Pd[name] = a; geo.setAttribute(name, a); }
@@ -163,8 +233,11 @@ G.Peds = (() => {
     p.look = {
       shirt: rng.pick(SHIRT), pants: rng.pick(PANTS), skin: rng.pick(SKIN), hair: rng.pick(HAIR), jacket: rng.pick(JACKET),
       long: r < 0.3 ? 1 : 0, bun: r >= 0.3 && r < 0.4 ? 1 : 0, cap: rng.chance(0.18) ? 1 : 0, coat: rng.chance(0.35) ? 1 : 0,
-      bag: rng.chance(0.22) ? 1 : 0, skirt: r < 0.3 && rng.chance(0.45) ? 1 : 0,
+      bag: rng.chance(0.25) ? 1 : 0, skirt: r < 0.3 && rng.chance(0.45) ? 1 : 0,
+      shoe: (q => q < 0.42 ? 0 : q < 0.72 ? 1 : q < 0.88 ? 2 : 3)(rng.next()), extra: 0, var: rng.next(),
     };
+    { const q = rng.next(), L = p.look; if (!L.coat && q < 0.2) L.extra = 1; else if (!L.cap && q > 0.2 && q < 0.31) L.extra = 2; else if (q > 0.84) L.extra = 3; }
+    p.build = rng.range(0.9, 1.13);
     writeLook(p);
   }
   // CODE GREEN: aliens in silver suits walk among the crowd; tractor beams abduct people
@@ -176,7 +249,7 @@ G.Peds = (() => {
     const i = p.i, L = p.look;
     col.set(L.shirt).toArray(Pd.aShirt.array, i * 3); col.set(L.pants).toArray(Pd.aPants.array, i * 3);
     col.set(L.skin).toArray(Pd.aSkin.array, i * 3); col.set(L.hair).toArray(Pd.aHair.array, i * 3); col.set(L.jacket).toArray(Pd.aJacket.array, i * 3);
-    Pd.aStyle.array.set([L.long, L.bun, L.cap, L.coat], i * 4); Pd.aStyle2.array.set([L.bag, L.skirt, 1, 0], i * 4);
+    Pd.aStyle.array.set([L.long, L.bun, L.cap, L.coat], i * 4); Pd.aStyle2.array.set([L.bag, L.skirt, L.shoe || 0, L.extra || 0], i * 4); Pd.aAnim.array[i * 4 + 3] = L.var || 0;
     for (const [name] of ATTR_LIST) if (name !== 'aAnim') Pd[name].needsUpdate = true;
   }
   function loopFor(b, inset) { return C.pedLoop(b, inset); }
@@ -322,7 +395,7 @@ G.Peds = (() => {
       case 'walk': case 'run': {
         const v = p.state === 'run' ? 4.2 : p.speed;
         const lo = p.lat || 0, oh = p.heading, seg0 = p.seg;
-        p.t += v * dt; p.phase += dt * v * (p.state === 'run' ? 2.3 : 3.0);
+        p.t += v * dt; p.phase += dt * v * (p.state === 'run' ? 2.3 : 4.0);
         if (p.state === 'run') { p.timer -= dt; if (p.timer <= 0) p.state = 'walk'; }
         if (p.t >= p.len) {
           p.t -= p.len; p.seg = (p.seg + p.dir + 4) % 4;
@@ -342,7 +415,7 @@ G.Peds = (() => {
         break;
       }
       case 'cross': {
-        p.ct += p.speed * 1.15 * dt; p.phase += dt * p.speed * 1.15 * 3.0;
+        p.ct += p.speed * 1.15 * dt; p.phase += dt * p.speed * 1.15 * 4.0;
         const t = Math.min(1, p.ct / p.clen);
         p.x = p.cx0 + (p.cx1 - p.cx0) * t; p.z = p.cz0 + (p.cz1 - p.cz0) * t; p.y = M.lerp(C.CURB, 0, Math.min(1, Math.min(t, 1 - t) * 6));
         if (t >= 1) { p.b = p.nb; p.loop = loopFor(p.b, p.inset); p.seg = p.nseg; p.t = 0; p.state = 'walk'; p.y = C.CURB; p.lat = p.latT = 0; p.ox = p.oz = 0; posOnLoop(p); }
@@ -395,11 +468,11 @@ G.Peds = (() => {
   const Mm = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(), P = new THREE.Vector3();
   function writeInstance(p, i, dt) {
     if (p.hd === undefined) p.hd = p.heading; else { let d = p.heading - p.hd; d -= TAU * Math.round(d / TAU); p.hd += d * Math.min(1, (p.state === 'dive' ? 25 : 9) * dt); }
-    E.set(p.tilt, p.hd, 0, 'YXZ'); Q.setFromEuler(E); S.setScalar(p.scale); P.set(p.x, p.y + Math.abs(Math.sin(p.tilt)) * 0.14, p.z);
+    E.set(p.tilt, p.hd, 0, 'YXZ'); Q.setFromEuler(E); S.set(p.scale * (p.build || 1), p.scale, p.scale * (p.build || 1)); P.set(p.x, p.y + Math.abs(Math.sin(p.tilt)) * 0.14, p.z);
     Mm.compose(P, Q, S); Pd.mesh.setMatrixAt(i, Mm);
     const a = Pd.aAnim.array;
     const mode = (p.state === 'idle' || p.state === 'wait') ? 1 : (p.state === 'dive' || p.state === 'knocked' || p.state === 'abduct') ? 2 : (p.state === 'down' || p.state === 'getup') ? 3 : p.state === 'cheer' ? 4 : 0;
-    a[i * 4] = p.phase; a[i * 4 + 1] = p.state === 'run' ? 1.4 : mode === 0 ? 1 : 0; a[i * 4 + 2] = mode; a[i * 4 + 3] = 0;
+    a[i * 4] = p.phase; a[i * 4 + 1] = p.state === 'run' ? 1.4 : mode === 0 ? 1 : 0; a[i * 4 + 2] = mode; a[i * 4 + 3] = p.look.var || 0;
   }
   return Pd;
 })();

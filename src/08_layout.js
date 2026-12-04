@@ -130,12 +130,12 @@ G.City = (() => {
   for (let i = 0; i <= C.NX; i++) for (let j = 0; j <= C.NZ; j++) C.nodes.push({ id: nodeId(i, j), i, j, x: C.rx(i), z: C.rz(j), out: [], phase: ((i * 7 + j * 11) % 32) });
   const island = { id: C.nodes.length, i: -1, j: -1, x: C.BRIDGE.x1 + 2, z: 0, out: [], island: true, phase: 0 };
   if (!C.LAND) C.nodes.push(island);
-  C.edges = [];
+  C.edges = []; C.edgeSeq = 0;   // edge ids are a monotonic counter (path caches key on them), so edges can be pruned
   function addEdge(a, b, opts = {}) {
     const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
     const ux = dx / len, uz = dz / len;
     const startTrim = a.island ? 0 : C.HR, endTrim = b.island ? 0 : C.HR;
-    const e = { id: C.edges.length, a, b, ux, uz, rx: -uz, rz: ux, len, x0: a.x + ux * startTrim, z0: a.z + uz * startTrim, L: len - startTrim - endTrim, axis: Math.abs(uz) > 0.5 ? 'NS' : 'EW', ...opts };
+    const e = { id: C.edgeSeq++, a, b, ux, uz, rx: -uz, rz: ux, len, x0: a.x + ux * startTrim, z0: a.z + uz * startTrim, L: len - startTrim - endTrim, axis: Math.abs(uz) > 0.5 ? 'NS' : 'EW', ...opts };
     a.out.push(e); C.edges.push(e); return e;
   }
   for (const n of C.nodes) {
@@ -145,9 +145,20 @@ G.City = (() => {
   const shoreNode = C.nodes[nodeId(C.NX, Math.round(-C.Z0 / C.BZ))];
   if (!C.LAND) { addEdge(shoreNode, island, { bridge: true }); addEdge(island, shoreNode, { bridge: true }); }
   for (const n of C.nodes) n.degree = n.out.length;
-  C.nodeMap = new Map(); // streamed intersections
+  C.nodeMap = new Map(); C.nodeSeq = C.nodes.length; // streamed intersections
+  // drop streamed edges (and streamed nodes left with no edges); core nodes/edges are never passed in. Returns the removed edge set
+  C.removeEdges = function (list) {
+    const dead = new Set(list); if (!dead.size) return dead;
+    C.edges = C.edges.filter(e => !dead.has(e));
+    const touched = new Set(); for (const e of dead) { touched.add(e.a); touched.add(e.b); }
+    for (const n of touched) { n.out = n.out.filter(e => !dead.has(e)); n.degree = n.out.length; }
+    const live = new Set(); for (const e of C.edges) { live.add(e.a); live.add(e.b); }
+    const gone = new Set(); for (const n of touched) if (C.nodeMap.get(n.i + ',' + n.j) === n && !live.has(n)) { C.nodeMap.delete(n.i + ',' + n.j); gone.add(n); }
+    if (gone.size) C.nodes = C.nodes.filter(n => !gone.has(n));
+    return dead;
+  };
   C.nodeAt = (i, j) => (i >= 0 && j >= 0 && i <= C.NX && j <= C.NZ) ? C.nodes[nodeId(i, j)] : C.nodeMap.get(i + ',' + j);
-  C.ensureNode = (i, j) => { let n = C.nodeAt(i, j); if (!n) { n = { id: C.nodes.length, i, j, x: C.rx(i), z: C.rz(j), out: [], phase: (((i * 7 + j * 11) % 32) + 32) % 32, degree: 0 }; C.nodes.push(n); C.nodeMap.set(i + ',' + j, n); } return n; };
+  C.ensureNode = (i, j) => { let n = C.nodeAt(i, j); if (!n) { n = { id: C.nodeSeq++, i, j, x: C.rx(i), z: C.rz(j), out: [], phase: (((i * 7 + j * 11) % 32) + 32) % 32, degree: 0 }; C.nodes.push(n); C.nodeMap.set(i + ',' + j, n); } return n; };
   C.addEdge = (a, b) => { const e = addEdge(a, b); a.degree = a.out.length; b.degree = b.out.length; return e; };
 
   C.lanePoint = function (e, s, lane, outV) {

@@ -57,8 +57,8 @@ G.Sky = (() => {
     { h: 6.0, zen: '#5a6f9a', hor: '#e6c2ae', gnd: '#3a3438', fog: '#cbb8b0', fogD: 0.0011, sun: '#ffd4b0', sunI: 1.8, hemiS: '#a8b6d4', hemiG: '#5a4e48', hemiI: 0.95, exp: 1.0, cloud: 0.36, cc: '#ffe8dc', cs: '#8a8298', stars: 0.05, lights: 0.45, glow: '#b08068', grade: [1.0, 1.0, '#000000', '#fff8f2'], bloomT: 1.3 },
     { h: 7.6, zen: '#6c96cc', hor: '#e2e0da', gnd: '#46423c', fog: '#d6dadc', fogD: 0.0009, sun: '#fff0dc', sunI: 2.5, hemiS: '#b8cce6', hemiG: '#6a6458', hemiI: 1.0, exp: 0.98, cloud: 0.36, cc: '#ffffff', cs: '#aab2c2', stars: 0, lights: 0, glow: '#000000', grade: [1.0, 1.0, '#000000', '#ffffff'], bloomT: 1.5 },
     { h: 12.5, zen: '#5f92d6', hor: '#d2e2f0', gnd: '#4a4740', fog: '#cfdde8', fogD: 0.0008, sun: '#fff8ee', sunI: 2.9, hemiS: '#bcd2f0', hemiG: '#706a5e', hemiI: 1.05, exp: 0.94, cloud: 0.34, cc: '#ffffff', cs: '#b4bece', stars: 0, lights: 0, glow: '#000000', grade: [1.0, 1.0, '#000000', '#ffffff'], bloomT: 1.6 },
-    { h: 16.6, zen: '#5f8fcc', hor: '#dcdad2', gnd: '#4a4640', fog: '#d4d6d2', fogD: 0.0009, sun: '#ffefd8', sunI: 2.6, hemiS: '#b8c8e2', hemiG: '#6a6254', hemiI: 1.05, exp: 0.95, cloud: 0.36, cc: '#ffffff', cs: '#b2b6c2', stars: 0, lights: 0, glow: '#000000', grade: [1.0, 1.0, '#000000', '#ffffff'], bloomT: 1.6 },
-    { h: 17.0, zen: '#5470ac', hor: '#f0a06a', gnd: '#3a3436', fog: '#cfbcb6', fogD: 0.0011, sun: '#ffd8b4', sunI: 2.3, hemiS: '#b8bcc8', hemiG: '#5e5650', hemiI: 1.4, exp: 1.06, cloud: 0.52, cc: '#ffd6c6', cs: '#8c7e98', stars: 0, lights: 0.12, glow: '#000000', grade: [0.9, 1.0, '#000000', '#ffffff'], bloomT: 1.6 },
+    { h: 16.6, zen: '#5f8fcc', hor: '#dcdad2', gnd: '#4a4640', fog: '#dcc8b8', fogD: 0.0009, sun: '#ffe8cc', sunI: 2.8, hemiS: '#b8c8e2', hemiG: '#6a6254', hemiI: 1.05, exp: 0.95, cloud: 0.36, cc: '#ffffff', cs: '#b2b6c2', stars: 0, lights: 0, glow: '#000000', grade: [1.0, 1.0, '#000000', '#ffffff'], bloomT: 1.6 },
+    { h: 17.0, zen: '#4f6aa8', hor: '#f4a468', gnd: '#3a3436', fog: '#dcb8a4', fogD: 0.0011, sun: '#ffd0a0', sunI: 3.1, hemiS: '#b4bccc', hemiG: '#64564c', hemiI: 0.95, exp: 1.06, cloud: 0.52, cc: '#ffd2bc', cs: '#8c7e98', stars: 0, lights: 0.12, glow: '#000000', grade: [1.06, 1.05, '#000000', '#fff4ea'], bloomT: 1.6 },
     { h: 18.3, zen: '#1d1240', hor: '#ff9a5a', gnd: '#2a1a30', fog: '#9a4a78', fogD: 0.0018, sun: '#ffa868', sunI: 2.2, hemiS: '#8f78d8', hemiG: '#3a2238', hemiI: 1.15, exp: 1.08, cloud: 0.42, cc: '#ffb0c8', cs: '#4a2a68', stars: 0.25, lights: 0.9, glow: '#ff7a6a', grade: [1.12, 1.08, '#180a28', '#fff2f6'], bloomT: 0.9 },
     { h: 19.4, zen: '#2c3664', hor: '#b08c9c', gnd: '#1c1820', fog: '#5c5a74', fogD: 0.0013, sun: '#ffa088', sunI: 0.8, hemiS: '#6e74a2', hemiG: '#2e2428', hemiI: 0.82, exp: 1.08, cloud: 0.38, cc: '#b08098', cs: '#3a3048', stars: 0.25, lights: 0.85, glow: '#b08068', grade: [1.0, 1.0, '#000000', '#f8f2ff'], bloomT: 1.15 },
     { h: 20.6, zen: '#0f1628', hor: '#2a3450', gnd: '#0c0f16', fog: '#1f283c', fogD: 0.0015, sun: '#aebce0', sunI: 0.45, hemiS: '#5a688e', hemiG: '#2a2620', hemiI: 0.75, exp: 1.12, cloud: 0.3, cc: '#4a5470', cs: '#1a2034', stars: 0.6, lights: 1, glow: '#b08068', grade: [1.0, 1.0, '#000000', '#f2f4ff'], bloomT: 1.1 },
@@ -100,7 +100,7 @@ G.Sky = (() => {
     S.lights = c.lights;
     // directional light follows the sun by day, the moon by night
     if (S.sunDir.y > -0.02) S.lightDir.copy(S.sunDir); else S.lightDir.copy(S.moonDir);
-    if (S.lightDir.y < 0.12) { S.lightDir.y = 0.12; S.lightDir.normalize(); }
+    if (S.lightDir.y < 0.36) { S.lightDir.y = 0.36; S.lightDir.normalize(); } // art call: a low golden sun would leave ground shadows paper-thin, so the light sits a touch higher than the disc
     return c;
   };
 
@@ -132,7 +132,7 @@ G.Sky = (() => {
     // low-poly sun: a faceted ball with a halo, far out along the sun direction
     S.sunMesh = new THREE.Group();
     const sb = new THREE.Mesh(new THREE.IcosahedronGeometry(70, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.3, 1.3), fog: false }));
-    const halo = new THREE.Mesh(new THREE.CircleGeometry(150, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.6, 0.35), transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    const halo = new THREE.Mesh(new THREE.CircleGeometry(150, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.7, 0.3), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     halo.position.z = -20; S.sunMesh.add(sb, halo); S.sunMesh.renderOrder = -999; scene.add(S.sunMesh);
     // low-poly cloud clusters drifting high over the city
     S.clouds = new THREE.Group(); const cm = new THREE.MeshLambertMaterial({ color: 0x8a7a76, emissive: 0xe8d4cc, flatShading: true, fog: false }) /* mostly self-lit: no dark undersides */, crng = new G.RNG(31);
@@ -206,7 +206,7 @@ G.Sky = (() => {
     S.sun.color.copy(c.sun); S.sun.intensity = c.sunI;
     if (cine) { // coloured light: warm sun, cool blue sky fill -> light, bluish shadows
       S.sun.color.lerp(WARM, 0.35); S.sun.intensity *= 1.1;
-      S.hemi.color.lerp(COOL, 0.4); S.hemi.groundColor.lerp(BOUNCE, 0.3); S.hemi.intensity *= 1.35;
+      S.hemi.color.lerp(COOL, 0.3); S.hemi.groundColor.lerp(BOUNCE, 0.4); S.hemi.intensity *= 1.15;
     }
     if (S.sunMesh) { // low-poly sun + clouds ride along with the camera
       const cam = G.CameraRig && G.CameraRig.cam; if (cam) {

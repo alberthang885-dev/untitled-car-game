@@ -146,6 +146,12 @@ G.Traffic = (() => {
     return false;
   }
   T.dbg = { movePts, conflicts };
+  // streamed edges were pruned: free cars that still reference them, forget their cached turn paths and near-edge lists
+  T.dropEdges = function (dead) {
+    for (const c of T.cars) if (!c.dead && ((c.edge && dead.has(c.edge)) || (c.next && dead.has(c.next)) || (c.turn && c.turn.f && dead.has(c.turn.f)))) freeCar(c);
+    for (const k of [...pathCache.keys()]) { const id = +k.split('|')[0]; if ([...dead].some(e => e.id === id)) pathCache.delete(k); }
+    nearE = nearE.filter(e => !dead.has(e));
+  };
   // true if the box ahead is free for us to commit to; claims it as a side effect (a committed car always wins)
   function intersectionFree(car) {
     const e = car.edge, f = car.next; if (!T.claims || car.waitT > 6 || !f || e.b.island || e.b.degree <= 2) return true;

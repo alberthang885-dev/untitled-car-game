@@ -64,7 +64,7 @@ G.VehicleController = class VehicleController {
     this.spin += this.fwdSpeed / this.def.body.wheelR * dt + (this.wheelspin * 40 * dt);
   }
 
-  // upside down / on a side: A/D (or Q/E) rolls the car back over; it rights itself after a while too
+  // upside down / on a side: A/D rolls the car back over; it rights itself after a while too
   flippedStep(dt) {
     const inp = this.input, k = Math.exp(-3 * dt);
     this.vel.x *= k; this.vel.z *= k; this.yawRate *= k; this.flipT += dt;
@@ -182,11 +182,11 @@ G.VehicleController = class VehicleController {
     const dr = 1 - 0.06 * dt; this.vel.x *= dr; this.vel.z *= dr;
     // rocket boosters work in the air too: nitro holds you up and pushes you forward
     if (this.nitroActive) { this.vel.y += 9 * dt; this.vel.x += Math.sin(this.heading) * 6 * dt; this.vel.z += Math.cos(this.heading) * 6 * dt; }
-    // controls: steer = yaw spin, throttle/brake = pitch, Q/E = roll
+    // controls: steer = yaw spin, Shift + W/S = pitch (no barrel rolls)
     this.airYaw = M.damp(this.airYaw, -this.steer * 3.4, 3, dt);
     this.yawRate = M.damp(this.yawRate, this.airYaw, 2.2, dt);
     this.heading += this.yawRate * dt;
-    // flips are deliberate: W/S pitch only while Space is held, otherwise the car levels along its arc
+    // flips are deliberate: W/S pitch only while Shift (handbrake) is held, otherwise the car levels along its arc
     // (holding the throttle over a jump used to flip the car into a crash landing)
     const pIn = inp.handbrake ? inp.brake - inp.throttle : 0;
     if (Math.abs(pIn) > 0.1) this.pitchRate += pIn * 7 * dt;
@@ -197,7 +197,7 @@ G.VehicleController = class VehicleController {
     }
     this.pitchRate = M.clamp(this.pitchRate, -5, 5);
     this.pitch += this.pitchRate * dt;
-    if (inp.airRoll) this.rollRate += inp.airRoll * 7 * dt; else this.rollRate += (-this.roll * 0.7 - this.rollRate * 0.9) * dt; // gentle: a big tumble can still land you on the roof
+    this.rollRate += (-this.roll * 0.7 - this.rollRate * 0.9) * dt; // gentle: a big tumble can still land you on the roof
     this.rollRate = M.clamp(this.rollRate, -6, 6);
     this.roll += this.rollRate * dt;
     this.airPitchAcc += Math.abs(this.pitchRate * dt); this.airRollAcc += Math.abs(this.rollRate * dt);
@@ -535,7 +535,7 @@ G.Player = (() => {
       if (wedged) P.stuckT = (P.stuckT || 0) + dt; else P.stuckT = Math.max(0, (P.stuckT || 0) - dt * 2);
       if (P.stuckT > 6) { P.stuckT = 0; P.dirMask = 0; P.unstick(); }
       if (vc.flipped && vc.flipT > 9) P.unstick();
-      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('F TO JUMP BACK OVER  ·  A / D TO ROLL'); } else if (!vc.flipped) P.flipHint = false;
+      if (vc.flipped && !P.flipHint) { P.flipHint = true; G.HUD && G.HUD.toast && G.HUD.toast('SPACE TO JUMP BACK OVER  ·  A / D TO ROLL'); } else if (!vc.flipped) P.flipHint = false;
     }
     // stats
     if (P.enabled) {

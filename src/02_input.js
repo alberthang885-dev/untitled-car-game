@@ -15,14 +15,12 @@ G.Input = {
     brake: ['KeyS', 'ArrowDown'],
     left: ['KeyA', 'ArrowLeft'],
     right: ['KeyD', 'ArrowRight'],
-    handbrake: ['Space'],
-    nitro: ['ShiftLeft', 'ShiftRight', 'KeyN'],
+    handbrake: ['ShiftLeft', 'ShiftRight'],
+    nitro: ['KeyQ', 'KeyN'],
     horn: ['KeyH'],
     lookBack: ['KeyB'],
-    rollL: ['KeyQ'],
-    rollR: ['KeyE'],
     camera: ['KeyC'],
-    jump: ['KeyF', 'KeyJ'],
+    jump: ['Space', 'KeyF'],
     reset: ['KeyR'],
     pause: ['Escape', 'KeyP'],
     lights: ['KeyL'],
@@ -57,7 +55,6 @@ G.Input = {
     let throttle = this.down('throttle') ? 1 : 0, brake = this.down('brake') ? 1 : 0;
     let hb = this.down('handbrake') ? 1 : 0, nitro = this.down('nitro') ? 1 : 0;
     let horn = this.down('horn') ? 1 : 0, look = this.down('lookBack') ? 1 : 0;
-    let roll = (this.down('rollR') ? 1 : 0) - (this.down('rollL') ? 1 : 0);
 
     // Gamepad (standard mapping)
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -72,11 +69,11 @@ G.Input = {
       if (this.usingPad) {
         steer = steer || Math.sign(ax) * Math.pow(Math.abs(ax), 1.4);
         throttle = Math.max(throttle, b(7)); brake = Math.max(brake, b(6));
-        hb = Math.max(hb, b(2), b(5)); nitro = Math.max(nitro, b(0), b(4) > 0.5 ? 1 : 0);
+        hb = Math.max(hb, b(2), b(5)); nitro = Math.max(nitro, b(1), b(4) > 0.5 ? 1 : 0);
         look = Math.max(look, b(10)); horn = Math.max(horn, b(11));
       }
       if (edge(3)) this._padPressed.camera = true;
-      if (edge(2)) this._padPressed.jump = true;
+      if (edge(0)) this._padPressed.jump = true;
       if (edge(8)) this._padPressed.reset = true;
       if (edge(9)) this._padPressed.pause = true;
       if (this.menuHandler) {
@@ -92,7 +89,7 @@ G.Input = {
       this.padPrev = p.buttons.map(x => x.value);
     }
     s.steer = M.clamp(steer, -1, 1); s.throttle = throttle; s.brake = brake; s.handbrake = hb;
-    s.nitro = nitro; s.horn = horn; s.lookBack = look; s.airRoll = roll;
+    s.nitro = nitro; s.horn = horn; s.lookBack = look; s.airRoll = 0;
     return s;
   },
 };

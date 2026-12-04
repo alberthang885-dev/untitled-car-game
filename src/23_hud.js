@@ -18,7 +18,7 @@ G.HUD = (() => {
     G.events.on('land', e => {
       if (!e.self || e.self !== G.Player.vc) return;
       if (e.grade === 'crash') { H.callout('WIPEOUT', '', '#ff4d64'); return; }
-      const spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92)), flips = Math.floor(e.flips / (TAU * 0.92)), rolls = Math.floor(e.rolls / (TAU * 0.92));
+      const spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92)), flips = Math.floor(e.flips / (TAU * 0.92));
       const st = G.Save.data.stats; st.longestAir = Math.max(st.longestAir, e.airTime);
     });
     G.events.on('nearMiss', () => { H.callout('NEAR MISS', '', '#ffa53c'); G.Save.data.stats.nearMisses++; });
@@ -104,7 +104,11 @@ G.HUD = (() => {
       if (!H.wantCv) { wc.innerHTML = ''; wc.appendChild(G.Pix.canvas(null, 'WANTED', 2, '#8a93a6')); H.wantCv = wc.appendChild(document.createElement('canvas')); }
       if (W > (H.lastW || 0)) { wc.classList.remove('on'); void wc.offsetWidth; }
       H.lastW = W; H.lastFl = fl; wc.classList.toggle('on', W > 0);
-      G.Pix.canvas(H.wantCv, String(W), 6, W === 0 ? '#5a6070' : fl === 1 ? '#ff5a64' : fl === 0 ? '#6aa8ff' : '#ffcf4a', '#0b0d12');
+      const wcol = W === 0 ? '#5a6070' : fl === 1 ? '#ff5a64' : fl === 0 ? '#6aa8ff' : '#ffcf4a', sz = 5, num = String(W), cw = 6 + 9 * sz + 12 + G.Pix.width(num, 6) + 12, cv = H.wantCv;
+      if (cv.width !== cw) { cv.width = cw; cv.height = 60; cv.style.width = cw + 'px'; cv.style.height = '60px'; } const wg = cv.getContext('2d'); wg.clearRect(0, 0, cv.width, cv.height);
+      STAR.forEach((row, y) => { for (let x = 0; x < 9; x++) if (row[x] === '#') { wg.fillStyle = '#0b0d12'; wg.fillRect(6 + x * sz - 2, 12 + y * sz - 2, sz + 4, sz + 4); } });
+      STAR.forEach((row, y) => { for (let x = 0; x < 9; x++) if (row[x] === '#') { wg.fillStyle = wcol; wg.fillRect(6 + x * sz, 12 + y * sz, sz, sz); } });
+      G.Pix.draw(wg, num, 6 + 9 * sz + 12, 6, 6, wcol, '#0b0d12');
     }
     { const Pc = G.Police, lo = Pc.need(W), hi = Pc.need(W + 1), fr = M.clamp01((Pc.crimePts - lo) / (hi - lo)), imm = Pc.immuneT > 0;
       const key = imm ? 100 + (Math.floor(G.realTime * 3) % 2) : Math.round(fr * 38);
@@ -115,7 +119,7 @@ G.HUD = (() => {
         g.fillStyle = imm ? (key % 2 ? '#a0a8b8' : '#5a6070') : '#ffcf4a'; g.fillRect(3, 3, imm ? 78 : Math.round(78 * fr), 6);
       } }
     const hp = G.Player.dmg ? G.Player.dmg.health : 1;
-    $('dmgbar').querySelector('i').style.width = Math.round(hp * 100) + '%';
+    $('dmgbar').querySelector('i').style.width = Math.round(hp * 100) + '%'; $('dmgbar').classList.toggle('on', hp < 0.97); $('dmgbar').classList.toggle('low', hp < 0.35);
     // live drift meter
     const live = $('live');
     if (vc.drifting && vc.driftTime > 0.4) {
@@ -135,6 +139,7 @@ G.HUD = (() => {
     } else $('fps').textContent = '';
   };
 
+  const STAR = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '.#.....#.'];
   function drawSpeedo(vc) {
     const g = sg, W = speedo.width, cx = W / 2, cy = W / 2, R = W * 0.4;
     g.clearRect(0, 0, W, W);
@@ -142,40 +147,39 @@ G.HUD = (() => {
     const spd = vc.speed * (kmh ? 3.6 : 2.237);
     const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
     // backing disc
-    const bg = g.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.12);
-    bg.addColorStop(0, 'rgba(6,10,18,0.82)'); bg.addColorStop(0.85, 'rgba(8,14,24,0.7)'); bg.addColorStop(1, 'rgba(8,14,24,0)');
-    g.fillStyle = bg; g.beginPath(); g.arc(cx, cy, R * 1.12, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(16,18,24,0.9)'; g.beginPath(); g.arc(cx, cy, R * 1.12, 0, TAU); g.fill();
+    g.strokeStyle = '#0b0d12'; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#2c303a'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R * 1.12 - 6, 0, TAU); g.stroke();
     // rpm arc ticks
     const red = vc.redline || 7600, maxR = vc.s.ev ? 12000 : 8000, rf = vc.rpm / maxR;
     for (let i = 0; i <= 40; i++) {
       const f = i / 40, a = a0 + (a1 - a0) * f, major = i % 5 === 0;
       const isRed = f * maxR > red * 0.92;
-      g.strokeStyle = f <= rf ? (isRed ? '#ff4d64' : '#36e6ff') : (isRed ? 'rgba(255,77,100,0.35)' : 'rgba(255,255,255,0.18)');
+      g.strokeStyle = f <= rf ? (isRed ? '#ff5a64' : '#ffcf4a') : (isRed ? 'rgba(255,90,100,0.3)' : 'rgba(255,255,255,0.16)');
       g.lineWidth = major ? 5 : 3;
       const r0 = R * (major ? 0.86 : 0.9), r1 = R * 0.98;
       g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); g.stroke();
-      if (major && !vc.s.ev) { g.fillStyle = 'rgba(233,243,255,0.55)'; g.font = `600 ${W * 0.04}px "Chakra Petch",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.round(f * maxR / 1000)), cx + Math.cos(a) * R * 0.74, cy + Math.sin(a) * R * 0.74); }
+      if (major && !vc.s.ev) { g.fillStyle = 'rgba(242,239,230,0.6)'; g.font = `600 ${W * 0.04}px "Chakra Petch",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(Math.round(f * maxR / 1000)), cx + Math.cos(a) * R * 0.74, cy + Math.sin(a) * R * 0.74); }
     }
     // glowing rpm sweep
-    g.save(); g.shadowColor = rf * maxR > red * 0.92 ? '#ff4d64' : '#36e6ff'; g.shadowBlur = 18;
-    g.strokeStyle = rf * maxR > red * 0.92 ? '#ff4d64' : '#36e6ff'; g.lineWidth = 4; g.lineCap = 'round';
+    g.save();
+    g.strokeStyle = rf * maxR > red * 0.92 ? '#ff5a64' : '#ffcf4a'; g.lineWidth = 6; g.lineCap = 'butt';
     g.beginPath(); g.arc(cx, cy, R * 1.03, a0, a0 + (a1 - a0) * Math.min(1, rf)); g.stroke(); g.restore();
     // nitro ring (bottom)
     const nf = vc.nitro / vc.nitroMax, na0 = Math.PI * 0.32, na1 = Math.PI * 0.68;
-    g.lineCap = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(74,168,255,0.15)';
+    g.lineCap = 'butt'; g.lineWidth = 9; g.strokeStyle = 'rgba(74,168,255,0.18)';
     g.beginPath(); g.arc(cx, cy, R * 0.66, na1, na0, true); g.stroke();
-    g.save(); if (vc.nitroActive) { g.shadowColor = '#4aa8ff'; g.shadowBlur = 20; }
+    g.save(); 
     const ng = g.createLinearGradient(cx - R * 0.5, 0, cx + R * 0.5, 0); ng.addColorStop(0, '#4aa8ff'); ng.addColorStop(1, '#bff6ff');
     g.strokeStyle = ng; g.beginPath(); g.arc(cx, cy, R * 0.66, na1, na1 - (na1 - na0) * nf, true); g.stroke(); g.restore();
-    g.fillStyle = vc.nitroActive ? '#bff6ff' : 'rgba(140,190,255,0.7)'; g.font = `700 ${W * 0.036}px "Chakra Petch",sans-serif`; g.textAlign = 'center';
+    g.fillStyle = vc.nitroActive ? '#bff6ff' : 'rgba(140,190,255,0.8)'; g.font = `700 ${W * 0.036}px "Chakra Petch",sans-serif`; g.textAlign = 'center';
     g.fillText('NITRO', cx, cy + R * 0.86);
     // speed
-    g.fillStyle = '#ffffff'; g.font = `700 ${W * 0.2}px "Chakra Petch",sans-serif`; g.textBaseline = 'middle';
-    g.save(); g.shadowColor = 'rgba(54,230,255,0.45)'; g.shadowBlur = 16; g.fillText(String(Math.round(spd)), cx, cy - R * 0.06); g.restore();
-    g.fillStyle = 'rgba(233,243,255,0.6)'; g.font = `600 ${W * 0.045}px "Chakra Petch",sans-serif`; g.fillText(kmh ? 'KM/H' : 'MPH', cx, cy + R * 0.2);
+    g.font = `700 ${W * 0.2}px "Chakra Petch",sans-serif`; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.strokeStyle = '#0b0d12'; g.lineWidth = 10; g.strokeText(String(Math.round(spd)), cx, cy - R * 0.06); g.fillStyle = '#f2efe6'; g.fillText(String(Math.round(spd)), cx, cy - R * 0.06);
+    g.fillStyle = '#8a93a6'; g.font = `600 ${W * 0.045}px "Chakra Petch",sans-serif`; g.fillText(kmh ? 'KM/H' : 'MPH', cx, cy + R * 0.2);
     // gear
     const gear = vc.s.ev ? 'D' : (vc.fwdSpeed < -0.5 && vc.input.brake > 0 ? 'R' : String(vc.gear));
-    g.fillStyle = vc.shift > 0 ? '#ffa53c' : '#36e6ff'; g.font = `700 ${W * 0.075}px "Chakra Petch",sans-serif`;
+    g.fillStyle = vc.shift > 0 ? '#e0842a' : '#ffcf4a'; g.font = `700 ${W * 0.075}px "Chakra Petch",sans-serif`;
     g.fillText(gear, cx, cy + R * 0.42);
   }
 
@@ -210,21 +214,21 @@ G.HUD = (() => {
     const rg = g.createRadialGradient(c, c, c * 0.65, c, c, c);
     rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.6)');
     g.fillStyle = rg; g.beginPath(); g.arc(c, c, c - 6, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(120,210,255,0.35)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c - 6, 0, TAU); g.stroke();
-    g.strokeStyle = 'rgba(54,230,255,0.8)'; g.lineWidth = 3; g.beginPath(); g.arc(c, c, c - 6, -Math.PI / 2 - 0.25, -Math.PI / 2 + 0.25); g.stroke();
+    g.strokeStyle = '#0b0d12'; g.lineWidth = 12; g.beginPath(); g.arc(c, c, c - 8, 0, TAU); g.stroke();
+    g.strokeStyle = '#2c303a'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, c - 8, 0, TAU); g.stroke();
     // player arrow
-    g.save(); g.translate(c, c); g.shadowColor = '#36e6ff'; g.shadowBlur = 12; g.fillStyle = '#ffffff';
-    g.beginPath(); g.moveTo(0, -16); g.lineTo(11, 12); g.lineTo(0, 6); g.lineTo(-11, 12); g.closePath(); g.fill(); g.restore();
+    g.save(); g.translate(c, c); g.fillStyle = '#ffcf4a'; g.strokeStyle = '#0b0d12'; g.lineWidth = 5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, -18); g.lineTo(13, 14); g.lineTo(0, 7); g.lineTo(-13, 14); g.closePath(); g.stroke(); g.fill(); g.restore();
     // north marker
     const na = Math.PI + vc.heading; // map rotation; north (-z) is canvas up rotated by na
-    g.fillStyle = '#ffa53c'; g.font = '700 22px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('N', c + Math.sin(na) * (c - 24), c - Math.cos(na) * (c - 24));
+    g.font = '700 24px "Chakra Petch",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = '#0b0d12'; g.fillStyle = '#ff5a64';
+    g.strokeText('N', c + Math.sin(na) * (c - 28), c - Math.cos(na) * (c - 28)); g.fillText('N', c + Math.sin(na) * (c - 28), c - Math.cos(na) * (c - 28));
   }
 
   // ---------------------------------------------------------------- overlays
   H.show = function (v) { H.visible = v; $('hud').classList.toggle('hidden', !v); };
   H.banner = function (name, tint) {
-    const b = $('banner'); b.querySelector('.b2').textContent = name; b.querySelector('.b1').style.color = tint || '#36e6ff';
+    const b = $('banner'); b.querySelector('.b2').textContent = name; b.querySelector('.b1').style.color = tint || '#ffcf4a';
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     clearTimeout(H._bt); H._bt = setTimeout(() => b.classList.remove('show'), 2600);
   };
@@ -266,7 +270,7 @@ G.HUD = (() => {
   };
   H.hints = function (show) {
     const h = $('hints');
-    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SPACE</b> handbrake', '<b>SHIFT</b> nitro', '<b>F</b> jump', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
+    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SHIFT</b> drift', '<b>Q</b> nitro', '<b>SPACE</b> jump', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
     h.classList.toggle('fade', !show);
   };
   return H;

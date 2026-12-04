@@ -78,7 +78,8 @@ G.CityBlocks = (() => {
       for (let t = -half + 13; t < half - 8; t += 26) {
         if (!rng.chance(p)) continue;
         const tx = Math.abs(nz), tz = Math.abs(nx);
-        CB.trees.push([b.cx + nx * O + tx * t, C.CURB, b.cz + nz * O + tz * t, rng.range(0.8, 1.05), palms ? 2 : 0]);
+        const ts = rng.range(0.8, 1.05); CB.trees.push([b.cx + nx * O + tx * t, C.CURB, b.cz + nz * O + tz * t, ts, palms ? 2 : 0]);
+        G.Ground.pit(b.cx + nx * O + tx * t, b.cz + nz * O + tz * t, ts);
       }
     }
   }

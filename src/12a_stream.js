@@ -7,7 +7,7 @@
 // the same generators as the core city.
 // ---------------------------------------------------------------------------
 G.Stream = (() => {
-  const S = { pieces: new Set(), blocks: new Map(), loadR: 680, unloadR: 880, edgeKeys: new Map(), on: true, scene: null, cool: 0 };
+  const S = { pieces: new Set(), blocks: new Map(), loadR: 680, unloadR: 880, edgeKeys: new Map(), knocked: new Map(), on: true, scene: null, cool: 0 };
   const C = G.City;
   const key = (i, j) => i + ',' + j;
   // core-city pieces already exist; streamed blocks only build what is missing
@@ -33,6 +33,7 @@ G.Stream = (() => {
 
   let beaconGeo, trunkGeo, canopyGeo, trunkMat, canopyMat, rampMat, pondMat;
   S.init = function (scene) {
+    if (G.events) G.events.on('propHit', e => { const p = e && e.prop; if (!p || !p.stream) return; for (const b of S.blocks.values()) { const ix = b.allProps ? b.allProps.indexOf(p) : -1; if (ix >= 0) { const k = key(b.bi, b.bj); let st = S.knocked.get(k); if (!st) S.knocked.set(k, st = new Set()); st.add(ix); return; } } });
     S.scene = scene; beaconGeo = new THREE.SphereGeometry(0.45, 6, 4);
     trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.6, 6).translate(0, 1.3, 0);
     canopyGeo = new THREE.IcosahedronGeometry(1.7, 0).translate(0, 3.4, 0);
@@ -59,7 +60,7 @@ G.Stream = (() => {
 
   function generate(bi, bj) {
     const Gd = G.Ground, CB = G.CityBlocks, W = G.World;
-    const b = { bi, bj, cx: C.rx(bi) + C.BX / 2, cz: C.rz(bj) + C.BZ / 2, kind: 'normal', district: C.outDistrict(bi, bj), stream: true, pieces: [] };
+    const b = { bi, bj, cx: C.rx(bi) + C.BX / 2, cz: C.rz(bj) + C.BZ / 2, kind: 'normal', district: C.outDistrict(bi, bj), stream: true, pieces: [], segs: [] };
     const rng = new G.RNG(C.seed + bi * 7331 + bj * 1931 + 99991);
     if (rng.chance(0.07)) b.pond = { hx: C.LXI - 12, hz: C.LZI - 9 };
     C.extra.set(key(bi, bj), b);
@@ -94,8 +95,9 @@ G.Stream = (() => {
       if (got.beacons.length) { const bm = new THREE.InstancedMesh(beaconGeo, G.Materials.redBeacon, got.beacons.length), mm = new THREE.Matrix4(); got.beacons.forEach((p, i) => { mm.makeTranslation(p[0], p[1], p[2]); bm.setMatrixAt(i, mm); }); bm.userData.shared = true; grp.add(bm); }
       if (b.pond) { const w = new THREE.Mesh(new THREE.PlaneGeometry(b.pond.hx * 2, b.pond.hz * 2).rotateX(-Math.PI / 2), pondMat); w.position.set(b.cx, -0.45, b.cz); w.receiveShadow = true; grp.add(w); }
       S.scene.add(grp);
-      const edges = []; for (const [t, i, j] of pieces) edges.push(...addSeg(t, i, j));
+      const edges = []; for (const [t, i, j] of pieces) { edges.push(...addSeg(t, i, j)); b.segs.push(t + key(i, j)); }
       G.Props.streamBlock(b, got.props, edges);
+      if (b.sp) { b.allProps = b.sp.props; const kn = S.knocked.get(key(bi, bj)); if (kn) b.sp.props = b.allProps.filter((p, ix) => !kn.has(ix)); }   // props knocked on an earlier visit stay gone (generation is deterministic, so the index identifies the prop)
       if (G.Peds.blocks) G.Peds.blocks.push(b);
       b.grp = grp;
     } finally { W.add = add0; Gd.capture = null; }
@@ -111,6 +113,9 @@ G.Stream = (() => {
     G.World.removeMany(b.solids);
     C.extra.delete(key(b.bi, b.bj)); S.blocks.delete(key(b.bi, b.bj));
     for (const k of b.pieces) S.pieces.delete(k);
+    // prune this block's road-graph edges/nodes (a reload rebuilds them with fresh ids)
+    const dead = []; for (const k of b.segs) { const es = S.edgeKeys.get(k); if (es) { dead.push(...es); S.edgeKeys.delete(k); } }
+    if (dead.length) { const set = C.removeEdges(dead); if (G.Traffic && G.Traffic.dropEdges) G.Traffic.dropEdges(set); }
     const pb = G.Peds.blocks, i = pb ? pb.indexOf(b) : -1; if (i >= 0) pb.splice(i, 1);
   }
 

@@ -146,8 +146,8 @@ G.Police = (() => {
 
   P.fixedStep = function (dt, player) {
     for (const u of P.units) u.vc.step(dt);
-    // pursuit rams hurt the player far less than other crashes; a tank ram throws you into the air
-    for (const u of P.units) { const s = vcPair(player, u.vc, u.type === 'tank' ? 0.5 : 0.3); if (s > 6 && player.speed > u.vc.speed) P.crime(0.6); if (s > 5 && u.type === 'tank') player.launch(Math.min(16, 6 + s * 0.6)); }
+    // pursuit rams hurt the player far less than other crashes; a tank ram throws you into the air (not again for 3.5 s)
+    for (const u of P.units) { const s = vcPair(player, u.vc, u.type === 'tank' ? 0.5 : 0.3); if (s > 6 && player.speed > u.vc.speed) P.crime(0.6); if (s > 6 && u.type === 'tank' && !(u.shoveT > 0)) { player.launch(Math.min(11, 5 + s * 0.4)); u.shoveT = 3.5; } if (u.shoveT > 0) u.shoveT -= dt; }
     for (let i = 0; i < P.units.length; i++) for (let k = i + 1; k < P.units.length; k++) vcPair(P.units[i].vc, P.units[k].vc);
   };
 
@@ -188,7 +188,7 @@ G.Police = (() => {
       u.fireT -= dt;
       if (W > 0 && !P.calm && u.fireT <= 0 && u.los && d > 16 && d < 95) {
         const vp = u.vc.pos; G.Threats.fire(vp.x, vp.y + (u.type === 'tank' ? 2.0 : 1.8), vp.z, u.type === 'tank' ? 'shell' : 'rocket');
-        u.fireT = u.type === 'police' ? G.rand.range(10, 16) : u.type === 'army' ? G.rand.range(4.5, 8) : G.rand.range(5, 7);
+        u.fireT = u.type === 'police' ? G.rand.range(10, 16) : u.type === 'army' ? G.rand.range(6.5, 10) : G.rand.range(7, 10);
       }
     }
     G.Threats.update(dt, player, W, P.calm);

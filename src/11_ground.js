@@ -64,7 +64,23 @@ G.Ground = (() => {
       } else rectG(b.kind === 'yard' ? 7 : 2, cx - IX, cz - IZ, cx + IX, cz + IZ, CB);
     curb(cx - OX, cz - OZ, cx + OX, cz - OZ, CB, 0, 0, -1); curb(cx - OX, cz + OZ, cx + OX, cz + OZ, CB, 0, 0, 1);
     curb(cx - OX, cz - OZ, cx - OX, cz + OZ, CB, 0, -1, 0); curb(cx + OX, cz - OZ, cx + OX, cz + OZ, CB, 0, 1, 0);
+
+    // kerb top: a lighter 30 cm lip along the whole sidewalk edge
+    const K = CB + 0.015, kw = 0.3;
+    rectG(3, cx - OX, cz - OZ, cx + OX, cz - OZ + kw, K); rectG(3, cx - OX, cz + OZ - kw, cx + OX, cz + OZ, K);
+    rectG(3, cx - OX, cz - OZ + kw, cx - OX + kw, cz + OZ - kw, K); rectG(3, cx + OX - kw, cz - OZ + kw, cx + OX, cz + OZ - kw, K);
+    // street decals (merged into the block's facade mesh, 3 cm proud of the asphalt): storm drains at the kerb, manholes in the lanes
+    const fb = Gd.chunk(cx, cz).fb, sf = fb.b.f.slice();
+    fb.style(0);
+    const flat = (x0, z0, x1, z1, y) => fb.quad([x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [0, 1, 0]);
+    const drain = (x, z, ax) => { const hx = ax ? 0.25 : 0.55, hz = ax ? 0.55 : 0.25; fb.color('#101214'); flat(x - hx, z - hz, x + hx, z + hz, 0.03); };
+    for (const sg of [-1, 1]) { drain(cx + sg * (OX + 0.35), cz + sg * (OZ - 16), true); drain(cx - sg * (OX + 0.35), cz + sg * (OZ - 30), true); drain(cx + sg * (OX - 14), cz + sg * (OZ + 0.35), false); }
+    const man = (x, z) => { fb.color('#26292d'); fb.poly(Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4 + 0.4) * 0.62, 0.03, z + Math.sin(i * Math.PI / 4 + 0.4) * 0.62]), [0, 1, 0]); };
+    man(cx - OX - C.HR + C.LANES[1], cz + OZ - 26); man(cx + 20, cz - OZ - C.HR - C.LANES[0]);
+    fb.b.f = sf;
   };
+  // tree pit: a patch of dark earth round a kerb tree
+  Gd.pit = function (x, z, s = 1) { const r = 0.95 * s; rectG(7, x - r, z - r, x + r, z + r, C.CURB + 0.02); };
   function buildCityGround() {
     const HR = C.HR, CB = C.CURB;
     // road segments + intersections

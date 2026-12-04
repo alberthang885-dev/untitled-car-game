@@ -219,7 +219,7 @@ G.Materials = (() => {
             vec2 t = wp / 1.6; vec2 ti = floor(t), tf = fract(t);
             float grout = max(1.0 - smoothstep(0.0, 0.035, min(tf.x, 1.0 - tf.x)), 1.0 - smoothstep(0.0, 0.035, min(tf.y, 1.0 - tf.y)));
             float tv = fh(ti);
-            col = vec3(0.42, 0.41, 0.39) * mix(0.86, 1.08, tv) * mix(0.88, 1.06, n1.g);
+            col = vec3(0.45, 0.42, 0.37) * mix(0.86, 1.08, tv) * mix(0.88, 1.06, n1.g);
             col *= 1.0 - grout * 0.35 * (1.0 - smoothstep(0.3, 1.0, length(fwidth(t)) * 3.0));
             col *= 1.0 - 0.18 * smoothstep(0.6, 0.9, n2.r);
             gRough = 0.86;
@@ -235,7 +235,7 @@ G.Materials = (() => {
           } else if (type == 5.0) { // plaza tiles
             vec2 t = wp / 2.4; vec2 ti = floor(t), tf = fract(t);
             float chk = mod(ti.x + ti.y, 2.0);
-            col = mix(vec3(0.52, 0.49, 0.45), vec3(0.36, 0.35, 0.34), chk) * mix(0.9, 1.06, n1.g);
+            col = mix(vec3(0.56, 0.50, 0.42), vec3(0.38, 0.35, 0.32), chk) * mix(0.9, 1.06, n1.g);
             float grout = max(1.0 - smoothstep(0.0, 0.02, min(tf.x, 1.0 - tf.x)), 1.0 - smoothstep(0.0, 0.02, min(tf.y, 1.0 - tf.y)));
             col *= 1.0 - grout * 0.3; gRough = 0.6 + 0.2 * n1.r;
           } else if (type == 7.0) { // gravel / dirt

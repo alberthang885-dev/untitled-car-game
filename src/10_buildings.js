@@ -35,10 +35,18 @@ G.Buildings = (() => {
     for (let i = 0; i < n; i++) {
       const bw = rng.range(2, Math.min(7, w * 0.35)), bd = rng.range(2, Math.min(7, d * 0.35)), bh = rng.range(1.2, 3.5);
       const ox = rng.range(-w / 2 + bw / 2 + 1, w / 2 - bw / 2 - 1), oz = rng.range(-d / 2 + bd / 2 + 1, d / 2 - bd / 2 - 1);
-      const c = Math.cos(rot), s = Math.sin(rot);
-      fb.color(rng.pick(['#8c9096', '#a3a7ab', '#6f7378']));
-      fb.box(cx + ox * c + oz * s, y, cz - ox * s + oz * c, bw, bh, bd, rot);
+      const c = Math.cos(rot), s = Math.sin(rot), px = cx + ox * c + oz * s, pz = cz - ox * s + oz * c, k = rng.next();
+      if (k < 0.4) { // AC / plant housing with a fan on top
+        fb.color(rng.pick(['#8c9096', '#a3a7ab', '#6f7378'])); fb.box(px, y, pz, bw, bh * 0.6, bd, rot);
+        fb.color('#2a2d31'); fb.box(px, y + bh * 0.6, pz, Math.min(bw, bd) * 0.6, 0.12, Math.min(bw, bd) * 0.6, rot); // fan
+      } else if (k < 0.65) { // stair hatch with a door
+        fb.color('#9a9ea2'); fb.box(px, y, pz, bw * 0.8, 2.4, bd * 0.8, rot, { roofColor: '#6e7276' });
+        fb.color('#3a3d42'); fb.box(px + s * bd * 0.41, y, pz + c * bd * 0.41, Math.min(1.2, bw * 0.5), 1.9, 0.1, rot);
+      } else if (k < 0.85) { // vent stacks
+        fb.color('#7a7e82'); fb.cyl(px, y, pz, 0.4, 1.8, 6, true);
+      } else { fb.color(rng.pick(['#8c9096', '#a3a7ab', '#6f7378'])); fb.box(px, y, pz, bw, bh, bd, rot); }
     }
+    if (opts.chimney) { fb.color('#7a4a3a'); for (let i = 0; i < 1; i++) { const px = cx + rng.range(-w / 2 + 1.5, w / 2 - 1.5), pz = cz + rng.range(-d / 2 + 1.5, d / 2 - 1.5); fb.box(px, y, pz, 0.9, 2.6, 0.9, 0); fb.color('#3a3d42'); fb.box(px, y + 2.6, pz, 1.1, 0.15, 1.1, 0); fb.color('#7a4a3a'); } }
     if (opts.tank && rng.chance(0.7)) { // wooden water tank on legs
       const ox = rng.range(-w / 4, w / 4), oz = rng.range(-d / 4, d / 4);
       fb.color('#5a5048');
@@ -272,22 +280,44 @@ G.Buildings = (() => {
         const w = tx * fw + Math.abs(s.nx) * depth, d = tz * fw + Math.abs(s.nz) * depth;
         const style = rng.pick(opt.styles);
         const shop = rng.chance(opt.shopP);
+        const roofC = col(rng, PAL.roof);
+        const setback = !opt.rooftop && floors >= 5 && rng.chance(0.4); // upper storeys step back from the street
+        const Hl = setback ? 0.15 + (floors - 2) * floorH : H; // roof of the street-front part
         fac(ctx, rng, style, { groundH: shop ? 4.2 : 0, density: rng.range(0.3, 0.6), floorH, winW: rng.pick([2.4, 2.8, 3.2]) });
-        fb.color(col(rng, style === 3 ? PAL.brick : style === 1 || style === 7 ? PAL.glassFrame : rng.chance(0.5) ? PAL.plaster : PAL.concrete));
-        fb.box(cx, 0.15, cz, w, H - 0.15, d, 0, { uvBaseY: 0.15, roofColor: col(rng, PAL.roof) });
-        solid(ctx, cx, cz, w, d, 0, 0, H);
+        const wallC = col(rng, style === 3 ? PAL.brick : style === 1 || style === 7 ? PAL.glassFrame : rng.chance(0.5) ? PAL.plaster : PAL.concrete);
+        fb.color(wallC);
+        fb.box(cx, 0.15, cz, w, Hl - 0.15, d, 0, { uvBaseY: 0.15, roofColor: roofC });
+        solid(ctx, cx, cz, w, d, 0, 0, Hl);
+        let ux = cx, uz = cz, uw = w, ud = d; // footprint of the topmost part (roof details go here)
+        if (setback) {
+          const sb = 3;
+          ux = cx - s.nx * sb / 2; uz = cz - s.nz * sb / 2; uw = tx * fw + Math.abs(s.nx) * (depth - sb); ud = tz * fw + Math.abs(s.nz) * (depth - sb);
+          fb.color(wallC); fb.box(ux, Hl, uz, uw, H - Hl, ud, 0, { uvBaseY: 0.15, roofColor: roofC });
+          solid(ctx, ux, uz, uw, ud, 0, Hl, H);
+        }
         const saved = fb.b.f.slice(); fb.style(0);
-        // cornice / parapet
-        fb.color(rng.pick(['#ece6da', '#d6ccba', '#8a8078', '#f2efe8', '#bfc4c8']));
-        fb.box(cx + s.nx * 0.3, H - 0.65, cz + s.nz * 0.3, w + tx * 0.1 + Math.abs(s.nx) * 0.6, 0.51, d + tz * 0.1 + Math.abs(s.nz) * 0.6, 0); // top sits 14 cm under the roof (4 cm still striped past ~400 m: near plane is 0.3)
+        const trim = rng.pick(['#ece6da', '#d6ccba', '#8a8078', '#f2efe8', '#bfc4c8']), nxA = Math.abs(s.nx), nzA = Math.abs(s.nz);
         const fx = b.cx + s.nx * s.L + tx * mid, fz = b.cz + s.nz * s.L + tz * mid;
         const along = (u, h, out) => [fx + tx * u + s.nx * out, h, fz + tz * u + s.nz * out];
+                // cornice collar (top sits 14 cm under the roof: 4 cm still striped past ~400 m, near plane is 0.3) + low parapet round the roof edge
+        const collar = (kx, kz, kw, kd, y) => { fb.color(trim); fb.box(kx + s.nx * 0.3, y - 0.65, kz + s.nz * 0.3, kw + tx * 0.1 + nxA * 0.6, 0.51, kd + tz * 0.1 + nzA * 0.6, 0); };
+        collar(cx, cz, w, d, Hl);
+        if (setback) collar(ux, uz, uw, ud, H);
+        const N = [s.nx, 0, s.nz], N2 = [-s.nx, 0, -s.nz], T = [tx, 0, tz], Q = (u0, u1, h0, h1, o0, o1, n) => fb.quad(along(u0, h0, o0), along(u1, h0, o1), along(u1, h1, o1), along(u0, h1, o0), n); // flat strip on / off the wall: cheap detail (2 tris)
+        if (!opt.rooftop) { Q(-fw / 2, fw / 2, Hl, Hl + 0.35, 0, 0, N); fb.color(trim, 0.7); fb.quad(along(-fw / 2, Hl + 0.35, 0), along(fw / 2, Hl + 0.35, 0), along(fw / 2, Hl + 0.35, -0.22), along(-fw / 2, Hl + 0.35, -0.22), [0, 1, 0]); Q(-fw / 2, fw / 2, Hl, Hl + 0.35, -0.22, -0.22, N2); } // front parapet, 35 cm high
+        // pilaster on one lot edge (front + inner side face): separates neighbours and gives the street wall a rhythm
+        fb.color(trim, 0.8); Q(-fw / 2, -fw / 2 + 0.34, 0.15, Hl - 0.75, 0.2, 0.2, N); Q(-fw / 2 + 0.34, -fw / 2 + 0.34, 0.15, Hl - 0.75, 0.2, 0, T);
+        // plinth: a dark stall-riser / foundation band
+        fb.color(wallC, 0.42); Q(-fw / 2 + 0.34, fw / 2, 0.15, 1.0, 0.05, 0.05, N);
         // facade AC units / small boxes
         const nAC = floors > 2 ? rng.int(0, 3) : 0;
         for (let k = 0; k < nAC; k++) {
           const u = rng.range(-fw / 2 + 1, fw / 2 - 1), h = 0.15 + rng.int(2, floors - 1) * floorH + 0.4;
           const p = along(u, h, 0.25); fb.color('#c9ccd0'); fb.box(p[0], p[1], p[2], tx * 0.9 + tz * 0.5, 0.6, tz * 0.9 + tx * 0.5, 0);
         }
+        // front door (shops: tucked under the awning; houses: with a small canopy)
+        { const du = shop ? fw / 2 - 1.3 : rng.range(-fw / 2 + 1.3, fw / 2 - 1.3); fb.color(rng.pick(['#2f4f7a', '#8a2f2f', '#2f6a55', '#3a3d42', '#c9a227', '#5a3a2a'])); Q(du - 0.65, du + 0.65, 0.15, 2.6, 0.07, 0.07, N);
+          if (!shop) { fb.color(trim, 0.7); fb.quad(along(du - 1, 2.9, 0), along(du + 1, 2.9, 0), along(du + 1, 2.75, 1.0), along(du - 1, 2.75, 1.0), [s.nx * 0.2, 0.97, s.nz * 0.2]); } }
         if (shop) {
           if (rng.chance(0.65)) { // awning
             fb.color(rng.pick(['#c8414f', '#2f7d6a', '#3a5f9a', '#d08a3a', '#6a4a7a', '#3a3d42', '#e8e2d4', '#d86f5a', '#4a8a5a']));
@@ -295,7 +325,10 @@ G.Buildings = (() => {
             fb.quad(along(-aw / 2, 4.05, 0), along(aw / 2, 4.05, 0), along(aw / 2, 3.25, 1.5), along(-aw / 2, 3.25, 1.5), [s.nx * 0.47, 0.88, s.nz * 0.47]);
             fb.quad(along(-aw / 2, 3.25, 1.5), along(aw / 2, 3.25, 1.5), along(aw / 2, 2.95, 1.5), along(-aw / 2, 2.95, 1.5), [s.nx, 0, s.nz]);
           }
-          if (rng.chance(0.75)) ctx.signs.push({ x: fx + s.nx * 0.12, y: 4.75, z: fz + s.nz * 0.12, nx: s.nx, nz: s.nz, w: Math.min(4.4, fw - 1.4), idx: rng.int(0, G.Tex.signNames.length - 1) });
+          if (rng.chance(0.75)) { // sign on a dark fascia board
+            ctx.signs.push({ x: fx + s.nx * 0.12, y: 4.75, z: fz + s.nz * 0.12, nx: s.nx, nz: s.nz, w: Math.min(4.4, fw - 1.4), idx: rng.int(0, G.Tex.signNames.length - 1) });
+            fb.color('#24272b'); Q(-fw / 2 + 0.3, fw / 2 - 0.3, 3.9, 5.65, 0.06, 0.06, N);
+          }
           // shopfront clutter on the sidewalk
           const r = rng.next(), ox = fx + s.nx * 1.3, oz = fz + s.nz * 1.3;
           const rot = Math.atan2(s.nx, s.nz);
@@ -304,7 +337,7 @@ G.Buildings = (() => {
           else if (r < 0.5) G.CityBlocks.props.push({ type: 'planter', x: ox + tx * (fw / 2 - 1), z: oz + tz * (fw / 2 - 1), rot });
         }
         fb.b.f = saved;
-        if (!opt.rooftop && rng.chance(0.4)) roofDetails(ctx, rng, cx, cz, w, d, H, 0, { tank: rng.chance(0.4) });
+        if (!opt.rooftop && rng.chance(0.4)) roofDetails(ctx, rng, ux, uz, uw, ud, H, 0, { tank: rng.chance(style === 3 ? 0.4 : 0.2), chimney: style === 3 });
         t += fw;
       }
     }
