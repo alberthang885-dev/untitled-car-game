@@ -233,29 +233,62 @@ G.HUD = (() => {
     clearTimeout(H._bt); H._bt = setTimeout(() => b.classList.remove('show'), 2600);
   };
   H.big = function (msg, color) { const b = $('bigmsg'); b.textContent = msg; b.style.color = color || '#fff'; b.classList.add('show'); clearTimeout(H._bg); H._bg = setTimeout(() => b.classList.remove('show'), 2600); };
-  // comic panel that slides in from the left: a pixel-art radio operator shouting a line
-  const OP = [
-    '......HHHHHHHH......', '....HHHHHHHHHHHH....', '...HHHHHHHHHHHHHH...', '..HHHHHHhHHHHHHHHH..',
-    '..HHHHHHHHHHHHHHHH..', '..hhhhhhhhhhhhhhhh..', '..hSSSSSSSSSSSSSSh..', '...SVVVVVVSVVVVVVS..',
-    '...SVvVVVVSVvVVVVS..', '...SSVVVVSSSVVVVSS..', '...SSSSSSSsSSSSSSS..', '...SSSSSSsSSSSSSSS..',
-    '..mSSSSSSSSSSSSSSS..', '..mmSSSMMMMMMSSSS...', '...mmmSSMMMMSSSSS...', '....mmmSSSSSSSSs....',
-    '.....WSSSSSSSSsW....', '...UUUUUsssssUUUUU..', '.UUUUUUUUUUUUUUUUUU.', 'UUUuUUUUBBUUUUUuUUUU',
-    'UUUuUUUUBBUUUUUuUUUU', 'UUUuUUUUUUUUUUUuUUUU'];
-  const OPC = { H: '#4b5a2a', h: '#2f3a1a', S: '#d9a37a', s: '#a8724e', V: '#121418', v: '#6aff8a', M: '#4a1416', m: '#1c1e22', W: '#2f3a1a', U: '#56663a', u: '#38441f', B: '#e8c84a' };
-  // speakers: the army radio operator, or a police dispatcher in navy with blue-tinted shades
-  const WHO = { army: {}, cop: { H: '#1d2b46', h: '#0f1628', U: '#22325a', u: '#141e3a', W: '#0f1628', v: '#6aa8ff', B: '#e8c84a' } };
-  function drawOp(cv, open, who) {
-    const g = cv.getContext('2d'), pal = Object.assign({}, OPC, WHO[who] || {}); g.clearRect(0, 0, 20, 22);
-    OP.forEach((row, y) => { for (let x = 0; x < 20; x++) { let c = row[x] || '.'; if (c === 'M' && !open && y === 14) c = 'S'; if (c === 'M' && !open && y === 13 && (x < 8 || x > 11)) c = 'S'; if (c === '.') continue; g.fillStyle = pal[c]; g.fillRect(x, y, 1, 1); } });
+  // comic panel that slides in from the left: a shaded pixel-art radio operator (32x35) shouting a line.
+  // Drawn from shapes, not a bitmap, so every speaker gets 3-tone shading, blinking, a head bob and a talking mouth.
+  const WHO = {
+    army:   { hel: ['#5d6e34', '#46542a', '#2e381b'], uni: ['#617140', '#4a5730', '#323c20'], visor: null, badge: '#e8c84a', eye: '#1a1c20', skin: ['#e2ae84', '#c48f66', '#9c6c4a'], phone: '#2a2d33', light: '#7dff9a' },
+    cop:    { hel: ['#2a3c62', '#1d2b48', '#111a2e'], uni: ['#2c4070', '#203054', '#142038'], visor: null, badge: '#ffd24a', eye: '#1a1c20', skin: ['#d9a37a', '#b8835c', '#8f6040'], phone: '#1a1d24', light: '#7ab8ff', cap: true },
+    purple: { hel: ['#3a2350', '#26163a', '#150b22'], uni: ['#2a1a3c', '#1d1129', '#110a18'], visor: ['#ff4ad8', '#c21aa8', '#ffd0f4'], badge: '#4af0ff', eye: '#ff4ad8', skin: ['#cf9c78', '#ad7c5a', '#865c40'], phone: '#0e0a14', light: '#ff4ad8' },
+  };
+  function drawOp(cv, open, who, t = 0) {
+    const g = cv.getContext('2d'), P = WHO[who] || WHO.army, W = 32, Hh = 35; g.clearRect(0, 0, W, Hh);
+    const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+    const bob = Math.round(Math.sin(t * 0.9) * 0.6 + (open ? 0.4 : 0)), blink = (t % 38) < 2;
+    // shoulders + uniform (3 tones), collar, chest patch, shoulder patches
+    const U = P.uni; r(1, 26, 30, 9, U[1]); r(3, 25, 26, 2, U[0]); r(1, 28, 3, 7, U[2]); r(28, 28, 3, 7, U[2]); r(4, 26, 5, 3, U[0]); r(23, 26, 5, 3, U[0]);
+    r(12, 25, 8, 3, U[2]); r(13, 25, 6, 1, P.skin[2]); // collar + neck shadow
+    r(5, 29, 3, 3, P.badge); r(6, 30, 1, 1, U[2]); r(22, 30, 5, 2, U[2]); r(23, 30, 3, 1, P.light); // badge + name tag light
+    // neck + head (bobs)
+    const y0 = 4 + bob; const S = P.skin;
+    r(13, y0 + 18, 6, 4, S[1]); r(13, y0 + 20, 6, 1, S[2]);
+    r(9, y0 + 7, 14, 13, S[0]); r(10, y0 + 19, 12, 2, S[0]); r(21, y0 + 8, 2, 11, S[1]); r(11, y0 + 20, 10, 1, S[1]); // face, shaded right side + jaw
+    r(8, y0 + 11, 1, 4, S[1]); r(23, y0 + 11, 1, 4, S[2]); // ears
+    // helmet / cap with rim shadow and insignia
+    const Hc = P.hel;
+    if (P.cap) { r(8, y0 + 2, 16, 6, Hc[0]); r(9, y0 + 1, 14, 1, Hc[0]); r(7, y0 + 7, 19, 2, Hc[2]); r(8, y0 + 3, 16, 1, Hc[1]); r(14, y0 + 3, 4, 3, P.badge); r(15, y0 + 4, 2, 1, Hc[1]); }
+    else { r(8, y0 + 1, 16, 8, Hc[0]); r(10, y0, 12, 1, Hc[0]); r(7, y0 + 3, 1, 6, Hc[1]); r(24, y0 + 3, 1, 6, Hc[2]); r(19, y0 + 1, 5, 7, Hc[1]); r(7, y0 + 8, 18, 2, Hc[2]); r(10, y0 + 2, 3, 1, '#ffffff22'); r(13, y0 + 3, 3, 3, P.badge); r(14, y0 + 4, 1, 1, Hc[2]); }
+    // eyes: visor for purple, otherwise brows + eyes that blink
+    if (P.visor) { r(9, y0 + 10, 14, 4, P.visor[1]); r(10, y0 + 11, 12, 2, P.visor[0]); r(11, y0 + 11, 3, 1, P.visor[2]); if (blink) r(10, y0 + 12, 12, 1, P.visor[1]); }
+    else {
+      r(10, y0 + 10, 4, 1, Hc[2]); r(18, y0 + 10, 4, 1, Hc[2]); // brows (angled: shouting)
+      r(11, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[2]); r(18, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[2]);
+      if (blink) { r(11, y0 + 12, 3, 1, S[2]); r(18, y0 + 12, 3, 1, S[2]); }
+      else { r(11, y0 + 11, 3, 2, '#f4f0e8'); r(18, y0 + 11, 3, 2, '#f4f0e8'); r(12, y0 + 11, 2, 2, P.eye); r(19, y0 + 11, 2, 2, P.eye); }
+    }
+    r(15, y0 + 13, 2, 3, S[1]); r(16, y0 + 15, 1, 1, S[2]); // nose
+    // mouth: shouting open / closed
+    if (open) { r(13, y0 + 16, 6, 3, '#3a0e12'); r(14, y0 + 16, 4, 1, '#f4f0e8'); r(14, y0 + 18, 4, 1, '#b83040'); }
+    else { r(13, y0 + 17, 6, 1, S[2]); }
+    // headset: band, ear cup, boom mic to the mouth
+    r(7, y0 + 9, 2, 6, '#22252b'); r(6, y0 + 10, 2, 4, '#33373f'); r(8, y0 + 14, 1, 1, '#33373f');
+    r(8, y0 + 15, 1, 2, '#22252b'); r(9, y0 + 17, 3, 1, '#22252b'); r(11, y0 + 16, 2, 2, '#44484f'); r(12, y0 + 16, 1, 1, P.light);
+    // hand keying a radio handset (rises a pixel while talking)
+    const hy = 27 - (open ? 1 : 0); r(22, hy, 6, 7, S[0]); r(22, hy + 5, 6, 2, S[1]); r(27, hy, 1, 7, S[2]);
+    r(23, hy - 5, 4, 6, P.phone); r(24, hy - 6, 1, 1, P.phone); r(24, hy - 4, 2, 1, P.light); r(23, hy - 2, 4, 1, '#3a3e46');
+    // dark outline pass: any empty pixel touching a filled one becomes ink (reads like a comic line)
+    const img = g.getImageData(0, 0, W, Hh), d = img.data, filled = i => d[i * 4 + 3] > 0, out = [];
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (filled(i)) continue; if ((x > 0 && filled(i - 1)) || (x < W - 1 && filled(i + 1)) || (y > 0 && filled(i - W)) || (y < Hh - 1 && filled(i + W))) out.push(i); }
+    for (const i of out) { d[i * 4] = 11; d[i * 4 + 1] = 13; d[i * 4 + 2] = 18; d[i * 4 + 3] = 255; }
+    g.putImageData(img, 0, 0);
   }
   H.comic = function (line, sub, color = '#6aff8a', dur = 3600, who = 'army') {
     let el = $('comic');
-    if (!el) { el = document.createElement('div'); el.id = 'comic'; el.innerHTML = '<div class="cface"><canvas width="20" height="22"></canvas></div><div class="cbub"><div class="cl"></div><div class="cs"></div></div>'; $('hud').appendChild(el); }
-    const cv = el.querySelector('canvas'); drawOp(cv, true, who); el.dataset.who = who;
+    if (!el) { el = document.createElement('div'); el.id = 'comic'; el.innerHTML = '<div class="cface"><canvas width="32" height="35"></canvas></div><div class="cbub"><div class="cl"></div><div class="cs"></div></div>'; $('hud').appendChild(el); }
+    let cv = el.querySelector('canvas'); if (cv.width !== 32) { cv.width = 32; cv.height = 35; } drawOp(cv, true, who, 0); el.dataset.who = who;
     const l = el.querySelector('.cl'); l.innerHTML = ''; l.appendChild(G.Pix.canvas(null, line, 3, color, '#0b0d12'));
     const sl = el.querySelector('.cs'); sl.innerHTML = ''; if (sub) sl.appendChild(G.Pix.canvas(null, sub, 2, '#0b0d12', null));
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-    clearInterval(H._ct); let k = 0; H._ct = setInterval(() => { k++; drawOp(cv, k < 14 && k % 2 === 0, who); }, 110); // mouth flaps while he talks
+    clearInterval(H._ct); let k = 0; H._ct = setInterval(() => { k++; drawOp(cv, k < 16 && (k % 3) !== 2, who, k); }, 105); // talks, bobs and blinks
     clearTimeout(H._cx); H._cx = setTimeout(() => { el.classList.remove('show'); clearInterval(H._ct); }, dur);
     G.Audio && G.Audio.say && G.Audio.say(line);
   };
