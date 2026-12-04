@@ -6,12 +6,12 @@
 // Rendering is fully instanced: ~6 draw calls per model + 1 for all wheels.
 // ---------------------------------------------------------------------------
 G.Traffic = (() => {
-  const T = { cars: [], models: [], maxMoving: 115, near: 0, wrecks: 0 };
+  const T = { cars: [], models: [], maxMoving: 115, near: 0, wrecks: 0, cidSeq: 0, claims: true };
   const C = G.City;
   const MODEL_IDS = [['t_sedan', 28], ['t_hatch', 18], ['t_compact', 12], ['t_suv', 16], ['t_taxi', 10], ['t_van', 8], ['t_pickup', 8], ['t_police', 5], ['t_truck', 4], ['t_bus', 3]];
   const Mm = new THREE.Matrix4(), Mw = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
-  const tp = { x: 0, z: 0, dx: 0, dz: 0 };
+  const tp = { x: 0, z: 0, dx: 0, dz: 0 }, tq = { x: 0, z: 0, dx: 0, dz: 0 };
 
   T.init = function (scene) {
     T.scene = scene;
@@ -58,7 +58,7 @@ G.Traffic = (() => {
     const cols = model.def.colors || ['#888'];
     const col = new THREE.Color(rng.pick(cols));
     return { model, color: col, x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, maxSpeed: model.def.stats.topSpeed * rng.range(0.32, 0.42) + 6,
-      state: 'drive', edge: null, lane: 0, s: 0, turn: null, laneOff: 0, laneFrom: 0, laneT: 1, vx: 0, vz: 0, yawRate: 0, spin: 0, brake: 0, timer: 0, blockedT: 0, nearT: 0, hw: model.hw, hl: model.hl, mass: model.mass, honkT: 0, steer: 0 };
+      state: 'drive', edge: null, lane: 0, s: 0, turn: null, laneOff: 0, laneFrom: 0, laneT: 1, vx: 0, vz: 0, yawRate: 0, spin: 0, brake: 0, timer: 0, blockedT: 0, nearT: 0, hw: model.hw, hl: model.hl, mass: model.mass, honkT: 0, steer: 0, cid: ++T.cidSeq, claim: false, claimT: 0, claimAge: 0, waitT: 0, nextLane: 0 };
   }
   function freeCar(car) {
     car.dead = true;
@@ -113,19 +113,65 @@ G.Traffic = (() => {
     for (let i = 0; i < opts.length; i++) if ((r -= w[i]) <= 0) return opts[i];
     return opts[0];
   }
-  function laneFor(e, f) { const cr = e.ux * f.uz - e.uz * f.ux; return cr > 0.5 ? 1 : cr < -0.5 ? 0 : (Math.random() < 0.5 ? 0 : 1); }
+  function laneFor(e, f, cur) { const cr = e.ux * f.uz - e.uz * f.ux; return cr > 0.5 ? 1 : cr < -0.5 ? 0 : (cur != null ? cur : Math.random() < 0.5 ? 0 : 1); }
+  // if the planned turn needs the other lane and we can't get over in time, pick a turn that fits our lane instead
+  function replan(car) {
+    const e = car.edge, opts = e.b.out.filter(f => (f.b !== e.a || e.b.island) && laneFor(e, f, car.lane) === car.lane);
+    if (!opts.length) return;
+    car.next = chooseNext({ ux: e.ux, uz: e.uz, a: null, b: { out: opts } }, G.rand); car.nextLane = car.lane;
+  }
+  // is the target lane free beside/around us? (cars, wrecks, player)
+  function laneClear(car, lane) {
+    const e = car.edge, off = C.LANES[lane];
+    for (const o of nearby(car.x, car.z, 16)) {
+      if (o === car || o.dead || o.state === 'parked') continue;
+      const lat = (o.x - e.x0) * e.rx + (o.z - e.z0) * e.rz;
+      if (Math.abs(lat - off) > (o.hw || 1) + car.hw + 0.5) continue;
+      const along = (o.x - car.x) * e.ux + (o.z - car.z) * e.uz, rel = Math.abs(car.speed - (o.speed || 0));
+      if (Math.abs(along) < (o.hl || 1) + car.hl + 3 + rel * 1.3 + (along < 0 ? (o.speed || 0) * 0.4 : 0)) return false;
+    }
+    return true;
+  }
+  // turn-path conflict test between movements through one intersection (cached sample points)
+  const pathCache = new Map();
+  function movePts(e, li, f, lo) {
+    const k = e.id + '|' + li + '|' + f.id + '|' + lo; let r = pathCache.get(k); if (r) return r;
+    const path = C.turnPath(e, li, f, lo), pts = [], n = Math.max(2, Math.ceil(path.L / 1.5)), q = { x: 0, z: 0, dx: 0, dz: 0 };
+    for (let i = 0; i <= n; i++) { C.pathPoint(path, path.L * i / n, q); pts.push(q.x, q.z); }
+    pathCache.set(k, r = { pts, path }); return r;
+  }
+  function conflicts(a, b) {
+    const A = a.pts, B = b.pts;
+    for (let i = 0; i < A.length; i += 2) for (let j = 0; j < B.length; j += 2) { const dx = A[i] - B[j], dz = A[i + 1] - B[j + 1]; if (dx * dx + dz * dz < 9.6) return true; }
+    return false;
+  }
+  T.dbg = { movePts, conflicts };
+  // true if the box ahead is free for us to commit to; claims it as a side effect (a committed car always wins)
+  function intersectionFree(car) {
+    const e = car.edge, f = car.next; if (!T.claims || car.waitT > 6 || !f || e.b.island || e.b.degree <= 2) return true;
+    const mine = movePts(e, car.lane, f, car.nextLane);
+    const ex = e.x0 + e.ux * e.L, ez = e.z0 + e.uz * e.L;
+    for (const o of nearby(ex, ez, 20)) {
+      if (o === car || o.dead || !o.edge || o.edge.b !== e.b || o.state !== 'drive' || !(o.turn || o.claim)) continue;
+      if (o.edge === e && o.lane === car.lane) continue; // same lane: follower logic
+      const theirs = o.turn ? movePts(o.edge, o.turn.fromLane, o.turn.f, o.turn.lane) : movePts(o.edge, o.lane, o.next, o.nextLane);
+      if (!conflicts(mine, theirs)) continue;
+      car.why = o.cid + (o.turn ? 't' : 'c'); return false;
+    }
+    if (car.waitT < 8) { const p = mine.pts, qx = p[p.length - 2], qz = p[p.length - 1]; for (const o of nearby(qx, qz, 9)) { if (o === car || o.dead || o.state === 'parked' || o.isPlayer || (o.speed || 0) > 2.5 || (o.edge === e && !o.turn)) continue; if (Math.hypot(o.x - qx, o.z - qz) < 5 + (o.hl || 1)) { car.why = o.cid + 'x'; return false; } } }
+    car.claim = true; car.claimAge = 0; return true;
+  }
 
   function placeOnEdge(car, e, s, lane) {
     car.edge = e; car.s = s; car.lane = lane; car.laneOff = C.LANES[lane]; car.laneT = 1; car.turn = null;
-    car.next = chooseNext(e, G.rand); car.nextLane = laneFor(e, car.next);
-    if (!e.b.island && car.nextLane !== lane) { car.laneFrom = car.laneOff; car.lane = car.nextLane; car.laneT = 0; }
+    car.next = chooseNext(e, G.rand); car.nextLane = laneFor(e, car.next, lane); car.claim = false; car.claimT = 0; car.laneFrom = car.laneOff;
     C.lanePoint(e, s, lane, tp); car.x = tp.x; car.z = tp.z; car.heading = Math.atan2(e.ux, e.uz);
     car.y = G.World.groundHeight(car.x, car.z, 30, 60);
   }
 
   let nearE = [], nearT = -9, nearX = 0, nearZ = 0;
   T.nearEdges = function (fx, fz) {
-    if (G.realTime - nearT > 1 || Math.hypot(fx - nearX, fz - nearZ) > 60 || !nearE.length) {
+    if (G.realTime - nearT > 4 || Math.hypot(fx - nearX, fz - nearZ) > 60 || !nearE.length) { // full C.edges scan: rare, edges only grow when streaming
       nearT = G.realTime; nearX = fx; nearZ = fz;
       nearE = C.edges.filter(e => Math.abs(e.x0 + e.ux * e.L / 2 - fx) < 320 && Math.abs(e.z0 + e.uz * e.L / 2 - fz) < 320);
     }
@@ -186,7 +232,7 @@ G.Traffic = (() => {
       car.dist = dist;
       if (car.state === 'drive') { if (dist > 160) { car.lod = (car.lod || 0) + dt; if (car.lod >= 0.12) { drive(car, car.lod, time); car.lod = 0; } } else { if (car.lod) { drive(car, car.lod + dt, time); car.lod = 0; } else drive(car, dt, time); } }
       else if (car.state === 'dyn') dynamic(car, dt);
-      else if (car.state === 'crashed') { car.timer += dt; car.brake = (Math.sin(G.realTime * 9) > 0) ? 1 : 0; if (car.timer > 25 && dist > 120 && !G.CameraRig.inView(car.x, 1, car.z)) freeCar(car); }
+      else if (car.state === 'crashed') { car.timer += dt; if (car.timer > 5 && recover(car)) continue; car.brake = (Math.sin(G.realTime * 9) > 0) ? 1 : 0; if ((car.timer > 15 && !G.CameraRig.inView(car.x, 1, car.z)) || (car.timer > 25 && dist > 120)) freeCar(car); }
       if (car.state !== 'parked' && dist > 260 && !G.CameraRig.inView(car.x, 1, car.z)) freeCar(car);
       // near misses
       car.nearT -= dt;
@@ -205,6 +251,25 @@ G.Traffic = (() => {
     render(dt);
   };
 
+  // an only lightly bumped car shakes it off and rejoins the lane it is lying beside
+  function recover(car) {
+    const d = car.dmg; if (car.timer < 5 || (car.visual && (d.health < 0.45 || d.burning || d.wrecked || d.missing.some(m => m))) || Math.abs(car.roll || 0) > 0.35) return false;
+    car._rt = (car._rt || 0) - 1; if (car._rt > 0) return false; car._rt = 30;
+    let best = null, bd = 10;
+    for (const e of T.nearEdges(car.x, car.z)) {
+      if (e.b.island || e.bridge || Math.abs(e.ux * Math.sin(car.heading) + e.uz * Math.cos(car.heading)) < 0.6) continue;
+      const along = (car.x - e.x0) * e.ux + (car.z - e.z0) * e.uz; if (along < 3 || along > e.L - 8) continue;
+      const lat = (car.x - e.x0) * e.rx + (car.z - e.z0) * e.rz, fwd = e.ux * Math.sin(car.heading) + e.uz * Math.cos(car.heading);
+      for (let l = 0; l < 2; l++) { const dd = Math.abs(lat - C.LANES[l]) + (fwd < 0 ? 99 : 0); if (dd < bd) { bd = dd; best = { e, l, along, lat }; } }
+    }
+    if (!best) return false;
+    // tangled with another wreck: ease apart a little each try instead of both waiting on each other forever
+    for (const o of T.cars) if (o !== car && !o.dead && o.state !== 'parked' && Math.abs(o.x - car.x) < 8 && Math.abs(o.z - car.z) < 8 && obb(car, o)) { const dx = car.x - o.x, dz = car.z - o.z, d = Math.hypot(dx, dz) || 1; car.x += dx / d * 0.6; car.z += dz / d * 0.6; car._rt = 0; return false; }
+    const e = best.e;
+    car.state = 'drive'; car.edge = e; car.s = best.along; car.lane = best.l; car.laneFrom = best.lat; car.laneOff = best.lat; car.laneT = 0; car.turn = null; car.speed = 0; car.vx = car.vz = car.yawRate = 0; car.brake = 0; car.blockedT = 0; car.claim = false; car.waitT = 0;
+    car.next = chooseNext(e, G.rand); car.nextLane = laneFor(e, car.next, best.l); if (car.nextLane === best.l) car.laneT = 0;
+    return true;
+  }
   function signalStop(car) {
     const e = car.edge, toEnd = e.L - car.s;
     if (e.b.island || toEnd > 60) return 1e9;
@@ -215,12 +280,14 @@ G.Traffic = (() => {
   }
 
   function drive(car, dt, time) {
-    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    let fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+    if (car.turn) { C.pathPoint(car.turn.path, Math.min(car.turn.path.L, car.turn.s + 5), tq); const ax = tq.x - car.x, az = tq.z - car.z, al = Math.hypot(ax, az); if (al > 0.5) { fx = ax / al; fz = az / al; } } // in a turn the leader is along the curve, not straight ahead
     // leader gap
-    let gap = 1e9, blockedByWreck = false, blockerPlayer = false;
+    let gap = 1e9, blockedByWreck = false, blockerPlayer = false, blocker = null;
     const look = 8 + car.speed * 2.2;
     for (const o of nearby(car.x, car.z, look + 6)) {
       if (o === car || o.dead) continue;
+      if (car.turn && o.state === 'drive' && !o.turn && o.edge !== car.turn.f) continue; // queued cross traffic at other stop lines is not our leader
       const dx = o.x - car.x, dz = o.z - car.z;
       if (Math.abs(dx) > look + 6 || Math.abs(dz) > look + 6) continue;
       if (o.y != null && Math.abs((o.y || 0) - car.y) > 4) continue;
@@ -230,19 +297,29 @@ G.Traffic = (() => {
       // ignore oncoming cars in their own lanes
       if (o.heading != null && o.state === 'drive' && Math.cos(o.heading - car.heading) < -0.3) continue;
       const g = ahead - car.hl - (o.hl || 0.5);
-      if (g < gap) { gap = g; blockedByWreck = o.state === 'crashed' || o.state === 'parked' || o.state === 'dyn'; blockerPlayer = !!o.isPlayer; }
+      if (g < gap) { gap = g; blockedByWreck = o.state === 'crashed' || o.state === 'parked' || o.state === 'dyn'; blockerPlayer = !!o.isPlayer; blocker = o; }
     }
-    if (!car.turn) gap = Math.min(gap, signalStop(car));
+    if (!car.turn) {
+      const e = car.edge, toEnd = e.L - car.s, front = toEnd - car.hl, sg = signalStop(car);
+      const lead = gap; gap = Math.min(gap, sg);
+      if (sg > 1e8 && !car.claim && front < 9 + car.speed * car.speed / 11 && lead > front + 3) {
+        if (!intersectionFree(car)) { gap = Math.min(gap, toEnd - 3.2 - car.hl); car.waitT += dt; } else car.waitT = 0;
+      } else if (car.claim) { car.claimAge += dt; if (car.claimAge > 6 && car.speed < 0.5) car.claim = false; }
+      // get into the lane our next turn needs, when there is room; otherwise change the plan
+      if (car.laneT >= 1 && car.lane !== car.nextLane && !e.b.island) {
+        if (toEnd > 14 && laneClear(car, car.nextLane)) { car.laneFrom = car.laneOff; car.lane = car.nextLane; car.laneT = 0; car.claim = false; } else if (toEnd < 24) replan(car);
+      }
+    }
     let vT = car.maxSpeed;
     if (car.turn) vT = Math.min(vT, 8.5);
     if (car.edge && car.edge.bridge) vT = Math.min(vT + 4, 22);
-    const stopV = Math.sqrt(Math.max(0, 2 * 5.5 * (gap - 2.2)));
+    const stopV = Math.sqrt(Math.max(0, 2 * 4.5 * (gap - 2.2)));
     vT = Math.min(vT, stopV);
     // approaching a turn: slow down near the end of the edge if turning
     if (!car.turn && car.next && Math.abs(car.edge.ux * car.next.ux + car.edge.uz * car.next.uz) < 0.5) {
       const toEnd = car.edge.L - car.s; vT = Math.min(vT, 8.5 + toEnd * 0.5);
     }
-    const acc = vT > car.speed ? 2.8 : -7.5;
+    const acc = vT > car.speed ? 2.8 : -11;
     car.speed = M.clamp(car.speed + acc * dt, Math.min(car.speed, vT), Math.max(car.speed, vT));
     if (car.speed < 0) car.speed = 0;
     car.brake = vT < car.speed - 0.3 || car.speed < 0.5 ? 1 : 0;
@@ -250,7 +327,9 @@ G.Traffic = (() => {
     if (car.speed < 0.6 && gap < 8 && (blockedByWreck || blockerPlayer)) car.blockedT += dt; else car.blockedT = Math.max(0, car.blockedT - dt);
     if (blockerPlayer && car.blockedT > 2.2 && car.honkT <= 0) { car.honkT = 6; G.events.emit('honk', { x: car.x, y: car.y, z: car.z }); }
     car.honkT -= dt;
-    if (car.blockedT > 2.5 && !car.turn && car.laneT >= 1) { car.laneFrom = car.laneOff; car.lane = 1 - car.lane; car.laneT = 0; car.blockedT = 0; car.nextLane = car.lane; }
+    if (car.blockedT > 2.5 && !car.turn && car.laneT >= 1 && laneClear(car, 1 - car.lane)) { car.laneFrom = car.laneOff; car.lane = 1 - car.lane; car.laneT = 0; car.blockedT = 0; car.claim = false; replan(car); }
+    // a wreck that has blocked traffic for ages and is out of sight just goes away
+    if (car.blockedT > 10 && blocker && blocker.state === 'crashed' && !G.CameraRig.inView(blocker.x, 1, blocker.z)) freeCar(blocker);
     // advance
     const ds = car.speed * dt;
     let headingT;
@@ -264,7 +343,7 @@ G.Traffic = (() => {
       headingT = Math.atan2(e.ux, e.uz) + (car.laneT < 1 ? -Math.sign(C.LANES[car.lane] - car.laneFrom) * 0.08 : 0);
       if (car.s >= e.L) {
         const f = car.next;
-        car.turn = { path: C.turnPath(e, car.lane, f, car.nextLane), s: car.s - e.L - ds, f, lane: car.nextLane };
+        car.turn = { path: movePts(e, car.lane, f, car.nextLane).path, s: car.s - e.L - ds, f, lane: car.nextLane, fromLane: car.lane }; car.claim = false; car.waitT = 0;
       }
     }
     if (car.turn) {
@@ -272,8 +351,7 @@ G.Traffic = (() => {
       if (t.s >= t.path.L) {
         const f = t.f, rem = t.s - t.path.L;
         car.edge = f; car.s = rem; car.lane = t.lane; car.laneOff = C.LANES[t.lane]; car.laneFrom = car.laneOff; car.laneT = 1; car.turn = null;
-        car.next = chooseNext(f, G.rand); car.nextLane = laneFor(f, car.next);
-        if (!f.b.island && car.nextLane !== car.lane) { car.laneFrom = car.laneOff; car.lane = car.nextLane; car.laneT = 0; }
+        car.next = chooseNext(f, G.rand); car.nextLane = laneFor(f, car.next, car.lane);
         car.x = f.x0 + f.ux * car.s + f.rx * car.laneOff; car.z = f.z0 + f.uz * car.s + f.rz * car.laneOff;
         headingT = Math.atan2(f.ux, f.uz);
       } else {

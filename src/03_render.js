@@ -188,8 +188,7 @@ G.Render = (() => {
     // rear-view mirror rect (CSS px, top-centre)
     const mw = Math.min(460, Math.round(R.w * 0.3)), mh = Math.round(mw * 0.26);
     R.mirrorRect = { x: Math.round((R.w - mw) / 2), y: 10, w: mw, h: mh };
-    if (mirrorRT) mirrorRT.dispose();
-    mirrorRT = new THREE.WebGLRenderTarget(Math.max(2, Math.round(mw * R.pr)), Math.max(2, Math.round(mh * R.pr)), { type: THREE.HalfFloatType, depthBuffer: true });
+    if (mirrorRT) { mirrorRT.dispose(); mirrorRT = null; } // the mirror is allocated lazily: nothing passes a mirrorCam today, so no idle half-float target + depth
   }
   function retro() { const r = G.Save.settings.retroRes | 0; return r > 0 ? Math.min(1, r / Math.max(1, window.innerHeight)) : 0; }
   // retro mode: a fixed low line count (e.g. 480p) upscaled with hard pixels by the canvas CSS
@@ -279,6 +278,7 @@ G.Render = (() => {
     pass(mComp, null);
     // rear-view mirror inset
     if (mirrorCam && s.mirror !== false && R.mirrorRect) {
+      if (!mirrorRT) mirrorRT = new THREE.WebGLRenderTarget(Math.max(2, Math.round(R.mirrorRect.w * R.pr)), Math.max(2, Math.round(R.mirrorRect.h * R.pr)), { type: THREE.HalfFloatType, depthBuffer: true });
       r.setRenderTarget(mirrorRT); r.render(scene, mirrorCam);
       const m = mMirror.uniforms; m.tScene.value = mirrorRT.texture; m.exposure.value = fx.exposure; m.saturation.value = fx.saturation; m.lift.value.copy(fx.lift); m.gain.value.copy(fx.gain);
       const mr = R.mirrorRect;

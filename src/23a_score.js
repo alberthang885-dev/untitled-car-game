@@ -64,18 +64,18 @@ G.Score = (() => {
     it.t += dt * speed;
     let shake = 0;
     // multiplier tags, one every 0.32 s
-    while (it.shown < it.mults.length && it.t > 0.35 + it.shown * 0.32) {
+    while (it.shown < it.mults.length && it.t > 0.3 + it.shown * 0.27) {
       const m = it.mults[it.shown++]; it.mult = m.add != null ? it.mult + m.add : it.mult * m.mul;
       const tg = document.createElement('div'); tg.className = 'tag';
-      const a = G.Pix.canvas(null, m.name, 2, '#d8dce6'), b = G.Pix.canvas(null, m.add != null ? '+' + m.add : 'x' + m.mul, 2, m.add != null ? '#6aa8ff' : '#ff6a72');
+      const a = G.Pix.canvas(null, m.name.replace(/(\d)S\b/g, '$1 SEC'), 2, '#d8dce6'), b = G.Pix.canvas(null, m.add != null ? '+' + m.add : 'x' + m.mul, 2, m.add != null ? '#6aa8ff' : '#ff6a72');
       tg.append(a, b); tags.appendChild(tg);
       G.Audio.blip && G.Audio.blip(440 * Math.pow(1.122, it.shown + 2));
       it.shakeT = 0.16;
     }
-    const tT = 0.35 + it.mults.length * 0.32 + 0.2;
+    const tT = 0.3 + it.mults.length * 0.27 + 0.15;
     if (it.t > tT && tot.style.visibility === 'hidden') {
       tot.style.visibility = 'visible';
-      const big = it.total >= 1000;
+      const big = it.total >= 600;
       G.Pix.canvas(tot, '+' + G.Pix.money(it.total), big ? 9 : 7, big ? '#ffcf4a' : '#8df0b4', '#0b0d12', big ? '#fff1b8' : '#d8ffe8');
       tot.classList.remove('slam'); void tot.offsetWidth; tot.classList.add('slam');
       G.Audio.thump && G.Audio.thump(); G.Audio.cash && G.Audio.cash();
@@ -85,8 +85,8 @@ G.Score = (() => {
     if (it.shakeT > 0) { it.shakeT -= dt; shake = it.shakeT * (it.t > tT ? 26 : 14); }
     cm.style.transform = shake > 0 ? `translate(${(Math.random() - 0.5) * shake}px,${(Math.random() - 0.5) * shake}px) rotate(${(Math.random() - 0.5) * shake * 0.12}deg)` : '';
     draw(it);
-    if (it.t > tT + 1.05 && !el.classList.contains('fly')) el.classList.add('fly');
-    if (it.t > tT + 1.5) { pay(it); S.cur = null; el.className = ''; }
+    if (it.t > tT + 0.8 && !el.classList.contains('fly')) el.classList.add('fly');
+    if (it.t > tT + 1.2) { pay(it); S.cur = null; el.className = ''; }
   };
   return S;
 })();

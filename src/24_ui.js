@@ -238,7 +238,7 @@ G.UI = (() => {
   U.screens.garage = (el, o) => {
     el.classList.add('garage');
     const P = G.Save.data.player;
-    let tab = o.tab || 'mine', sel = 0, modTab = 'perf', spinning = false;
+    let sortBy = 'recent', armed = null, tab = o.tab || 'mine', sel = 0, modTab = 'perf', spinning = false;
     el.innerHTML = `<div class="topbar"><h1>GARAGE</h1><div class="gtabs"><button data-t="cases" class="star">Cases</button><button data-t="mine">My Cars</button><button data-t="dealer">Used Lot</button></div><span class="cash"></span></div>
       <div class="left"></div><div class="right panel"></div><div class="bottom"></div><div class="reel hidden"><div class="strip"></div><div class="marker"></div></div><div class="hint">DRAG TO LOOK AROUND · SCROLL TO ZOOM</div>`;
     const left = el.querySelector('.left'), right = el.querySelector('.right'), bottom = el.querySelector('.bottom'), cash = el.querySelector('.cash'), reel = el.querySelector('.reel');
@@ -263,13 +263,15 @@ G.UI = (() => {
     }
     // ---- my cars
     function drawMine() {
-      const ids = P.owned.slice(); if (sel >= ids.length) sel = 0;
+      const rk = u => G.RARITY.findIndex(r => r.id === ((P.cars[u] && P.cars[u].rarity) || G.rarityOf(G.Save.defOf(u)).id));
+      const ids = P.owned.slice(); if (sortBy === 'rarity') ids.sort((a, b) => rk(b) - rk(a) || G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'value') ids.sort((a, b) => G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'name') ids.sort((a, b) => G.Save.defOf(a).name.localeCompare(G.Save.defOf(b).name)); if (sel >= ids.length) sel = 0;
+      if (ids.length > 3) { const sr = document.createElement('div'); sr.className = 'sortrow'; sr.innerHTML = 'SORT ' + ['recent', 'rarity', 'value', 'name'].map(k => `<button data-s="${k}" class="${k === sortBy ? 'on' : ''}">${k}</button>`).join(''); sr.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sortBy = b.dataset.s; sel = 0; G.Audio.ui('ok'); draw(); })); left.appendChild(sr); }
       ids.forEach((uid, i) => {
         const def = G.Save.defOf(uid), cfg = G.Save.carConfig(uid); if (!def) return;
         const it = document.createElement('div'); it.className = 'carItem' + (i === sel ? ' on' : '');
         const wrapName = cfg.sheet ? cfg.sheet.name : cfg.golden ? '★ Golden' : 'Factory paint';
         it.innerHTML = `${rarBar(def)}<div class="nm">${def.name}</div><div class="cl">${wrapName}</div><div class="price own">${P.selectedCar === uid ? 'DRIVING' : ''}</div>`;
-        it.addEventListener('click', () => { sel = i; G.Audio.ui('ok'); draw(); });
+        it.addEventListener('click', () => { sel = i; armed = null; G.Audio.ui('ok'); draw(); });
         left.appendChild(it);
       });
       const uid = ids[sel], def = G.Save.defOf(uid), cfg = G.Save.carConfig(uid);
@@ -295,7 +297,7 @@ G.UI = (() => {
           box.appendChild(row);
         }
       }
-      if (P.owned.length > 1) bottom.appendChild(btn('Sell $' + G.Cases.value(uid).toLocaleString(), () => { if (G.Cases.sell(uid)) { G.Audio.ui('ok'); sel = 0; draw(); } }, { small: true }));
+      if (P.owned.length > 1) { const sb = btn(armed === uid ? 'Confirm sell $' + G.Cases.value(uid).toLocaleString() : 'Sell $' + G.Cases.value(uid).toLocaleString(), () => { if (armed !== uid) { armed = uid; G.Audio.ui('ok'); draw(); setTimeout(() => { if (armed === uid) { armed = null; if (el.isConnected) draw(); } }, 3000); return; } armed = null; if (G.Cases.sell(uid)) { G.Audio.ui('ok'); G.Save.saveNow(); sel = 0; draw(); } }, { small: true }); bottom.appendChild(sb); }
       bottom.appendChild(btn('Drive This', () => { P.selectedCar = uid; G.Save.save(); G.Game.closeGarage(o.from, true); }, { small: true, primary: true, icon: 'play' }));
       U.garage.setCar(def, cfg);
     }
@@ -350,7 +352,7 @@ G.UI = (() => {
       strip.innerHTML = items.map(card).join('');
       strip.style.transition = 'none'; strip.style.transform = 'translateX(0)';
       reel.classList.remove('hidden');
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      setTimeout(() => { // timer, not rAF: the reel must finish even if the tab throttles frames
         const cw = 150, center = reel.clientWidth / 2, target = 48 * cw + cw / 2 - center + (Math.random() - 0.5) * cw * 0.7;
         strip.style.transition = 'transform 6.2s cubic-bezier(0.08, 0.6, 0.12, 1)'; strip.style.transform = `translateX(${-target}px)`;
         let last = -1; const t0 = performance.now();
@@ -362,7 +364,7 @@ G.UI = (() => {
         tick();
         setTimeout(() => { reel.classList.add('hidden'); U.garage.crate('open', (G.RARITY.find(x => x.id === win.rarity) || {}).color || '#ffffff'); G.Audio.thump && G.Audio.thump(); }, 6400);
         setTimeout(() => {
-          const uid = G.Cases.grant(Object.assign({ from: c.id }, win));
+          const uid = G.Cases.grant(Object.assign({ from: c.id }, win)); G.Save.saveNow();
           const def = win.model ? G.Vehicles.get(win.model) : G.Save.defOf(uid), r = G.RARITY.find(x => x.id === win.rarity);
           G.Audio.ui('ok'); G.Audio.cash();
           spinning = false;
@@ -371,7 +373,7 @@ G.UI = (() => {
           ub.innerHTML = win.wrapOnly ? `<small>${r.name.toUpperCase()} WRAP</small><b>${win.sheet.name}</b><span>now on your ${def.name}</span>` : `<small>${r.name.toUpperCase()}</small><b>${def.name}</b><span><b style="color:${G.Cases.gradeOf(win.sheet).color}">${G.Cases.gradeOf(win.sheet).name}</b> · ${win.sheet.name}${def.event ? ' · EVENT EXCLUSIVE' : ''}</span>`;
           el.appendChild(ub); setTimeout(() => ub.remove(), 4200);
         }, 7500);
-      }));
+      }, 60);
     }
     U.onNav = (dir) => {
       if (spinning) return true;
@@ -379,6 +381,8 @@ G.UI = (() => {
       const n = tab === 'mine' ? P.owned.length : tab === 'dealer' ? dealerList().length : G.Cases.cases().length;
       if (dir === 'up') { sel = (sel - 1 + n) % n; G.Audio.ui('hover'); draw(); return true; }
       if (dir === 'down') { sel = (sel + 1) % n; G.Audio.ui('hover'); draw(); return true; }
+      if (dir === 'left' || dir === 'right') { const T = ['cases', 'mine', 'dealer']; tab = T[(T.indexOf(tab) + (dir === 'right' ? 1 : 2)) % 3]; sel = 0; armed = null; G.Audio.ui('hover'); draw(); return true; }
+      if (dir === 'confirm') { const bs = [...bottom.querySelectorAll('.btn:not([disabled]):not(.backb)')]; const b = bs[bs.length - 1]; if (b) b.click(); return true; }
       return true;
     };
     draw();
@@ -522,7 +526,7 @@ G.UI = (() => {
       S.car.root.remove(S.car.blob);
       S.car.root.traverse(o => { if (o.isMesh) { o.castShadow = !(o.material && o.material.transparent); o.receiveShadow = true; } });
       G.Damage.wear(S.car, G.conditionOf(cfg).wear, def.id.length * 97 + (cfg.float || 0) * 1e4);
-      S.holder.add(S.car.root); if (S.carId !== def.id) S.pop = 0; S.carId = def.id; S.carKey = key;
+      S.holder.add(S.car.root); { const bx = new THREE.Box3().setFromObject(S.car.root), sz = bx.getSize(new THREE.Vector3()); S.fitD = M.clamp(Math.max(sz.x, sz.z) / 6.2, 0.85, 1.7); } if (S.carId !== def.id) S.pop = 0; S.carId = def.id; S.carKey = key;
     };
     const FOCUS = { engine: [0.45, 0.42], turbo: [0.25, 0.18], tyres: [1.45, 0.12], brakes: [1.45, 0.1], rims: [1.45, 0.12], rimfinish: [1.45, 0.12], suspension: [1.5, 0.08], nitro: [2.7, 0.45], armor: [0.5, 0.2], weight: [0.5, 0.45], spoiler: [2.6, 0.3], bodykit: [0.9, 0.12], booster: [2.8, 0.15], smoke: [2.8, 0.15], exhaustfx: [2.8, 0.15], wrap: [1.2, 0.25], underglow: [1.1, 0.06], tint: [1.0, 0.2] };
     S.focus = function (slot) { const f = FOCUS[slot]; if (!f) return; S.az = f[0]; S.el = f[1]; S.lastDrag = G.realTime; };
@@ -547,7 +551,7 @@ G.UI = (() => {
         if (S.car.glow) S.car.glow.material.opacity = 1;
       }
       const c = S.cam;
-      c.position.set(Math.sin(S.az) * Math.cos(S.el) * S.dist, 0.55 + Math.sin(S.el) * S.dist, 0.4 + Math.cos(S.az) * Math.cos(S.el) * S.dist);
+      c.position.set(Math.sin(S.az) * Math.cos(S.el) * S.dist * (S.fitD || 1), 0.55 + Math.sin(S.el) * S.dist * (S.fitD || 1), 0.4 + Math.cos(S.az) * Math.cos(S.el) * S.dist * (S.fitD || 1));
       c.lookAt(0, 0.7, 0.4);
       const fx = G.Render.fx;
       fx.exposure = 1.0; fx.bloomThreshold = 1.6; fx.saturation = 1.05; fx.contrast = 1.04; fx.lift.set(0, 0, 0); fx.gain.set(1, 1, 1); fx.speed = 0; fx.streaks = 0; fx.ca = 0.06; fx.fade = 0; fx.letterbox = 0;

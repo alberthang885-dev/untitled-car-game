@@ -196,7 +196,7 @@ G.Police = (() => {
     P.seen = seen; P.nearest = nearest;
     // escape & busted
     if (W > 0 && !P.calm) {
-      if (seen) { P.coolT = 0; P.waveSeen = true; P.crime(dt * 0.25); } else P.coolT += dt; // staying in sight slowly raises it
+      if (seen) { P.coolT = 0; P.waveSeen = true; P.crime(dt * 0.25); } else P.coolT += nearest < 90 ? dt * 0.3 : dt; // cops right behind the corner slow the cool-down; staying in sight slowly raises it
       if (P.coolT > 10) { // escaped: this wave gives up, the level stays, the getaway pays
         P.coolT = 0; P.calm = true;
         if (P.waveSeen) G.events.emit('wanted', { level: W, escaped: true });

@@ -44,12 +44,24 @@
     const score = r.speed * 0.35 + r.accel * 0.35 + r.handling * 0.2 + r.drift * 0.05 + r.nitro * 0.05;
     const price = Math.max(1500, Math.round((1500 + score * score * 70000) / 500) * 500);
     const maker = rng.pick(MAKERS);
+    // ---- look-only variety: own RNG so names/prices/stats (main rng) never shift for saved cars
+    const vr = new G.RNG(9000 + i * 7);
+    const lum = h => { const c = parseInt(h.slice(1), 16); return (((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11) / 255; };
+    const accents = [['#151515', '#2a2e35', '#c8102e', '#1f4fd1', '#1f9e6a'], ['#f4f4f0', '#f2c230', '#ff5a1f', '#8bd12a', '#1fb6c9']];
+    const belt = (b.belt[0] + b.belt[1]) / 2, gh = vr.range(0.9, 1.14);
+    b.top = b.top.map(([t, y]) => [t, y > belt + 0.2 ? belt + (y - belt) * gh : y]); // taller / lower greenhouse
+    b.clear = Math.max(0.1, b.clear * vr.range(0.85, 1.25)); b.flare = Math.min(0.12, b.flare + vr.range(0, 0.04));
+    if (!(base.stats && base.stats.ev) && !base.parts.taxiSign && vr.chance(0.4)) { p.rally = true; p.mudflaps = false; p.lightpod = false; p.tire = p.tire || (vr.chance(0.5) ? 'mud' : p.tire); if (!offroad) p.rims = vr.pick(['rally', 'steel', 'mesh']); } // Art-of-Rally dress: lamp pods, door roundel, flaps
+    else if (vr.chance(0.3)) { p.skirts = true; if (vr.chance(0.5)) p.canards = true; }
+    if (!p.wing && !p.rally && vr.chance(0.22)) p.wing = vr.pick(['ducktail', 'ducktail', 'gt']);
+    if (!p.rally && vr.chance(0.2)) p.splitter = true;
     V.add('g' + String(i).padStart(2, '0'), {
       name: name(), maker, cls: base.cls, price, gen: true,
       paint: rng.pick(G.PAINTS), accent: rng.pick(G.PAINTS),
       desc: `${maker}'s spin on the ${base.cls.toLowerCase()}. This one ${rng.pick(QUIRKS)}.`,
       body: b, parts: p, stats: st, sound: Object.assign({}, base.sound, { base: base.sound.base * rng.range(0.9, 1.12) }),
     });
+    { const d = V.get('g' + String(i).padStart(2, '0')); d.accent = vr.pick(accents[lum(d.paint) > 0.5 ? 0 : 1]); } // accent always contrasts the paint
   }
 
   G.RARITY = [

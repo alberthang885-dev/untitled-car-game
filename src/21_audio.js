@@ -14,8 +14,8 @@ G.Audio = (() => {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = A.ctx = new AC();
     A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : G.Save.settings.volume;
-    A.comp = ctx.createDynamicsCompressor(); A.comp.threshold.value = -14; A.comp.ratio.value = 4;
-    A.master.connect(A.comp); A.comp.connect(ctx.destination);
+    A.comp = ctx.createDynamicsCompressor(); A.comp.threshold.value = -12; A.comp.knee.value = 8; A.comp.ratio.value = 6; A.comp.attack.value = 0.002; A.comp.release.value = 0.2;
+    A.clip = ctx.createWaveShaper(); A.clip.curve = Float32Array.from({ length: 2048 }, (_, i) => { const x = i / 1023.5 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.38 * Math.tanh((a - 0.6) / 0.38)); }); A.master.connect(A.comp); A.comp.connect(A.clip); A.clip.connect(ctx.destination); // soft clip after the compressor: output can never exceed 1.0
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     brownBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
@@ -56,7 +56,7 @@ G.Audio = (() => {
     E.g1 = gain(0.5); E.g2 = gain(0.3); E.g3 = gain(0.25);
     E.o1.connect(E.g1); E.o2.connect(E.g2); E.o3.connect(E.g3);
     E.mix = gain(1); E.g1.connect(E.mix); E.g2.connect(E.mix); E.g3.connect(E.mix);
-    E.mix.connect(E.shape); E.shape.connect(E.lope); E.lope.connect(E.lp); E.lp.connect(E.out);
+    E.mix.connect(E.shape); E.shape.connect(E.lope); E.lope.connect(E.lp); E.body = filt('peaking', 85, 0.9); E.body.gain.value = 6; E.lp.connect(E.body); E.body.connect(E.out); // body: low-end thump so it feels heavy
     E.lfo = ctx.createOscillator(); E.lfo.type = 'sine'; E.lfoG = gain(0); E.lfo.connect(E.lfoG); E.lfoG.connect(E.lope.gain);
     E.whine = ctx.createOscillator(); E.whine.type = 'sine'; E.whineG = gain(0); E.whine.connect(E.whineG); E.whineG.connect(E.out);
     E.whine2 = ctx.createOscillator(); E.whine2.type = 'triangle'; E.whine2G = gain(0); E.whine2.connect(E.whine2G); E.whine2G.connect(E.out);
@@ -99,7 +99,7 @@ G.Audio = (() => {
       E.lfoG.gain.setTargetAtTime(p.rough * 0.35, t, 0.1);
       E.lp.frequency.setTargetAtTime(350 + rpm * 0.32 * (0.45 + thr * 0.75), t, tc);
       E.g1.gain.setTargetAtTime(0.5, t, 0.1); E.g2.gain.setTargetAtTime(0.25 + p.rough * 0.25, t, 0.1); E.g3.gain.setTargetAtTime(0.22, t, 0.1);
-      E.out.gain.setTargetAtTime(on * (0.07 + thr * 0.09 + (rpm / 8000) * 0.05), t, 0.05);
+      E.out.gain.setTargetAtTime(on * (0.035 + thr * 0.04 + (rpm / 8000) * 0.025), t, 0.05);
       E.whine.frequency.setTargetAtTime(rpm * 0.16, t, tc); E.whineG.gain.setTargetAtTime(on * p.whine * 0.025 * (0.3 + thr), t, 0.05);
       E.whine2G.gain.setTargetAtTime(0, t, 0.1);
       E.intakeF.frequency.setTargetAtTime(900 + rpm * 0.15, t, tc); E.intakeG.gain.setTargetAtTime(on * thr * 0.035, t, 0.05);
@@ -124,30 +124,35 @@ G.Audio = (() => {
     A.hornG.gain.setTargetAtTime(on * (G.Input.state.horn ? 0.07 : 0), t, 0.02);
   };
 
+  let voices = 0; A.voices = () => voices; // live one-shot count (capped so crash spam can't pile up nodes)
+  const full = g0 => voices > 56 && g0 < 0.3;
   function burst(dur, f0, f1, type, g0, q = 1, delay = 0) {
-    const ctx = A.ctx, t = ctx.currentTime + delay;
-    const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+    if (full(g0)) return; const ctx = A.ctx, t = ctx.currentTime + delay; voices++;
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.onended = () => { voices--; s.disconnect(); g.disconnect(); };
     const f = filt(type, f0, q); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     const g = gain(0); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(g0, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     s.connect(f); f.connect(g); g.connect(A.master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   }
   function tone(type, f0, f1, dur, g0, delay = 0) {
-    const ctx = A.ctx, t = ctx.currentTime + delay;
-    const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
+    if (full(g0)) return; const ctx = A.ctx, t = ctx.currentTime + delay; voices++;
+    const o = ctx.createOscillator(); o.type = type; o.onended = () => { voices--; o.disconnect(); g.disconnect(); }; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(10, f1), t + dur);
     const g = gain(0); g.gain.setValueAtTime(g0, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g); g.connect(A.master); o.start(t); o.stop(t + dur + 0.05);
   }
+  // heavy low end: a sub sine dropping in pitch plus a saturated mid thump, scaled by v (0..1)
+  function boom(v, delay = 0) { tone('sine', 78, 26, 0.5 + v * 0.5, 0.95 * v, delay); tone('sine', 140, 45, 0.3 + v * 0.2, 0.6 * v, delay); tone('triangle', 210, 70, 0.22, 0.25 * v, delay); }
+  let lastHit = 0; // rate limit: a scraping pile-up must not fire dozens of full crashes a second
   A.impact = function (s, k = 1) {
-    if (!A.ready) return; const v = M.clamp(s / 25, 0.05, 1) * k;
-    burst(0.35 + v * 0.3, 900 + s * 90, 120, 'lowpass', 0.5 * v, 0.8);
-    tone('sine', 90, 38, 0.35, 0.5 * v);
+    if (!A.ready) return; const v = M.clamp(s / 25, 0.05, 1) * k; const now = A.ctx.currentTime; if (now - lastHit < 0.07 && v < 0.6) return; lastHit = now;
+    burst(0.35 + v * 0.5, 900 + s * 90, 100, 'lowpass', 1.0 * v, 0.8); boom(v);
+    if (v > 0.5) burst(0.9 + v * 0.6, 1200, 60, 'lowpass', 0.5 * v, 0.7, 0.04); // rumbling debris tail on big hits
     tone('square', 190 + Math.random() * 60, 140, 0.12, 0.06 * v);
     burst(0.18, 3500, 1800, 'bandpass', 0.12 * v, 3, 0.02);
   };
-  A.thud = function (v) { if (!A.ready) return; tone('sine', 70, 32, 0.3, 0.45 * v); burst(0.25, 500, 90, 'lowpass', 0.25 * v); };
+  A.thud = function (v) { if (!A.ready) return; tone('sine', 70, 28, 0.4, 0.9 * v); burst(0.3, 500, 80, 'lowpass', 0.5 * v); };
   A.explosion = function (x, z, pw = 1) {
     if (!A.ready) return; const k = Math.max(0.15, A.distGain(x, z)) * pw;
-    burst(2.2, 4000, 60, 'lowpass', 0.9 * k, 0.7); tone('sine', 60, 22, 1.4, 0.8 * k); tone('sawtooth', 120, 30, 0.6, 0.15 * k);
+    burst(2.6, 4000, 50, 'lowpass', 1.2 * k, 0.7); tone('sine', 60, 20, 1.8, 1.1 * k); tone('sine', 110, 30, 0.9, 0.7 * k); tone('sawtooth', 120, 30, 0.6, 0.25 * k);
     burst(0.12, 6000, 2000, 'highpass', 0.4 * k, 0.5);
   };
   A.splash = function () { if (!A.ready) return; burst(1.3, 2500, 400, 'bandpass', 0.45, 0.6); burst(0.5, 600, 120, 'lowpass', 0.4, 0.8); };
@@ -164,15 +169,18 @@ G.Audio = (() => {
   };
   A.siren = function (level, yelp) {
     if (!A.ready) return; const t = A.ctx.currentTime;
-    A.sirenG.gain.setTargetAtTime(level * 0.11, t, 0.15);
+    const dl = (level - (A._sl || 0)) / Math.max(0.016, t - (A._st || t - 0.016)); A._sl = level; A._st = t; // closing speed proxy: level rising = approaching = pitch up
+    A.sirenO.detune.setTargetAtTime(M.clamp(dl * 900, -140, 140) * (level > 0.02 ? 1 : 0), t, 0.25);
+    A.sirenG.gain.setTargetAtTime(level * level * 0.09 + level * 0.025, t, 0.15);
     A.sirenL.frequency.setTargetAtTime(yelp ? 3.4 : 0.45, t, 0.3);
   };
   A.crunch = function (v) {
     if (!A.ready) return;
-    burst(0.4 + v * 0.4, 1800, 160, 'lowpass', 0.45 * v, 0.7);
-    burst(0.25, 2600, 900, 'bandpass', 0.22 * v, 4, 0.01);
-    for (let k = 0; k < 2 + v * 4; k++) tone('square', 140 + Math.random() * 320, 90 + Math.random() * 60, 0.06 + Math.random() * 0.12, 0.05 * v, Math.random() * 0.12);
-    tone('sine', 75, 34, 0.4, 0.5 * v);
+    if (A.ctx.currentTime - lastHit < 0.07 && v < 0.6) return; lastHit = A.ctx.currentTime;
+    burst(0.4 + v * 0.5, 1800, 140, 'lowpass', 0.9 * v, 0.7);
+    burst(0.25, 2600, 900, 'bandpass', 0.3 * v, 4, 0.01);
+    for (let k = 0; k < 2 + v * 4; k++) tone('square', 140 + Math.random() * 320, 90 + Math.random() * 60, 0.06 + Math.random() * 0.12, 0.07 * v, Math.random() * 0.12);
+    boom(v * 0.9); for (let k = 0; k < 3; k++) tone('sine', 400 + Math.random() * 700, 380 + Math.random() * 300, 0.25 + v * 0.3, 0.04 * v, 0.03 + k * 0.04); // metal ring
   };
   A.glass = function () {
     if (!A.ready) return;
@@ -189,21 +197,22 @@ G.Audio = (() => {
     if (!A.ready) return;
     const ctx = A.ctx, t = ctx.currentTime, full = A.muted ? 0 : G.Save.settings.volume;
     A.master.gain.cancelScheduledValues(t); A.master.gain.setTargetAtTime(full * level, t, 0.06); A.master.gain.setTargetAtTime(full, t + secs, 0.4);
-    const el = A.music.el; if (el) { const v0 = el.volume; el.volume = v0 * level; clearTimeout(A._duckT); A._duckT = setTimeout(() => A.musicVolume(), secs * 1000); }
+    const el = A.music.el; if (el) { A.musicVolume(); el.volume = el.volume * level; clearTimeout(A._duckT); A._duckT = setTimeout(() => A.musicVolume(), secs * 1000); } // from the base volume, so repeat ducks don't compound
   };
+  A.unduck = function () { if (!A.ready) return; clearTimeout(A._duckT); const full = A.muted ? 0 : G.Save.settings.volume, t = A.ctx.currentTime; A.master.gain.cancelScheduledValues(t); A.master.gain.setTargetAtTime(full, t, 0.3); A.musicVolume(); };
   // radio voice: the browser's speech voice at full volume, pitched down, wrapped in squelch clicks and
   // a ring-mod buzz, with the game ducked underneath so it cuts through the music and engine
   A.say = function (text) {
     if (A.muted || !window.speechSynthesis) return;
     const vol = G.Save.settings.volume; if (!(vol > 0)) return;
-    if (A.ready) { tone('square', 1800, 1700, 0.06, 0.09); tone('sawtooth', 62, 60, 1.2, 0.05, 0.12); tone('square', 1500, 1400, 0.06, 0.08, 1.3); A.duck(0.3, 1.9); }
+    if (A.ready) { tone('square', 1800, 1700, 0.06, 0.09); tone('sawtooth', 62, 60, 1.2, 0.05, 0.12); tone('square', 1500, 1400, 0.06, 0.08, 1.3); A.duck(0.3, Math.min(12, 0.6 + text.length * 0.08)); }
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text.toLowerCase().replace(/!/g, '.'));
       u.pitch = 0.2; u.rate = 0.9; u.volume = 1;
       const v = speechSynthesis.getVoices().find(v => /en[-_](GB|US)/i.test(v.lang) && /male|david|george|mark|daniel/i.test(v.name)) || speechSynthesis.getVoices().find(v => /^en/i.test(v.lang));
       if (v) u.voice = v;
-      u.onend = () => { if (A.ready) A.musicVolume(); };
+      u.onend = u.onerror = () => A.unduck(); // un-duck exactly when the voice stops
       setTimeout(() => speechSynthesis.speak(u), 120);
     } catch (e) { }
   };
@@ -211,9 +220,9 @@ G.Audio = (() => {
   A.death = function () {
     if (!A.ready) return;
     A.duck(0.35, 3.2);
-    burst(0.5, 2600, 200, 'lowpass', 0.9, 0.9); tone('square', 160, 55, 0.4, 0.12); tone('sine', 95, 30, 0.6, 0.9);
+    burst(0.5, 2600, 200, 'lowpass', 0.9, 0.9); tone('square', 160, 55, 0.4, 0.12); boom(1);
     for (let k = 0; k < 6; k++) burst(0.25, 5000 + Math.random() * 3000, 2500, 'bandpass', 0.18, 4, 0.03 + k * 0.05); // glass
-    burst(2.4, 3500, 50, 'lowpass', 1.0, 0.7, 0.12); tone('sine', 55, 20, 1.8, 0.9, 0.12); // the fireball
+    burst(2.4, 3500, 50, 'lowpass', 1.0, 0.7, 0.12); tone('sine', 55, 20, 1.8, 1.0, 0.12); // the fireball
     const notes = [523, 392, 330, 262]; // falling arpeggio
     notes.forEach((f, i) => { tone('square', f, f * 0.985, 0.2, 0.09, 0.85 + i * 0.2); tone('triangle', f / 2, f / 2 * 0.98, 0.22, 0.08, 0.85 + i * 0.2); });
     tone('square', 196, 98, 1.3, 0.1, 1.7); tone('triangle', 98, 49, 1.4, 0.12, 1.7);

@@ -285,7 +285,7 @@ G.VehicleController = class VehicleController {
         if (this.drifting) this.endDrift(false);
         G.events.emit('takeoff', { speed: this.speed, vy: this.vy });
       } else {
-        if (smooth) this.vy = M.clamp(dy / dt, -30, 30);
+        if (smooth) { this.vy = M.clamp(dy / dt, -30, 30); if (dy > 0.4) { this.heaveV -= dy * 4; this.vy = 0; } } // a sheer edge (side of a ramp) is a step, not a slope: it used to fire the car up at vy 30
         else { if (dy > 0.06) { this.heaveV -= dy * 6; this.lastStepUp = dy; } this.vy = 0; }
         this.pos.y = h; this.vel.y = 0;
         // kerbs and steps hit at speed kick the car into the air

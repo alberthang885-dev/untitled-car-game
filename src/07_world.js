@@ -42,7 +42,7 @@ G.World = (() => {
     for (const s of list) {
       const ex = s.ext, ez = s.kind === 'cyl' ? s.r : s.extZ;
       const x0 = Math.floor((s.cx - ex) / W.CELL), x1 = Math.floor((s.cx + ex) / W.CELL), z0 = Math.floor((s.cz - ez) / W.CELL), z1 = Math.floor((s.cz + ez) / W.CELL);
-      for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const a = W.grid.get(key(ix, iz)); if (!a) continue; const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); }
+      for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) { const a = W.grid.get(key(ix, iz)); if (!a) continue; const i = a.indexOf(s); if (i >= 0) a.splice(i, 1); if (!a.length) W.grid.delete(key(ix, iz)); }
     }
     W.solids = W.solids.filter(s => !rm.has(s));
   };

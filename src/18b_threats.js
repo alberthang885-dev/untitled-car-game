@@ -40,7 +40,8 @@ G.Threats = (() => {
     const vc = G.Player.vc; if (!vc || !scene) return;
     const speed = kind === 'shell' ? 62 : kind === 'plasma' ? 34 : 40;
     const d = Math.hypot(vc.pos.x - x, vc.pos.y + 0.6 - y, vc.pos.z - z), t = d / speed;
-    tmp.set(vc.pos.x + vc.vel.x * t * 0.85 - x + G.rand.range(-1.4, 1.4), vc.pos.y + 0.5 + vc.vel.y * t * 0.3 - y, vc.pos.z + vc.vel.z * t * 0.85 - z + G.rand.range(-1.4, 1.4));
+    const lead = kind === 'plasma' ? 0.6 : 0.85, jit = kind === 'plasma' ? 2.4 : 1.4; // alien plasma is easier to weave through
+    tmp.set(vc.pos.x + vc.vel.x * t * lead - x + G.rand.range(-jit, jit), vc.pos.y + 0.5 + vc.vel.y * t * 0.3 - y, vc.pos.z + vc.vel.z * t * lead - z + G.rand.range(-jit, jit));
     tmp.normalize().multiplyScalar(speed);
     const g = new THREE.Group();
     if (kind === 'plasma') { const m = new THREE.Mesh(T.ballGeo, T.plasmaMat); m.scale.setScalar(2.4); g.add(m); }
@@ -75,7 +76,7 @@ G.Threats = (() => {
     if (!['rocket', 'shell', 'plasma', 'orbital', 'well'].includes(e.kind)) return false;
     const dx = vc.pos.x - e.x, dz = vc.pos.z - e.z, dy = vc.pos.y - e.y, d = Math.hypot(dx, dz, dy * 0.6) + 0.01, R = e.kind === 'orbital' ? 15 * e.power : e.kind === 'well' ? 12 : e.kind === 'shell' ? 9 : 7;
     if (d > R) return true;
-    const k = 1 - d / R, up = (e.kind === 'orbital' ? 31 : e.kind === 'well' ? 34 : e.kind === 'shell' ? 27 : e.kind === 'plasma' ? 17 : 22) * (0.55 + 0.45 * k);
+    const k = 1 - d / R, up = (e.kind === 'orbital' ? 24 : e.kind === 'well' ? 28 : e.kind === 'shell' ? 24 : e.kind === 'plasma' ? 12 : 20) * (0.55 + 0.45 * k);
     vc.vel.x += dx / d * 7 * k; vc.vel.z += dz / d * 7 * k;
     if (vc.grounded) { vc.pos.y += 0.05; vc.launch(up, G.rand.range(-0.8, 0.8)); } else vc.vel.y = Math.max(vc.vel.y, up * 0.85);
     // alien weapons actually hurt (they used to land under the damage threshold and did nothing)
@@ -177,7 +178,7 @@ G.Threats = (() => {
     if (on) {
       if (!T.mother) { T.mother = mothership(); scene.add(T.mother.g); }
       T.mother.g.visible = true; T.mother.g.position.set(player.pos.x + 500, 620, player.pos.z - 700);
-      G.HUD && G.HUD.comic && G.HUD.comic('CODE GREEN!', 'ALL UNITS - THEY ARE HERE');
+      if (!T.cgShown) { T.cgShown = true; G.HUD && G.HUD.comic && G.HUD.comic('CODE GREEN!', 'ALL UNITS - THEY ARE HERE'); } else G.HUD && G.HUD.toast && G.HUD.toast('CODE GREEN');
       G.Game.punch && G.Game.punch({ flash: 0.85, color: [0.4, 1, 0.5], shake: 0.9, stop: 0.1 });
       G.Audio && G.Audio.alien && G.Audio.alien();
     } else if (T.mother) T.mother.g.visible = false;
@@ -263,19 +264,22 @@ G.Threats = (() => {
     while (activeH.length > wantH) activeH.pop().leaving = true;
     while (activeU.length > wantU) activeU.pop().leaving = true;
     codeGreen(wantU > 0, player);
-    if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { T.strikeT = W >= 14 ? G.rand.range(4, 7) : G.rand.range(6, 10); alienAttack(player, W); } } else T.strikeT = 4;
+    if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { if (player.pos.y - G.World.groundHeight(player.pos.x, player.pos.z, player.pos.y + 1) > 9) T.strikeT = 1.2; else { T.strikeT = W >= 14 ? G.rand.range(4, 7) : G.rand.range(6, 10); alienAttack(player, W); } } } else T.strikeT = 4;
     const fx = G.Render.fx; fx.green = M.damp(fx.green || 0, T.codeGreen ? 0.4 : 0, 1.5, dt);
     T.seen = false;
     const px = player.pos.x, py = player.pos.y, pz = player.pos.z, t = G.realTime;
+    let covered = false; for (const s of G.World.query(px, pz, 1)) if (!s.noCollide && s.y0 > py + 1.5 && s.y0 < py + 12 && G.World.contains(s, px, pz)) { covered = true; break; } // under a roof / bridge: out of sight
     for (const h of T.helis.slice()) {
       h.rotor.rotation.y += dt * 26; h.tail.rotation.x += dt * 40;
       h.ang += dt * 0.32;
       let tx, ty, tz;
       if (h.leaving) { h.leaveT += dt; tx = h.g.position.x + Math.cos(h.ang) * 300; ty = 90; tz = h.g.position.z + Math.sin(h.ang) * 300; if (h.leaveT > 14) { remove(T.helis, h); continue; } }
       else { const r = h.military ? 34 : 28; tx = px + Math.cos(h.ang) * r; tz = pz + Math.sin(h.ang) * r; ty = Math.max(24, localTop(tx, tz) + 12, Math.min(py + 10, 60)) + Math.sin(t * 0.7) * 2; }
-      const p = h.g.position, pvx = h.vel.x, pvz = h.vel.z;
+      const p = h.g.position;
+      if (!h.leaving) ty = Math.max(ty, localTop(p.x + h.vel.x * 1.3, p.z + h.vel.z * 1.3) + 10, localTop(p.x, p.z) + 10); // look ahead so it climbs over towers instead of through them
       h.vel.x = M.damp(h.vel.x, (tx - p.x) * 0.9, 1.4, dt); h.vel.y = M.damp(h.vel.y, (ty - p.y) * 0.8, 1.6, dt); h.vel.z = M.damp(h.vel.z, (tz - p.z) * 0.9, 1.4, dt);
-      p.addScaledVector(h.vel, dt);
+      const hs = Math.hypot(h.vel.x, h.vel.z), cap = h.leaving ? 60 : h.military ? 41 : 37; if (hs > cap) { h.vel.x *= cap / hs; h.vel.z *= cap / hs; } // a flat-out car outruns them, so L3+ can be escaped
+      p.addScaledVector(h.vel, dt); p.y = Math.max(p.y, localTop(p.x, p.z) + 5);
       // face the player, pitch into the direction of travel, bank into turns
       const yaw = Math.atan2(px - p.x, pz - p.z), fwd = h.vel.x * Math.sin(yaw) + h.vel.z * Math.cos(yaw), side = h.vel.x * Math.cos(yaw) - h.vel.z * Math.sin(yaw);
       h.bank = M.damp(h.bank, M.clamp(-side * 0.025, -0.45, 0.45), 2, dt);
@@ -293,7 +297,7 @@ G.Threats = (() => {
       const agl = p.y - G.World.groundHeight(p.x, p.z, p.y);
       if (agl < 30 && Math.random() < dt * 14) { const a = G.rand.range(0, TAU); G.FX.alpha.emit({ x: p.x + Math.cos(a) * 3, y: p.y - agl + 0.3, z: p.z + Math.sin(a) * 3, vx: Math.cos(a) * 7, vy: 0.6, vz: Math.sin(a) * 7, life: 1.2, size: 1.2, size1: 3.5, c0: [0.6, 0.56, 0.52, 0.35], c1: [0.6, 0.56, 0.52, 0], frame: 0, grav: 0 }); }
       h.thwop -= dt; if (h.thwop <= 0) { h.thwop = 0.12; const dd = Math.hypot(px - p.x, py - p.y, pz - p.z); if (dd < 160 && G.Audio && G.Audio.thwop) G.Audio.thwop(M.clamp01(1 - dd / 160)); }
-      if (!h.leaving && dist < 120) T.seen = true;
+      if (!h.leaving && dist < 120 && !covered) T.seen = true;
       h.fireT -= dt;
       if (!h.leaving && h.fireT <= 0 && dist < 110) { h.fireT = h.military ? G.rand.range(3.5, 5.5) : G.rand.range(7, 11); T.fire(p.x, p.y - 1.2, p.z, 'rocket'); }
     }
@@ -301,16 +305,21 @@ G.Threats = (() => {
       const p = u.g.position;
       let tx, ty, tz;
       if (u.leaving) { u.leaveT += dt; tx = p.x; ty = p.y + 60; tz = p.z; if (u.leaveT > 6) { remove(T.ufos, u); continue; } }
+      else if (u.charge > 0 || u.beamT > 0) { tx = u.fx; tz = u.fz; ty = Math.max(34, localTop(tx, tz) + 18); }
       else { const k = T.ufos.indexOf(u); tx = px + player.vel.x * 0.9 + Math.cos(t * 0.4 + k * 2.1) * (k ? 24 : 0); tz = pz + player.vel.z * 0.9 + Math.sin(t * 0.4 + k * 2.1) * (k ? 24 : 0); ty = Math.max(34, localTop(tx, tz) + 18); } // ground-anchored: a beam lifts you about 30 m, not forever
-      p.x = M.damp(p.x, tx, u.beamT > 0 ? 2.2 : 0.9, dt); p.y = M.damp(p.y, ty + Math.sin(t * 1.7) * 0.8, 1.2, dt); p.z = M.damp(p.z, tz, u.beamT > 0 ? 2.2 : 0.9, dt);
+      { const ox = p.x, oz = p.z; p.x = M.damp(p.x, tx, u.beamT > 0 ? 2.2 : 0.9, dt); p.z = M.damp(p.z, tz, u.beamT > 0 ? 2.2 : 0.9, dt); const mv = Math.hypot(p.x - ox, p.z - oz) / dt, cap = u.leaving ? 90 : 44; if (mv > cap) { p.x = ox + (p.x - ox) * cap / mv; p.z = oz + (p.z - oz) * cap / mv; } } // fast, but a nitro car can pull away
+      p.y = M.damp(p.y, ty + Math.sin(t * 1.7) * 0.8, 1.2, dt);
       u.g.rotation.z = Math.sin(t * 1.3) * 0.06; u.ring.rotation.y -= dt * 2.4;
       u.lights.forEach((l, k) => { l.visible = ((Math.floor(t * 8) + k) % 4) !== 0; });
       if (u.leaving) { u.beam.visible = u.core.visible = false; continue; }
-      T.seen = true;
+      if (Math.hypot(px - p.x, pz - p.z) < 150 && !covered) T.seen = true;
       // tractor beam: lifts the car high into the air and abducts anyone underneath
       u.beamCd -= dt;
-      if (u.beamCd <= 0 && u.beamT <= 0) { u.beamT = 2.2; u.beamCd = G.rand.range(6, 9); G.Audio && G.Audio.alien && G.Audio.alien(0.5); }
-      if (u.beamT > 0) {
+      const high = py - G.World.groundHeight(px, pz, py + 1) > 9; // no beaming a car that is already flying
+      if (u.beamCd <= 0 && u.beamT <= 0 && !(u.charge > 0)) { if (high) u.beamCd = 1; else { u.charge = 0.9; u.fx = px + player.vel.x * 1.2; u.fz = pz + player.vel.z * 1.2; u.beamCd = G.rand.range(7, 10); G.Audio && G.Audio.alien && G.Audio.alien(0.5); } } // telegraph: the saucer parks over the lead spot, then fires
+      if (u.charge > 0) { u.charge -= dt; if (u.charge <= 0) u.beamT = 2.2; }
+      if (u.charge > 0) { const H0 = p.y - G.World.groundHeight(p.x, p.z, p.y) + 1.2; u.beam.visible = true; u.core.visible = false; u.beam.scale.set(6.5, 6.5, Math.max(4, H0)); }
+      else if (u.beamT > 0) {
         u.beamT -= dt;
         const H = p.y - G.World.groundHeight(p.x, p.z, p.y) + 1.2; u.beam.visible = u.core.visible = true; u.beam.scale.set(6.5, 6.5, Math.max(4, H)); u.core.scale.set(2.2, 2.2, Math.max(4, H));
         if (Math.random() < dt * 30) G.FX.add.emit({ x: p.x + G.rand.range(-5, 5), y: p.y - H + 1.5, z: p.z + G.rand.range(-5, 5), vx: 0, vy: G.rand.range(6, 12), vz: 0, life: 1.4, size: 0.18, c0: [0.6, 3, 0.8, 1], c1: [0.2, 1.4, 0.4, 0], frame: 2, grav: 0 });
@@ -319,7 +328,7 @@ G.Threats = (() => {
           const vc = player;
           if (vc.grounded) { vc.pos.y += 0.05; vc.launch(9, G.rand.range(-0.4, 0.4)); }
           else {
-            vc.vel.y = Math.min(vc.vel.y + 30 * dt, 16); vc.vel.x += (p.x - px) * 0.5 * dt; vc.vel.z += (p.z - pz) * 0.5 * dt;
+            vc.vel.y = Math.min(vc.vel.y + 30 * dt, 11); vc.vel.x += (p.x - px) * 0.5 * dt; vc.vel.z += (p.z - pz) * 0.5 * dt;
             // you can still fight it: throttle/brake push you along your heading and A/D turns you, so you can steer out of the beam
             const inp = vc.input, push = ((inp.throttle || 0) - (inp.brake || 0)) * 16 * dt;
             vc.vel.x += Math.sin(vc.heading) * push; vc.vel.z += Math.cos(vc.heading) * push;
@@ -328,7 +337,7 @@ G.Threats = (() => {
         }
       } else u.beam.visible = u.core.visible = false;
       u.fireT -= dt;
-      if (u.fireT <= 0) { u.fireT = G.rand.range(2.5, 4.5); T.fire(p.x, p.y - 1.4, p.z, 'plasma'); }
+      if (u.fireT <= 0) { if (high) u.fireT = 0.8; else { u.fireT = G.rand.range(3.2, 5.5); T.fire(p.x, p.y - 1.4, p.z, 'plasma'); } }
     }
     if (T.mother && T.mother.g.visible) { const m = T.mother.g; m.position.x = M.damp(m.position.x, px + 500, 0.05, dt); m.position.z = M.damp(m.position.z, pz - 700, 0.05, dt); m.rotation.y += dt * 0.03; T.mother.lights.forEach((l, k) => { l.visible = ((Math.floor(t * 3) + k) % 5) !== 0; }); }
   };
@@ -348,7 +357,7 @@ G.Threats = (() => {
     if (hit && G.HUD && G.HUD.comic) G.HUD.comic(hit.line, hit.sub, hit.color, 3400, hit.who);
   }
   T.reset = function () {
-    T.annW = 0;
+    T.annW = 0; T.cgShown = false;
     for (const r of T.rockets) scene.remove(r.g); T.rockets.length = 0;
     for (const st of T.strikes) for (const m of [st.ring, st.disc, st.beam]) scene.remove(m); T.strikes.length = 0;
     for (const w of T.wells) scene.remove(w.m); T.wells.length = 0;

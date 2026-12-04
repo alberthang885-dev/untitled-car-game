@@ -182,10 +182,9 @@ G.Peds = (() => {
   function loopFor(b, inset) { return C.pedLoop(b, inset); }
   function spawn(fx, fz, initial) {
     const rng = G.rand;
-    for (let tries = 0; tries < 8; tries++) {
+    for (let tries = 0; tries < 30; tries++) {
       const b = Pd.blocks[Math.floor(rng.next() * Pd.blocks.length)];
-      const d = Math.hypot(b.cx - fx, b.cz - fz);
-      if (d > 160 || d < (initial ? 0 : 50)) continue;
+      if (Math.hypot(b.cx - fx, b.cz - fz) > 230) continue;
       const inset = rng.range(0.7, 2.7), loop = loopFor(b, inset);
       const seg = rng.int(0, 3), len = Math.hypot(loop[(seg + 1) % 4].x - loop[seg].x, loop[(seg + 1) % 4].z - loop[seg].z);
       const p = { b, inset, loop, seg, t: rng.range(0, len), dir: rng.chance(0.5) ? 1 : -1, speed: rng.range(1.1, 1.65), phase: rng.range(0, TAU),
@@ -194,7 +193,8 @@ G.Peds = (() => {
       p.i = Pd.list.length;
       Pd.list.push(p); setLook(p, rng); if (Pd.alienMode && rng.chance(0.35)) Pd.makeAlien(p);
       posOnLoop(p);
-      if (!initial && G.CameraRig.inView(p.x, 1, p.z) && d < 110) { Pd.list.pop(); continue; }
+      const d = Math.hypot(p.x - fx, p.z - fz); // never pop in on screen: spawn out of the camera's view, or far away
+      if (d > 170 || (!initial && (d < 28 || (d < 130 && G.CameraRig.inView(p.x, 1.5, p.z))))) { Pd.list.pop(); continue; }
       return p;
     }
     return null;
@@ -202,8 +202,37 @@ G.Peds = (() => {
   function edgeOf(p) { const a = p.loop[p.seg], b = p.loop[(p.seg + p.dir + 4) % 4]; return [a, b]; }
   function posOnLoop(p) {
     const [a, b] = edgeOf(p); const len = Math.hypot(b.x - a.x, b.z - a.z) || 1, t = Math.min(p.t, len) / len;
-    p.x = a.x + (b.x - a.x) * t; p.z = a.z + (b.z - a.z) * t; p.heading = Math.atan2(b.x - a.x, b.z - a.z); p.len = len;
+    p.bx = a.x + (b.x - a.x) * t; p.bz = a.z + (b.z - a.z) * t; p.heading = Math.atan2(b.x - a.x, b.z - a.z); p.len = len;
+    const lat = p.lat || 0; p.x = p.bx + Math.cos(p.heading) * lat + (p.ox || 0); p.z = p.bz - Math.sin(p.heading) * lat + (p.oz || 0);
   }
+  // props (lamp posts, trees, hydrants, walls) a person must not walk through
+  function blocked(x, z) {
+    for (const s of G.World.query(x, z, 0.6)) { if (s.noCollide || s.kind === 'ramp' || s.y0 > 1.8 || s.y1 < C.CURB + 0.3) continue; if (G.World.contains(s, x, z, 0.38)) return true; }
+    return false;
+  }
+  // can a person stand here: on the pavement strip and clear of props
+  function walkable(b, x, z, wide) { const m = Math.min(C.HXI - Math.abs(x - b.cx), C.HZI - Math.abs(z - b.cz)); return m > (wide ? -1.3 : 0.3) && m < 3.3 && !blocked(x, z); }
+  const AHEAD = [0, 1, 2.2, 3.4];
+  const CANDS = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5];
+  // steer sideways round whatever is on the path ahead (checked a few times a second), drifting back to the line once clear
+  function avoid(p, dt) {
+    p.chk = (p.chk || 0) - dt;
+    if (p.chk <= 0) {
+      p.chk = 0.1 + G.rand.next() * 0.06;
+      const hx = Math.sin(p.heading), hz = Math.cos(p.heading), px = Math.cos(p.heading), pz = -Math.sin(p.heading); let best = p.latT || 0, bs = 1e9;
+      for (let pass = 0; pass < 2 && bs > 1e8; pass++) for (const c of CANDS) { // second pass may step out round a kiosk-sized obstacle
+        if (!pass && Math.abs(c) > 1.5) continue;
+        let ok = true;
+        for (const ah of AHEAD) { const al = Math.min(p.len, p.t + ah * (p.state === 'run' ? 1.8 : 1)); const ax = p.bx + hx * (al - p.t) + px * c, az = p.bz + hz * (al - p.t) + pz * c; if (!walkable(p.b, ax, az, pass)) { ok = false; break; } }
+        if (!ok) continue;
+        const sc = Math.abs(c - (p.lat || 0)) + Math.abs(c) * 0.6; if (sc < bs) { bs = sc; best = c; }
+      }
+      p.latT = best;
+    }
+    { const d = (p.latT || 0) - (p.lat || 0), mx = (p.state === 'run' ? 3.2 : 1.7) * dt; p.lat = (p.lat || 0) + (d > mx ? mx : d < -mx ? -mx : d); }
+  }
+  function flip(p) { p.lat = -(p.lat || 0); p.latT = -(p.latT || 0); p.seg = (p.seg + p.dir + 4) % 4; p.dir = -p.dir; p.t = Math.max(0, p.len - p.t); posOnLoop(p); }
+  function fleeFrom(p, x, z) { if (p.state === 'cross') return; if ((p.x - x) * Math.sin(p.heading) + (p.z - z) * Math.cos(p.heading) < 0) flip(p); p.state = 'run'; p.timer = G.rand.range(4, 8); }
 
   Pd.roadObstacles = function () {
     const out = Pd._obs || (Pd._obs = []); out.length = 0;
@@ -219,7 +248,7 @@ G.Peds = (() => {
     G.FX.blood(p.x, p.y + 1, p.z, vx, vz, Math.min(1.6, 0.6 + sp / 30));
     G.Save.data.stats.kills++;
     G.events.emit('pedKilled', { x: p.x, y: p.y, z: p.z, speed: sp });
-    for (const q of Pd.list) { if (q === p || q.gone) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 32 && (q.state === 'walk' || q.state === 'idle')) { q.state = 'run'; q.timer = G.rand.range(5, 9); } }
+    for (const q of Pd.list) { if (q === p || q.gone) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 32 && (q.state === 'walk' || q.state === 'idle' || q.state === 'wait')) fleeFrom(q, p.x, p.z); }
   };
   Pd.blast = function (x, z, r, power) {
     for (const p of Pd.list) {
@@ -233,20 +262,20 @@ G.Peds = (() => {
 
   // crowds cheer a big jump that lands near them
   Pd.cheer = function (x, z, r = 45) {
-    for (const p of Pd.list) if ((p.state === 'walk' || p.state === 'idle') && Math.hypot(p.x - x, p.z - z) < r && G.rand.chance(0.8)) { p.state = 'cheer'; p.timer = G.rand.range(2.2, 3.8); p.heading = Math.atan2(x - p.x, z - p.z); p.phase = G.rand.range(0, 6); }
+    for (const p of Pd.list) if ((p.state === 'walk' || p.state === 'idle' || p.state === 'wait') && Math.hypot(p.x - x, p.z - z) < r && G.rand.chance(0.8)) { p.state = 'cheer'; p.timer = G.rand.range(2.2, 3.8); p.heading = Math.atan2(x - p.x, z - p.z); p.phase = G.rand.range(0, 6); }
   };
   Pd.update = function (dt, player) {
     const fx = player.pos.x, fz = player.pos.z;
     const target = Math.min(Pd.cap, Math.round(150 * (G.Save.settings.peds || 1)));
     if (!Pd.inited) { Pd.inited = true; for (let k = 0; k < target; k++) spawn(fx, fz, true); }
-    if (Pd.list.length < target) spawn(fx, fz, false);
+    for (let k = 0; k < 2 && Pd.list.length < target; k++) spawn(fx, fz, false);
     const vx = player.vel.x, vz = player.vel.z, sp = player.speed;
     for (let i = Pd.list.length - 1; i >= 0; i--) {
       const p = Pd.list[i];
       if (p.gone) { removeAt(i); continue; }
       const dxp = p.x - fx, dzp = p.z - fz, dist = Math.hypot(dxp, dzp);
       if (dist > 180 && !G.CameraRig.inView(p.x, 1, p.z)) { removeAt(i); continue; }
-      if ((p.state === 'walk' || p.state === 'idle' || p.state === 'cross' || p.state === 'run') && dist < 30 && sp > 6 && Math.abs(player.pos.y - p.y) < 2.5) {
+      if ((p.state === 'walk' || p.state === 'idle' || p.state === 'wait' || p.state === 'cross' || p.state === 'run') && dist < 30 && sp > 6 && Math.abs(player.pos.y - p.y) < 2.5) {
         const tc = -(dxp * vx + dzp * vz) / (sp * sp);
         const cx = dxp + vx * tc, cz = dzp + vz * tc, cd = Math.hypot(cx, cz);
         if (tc > -0.1 && tc < 1.1 && cd < player.hw + 1.4 && G.rand.chance(0.85)) {
@@ -255,7 +284,7 @@ G.Peds = (() => {
           p.state = 'dive'; p.timer = 0.75; p.vx = -nx * 5.5; p.vz = -nz * 5.5; p.heading = Math.atan2(p.vx, p.vz); p.vy = 2.2;
         }
       }
-      if (p.state === 'walk' || p.state === 'idle' || p.state === 'cheer') { if (dist < 35 && G.Police.wanted() >= 3 && G.rand.chance(dt * 2)) { p.state = 'run'; p.timer = G.rand.range(3, 6); } }
+      if (p.state === 'walk' || p.state === 'idle' || p.state === 'cheer' || p.state === 'wait') { if (dist < 35 && G.Police.wanted() >= 3 && G.rand.chance(dt * 2)) fleeFrom(p, fx, fz); }
       if (p.state !== 'knocked' && p.state !== 'down' && dist < 3.6 && Math.abs(player.pos.y - p.y) < 1.8 && sp > 2) {
         const ca = Math.cos(player.heading), sa = Math.sin(player.heading);
         const lx = dxp * ca - dzp * sa, lz = dxp * sa + dzp * ca;
@@ -267,7 +296,7 @@ G.Peds = (() => {
         }
       }
       step(p, dt);
-      writeInstance(p, i);
+      writeInstance(p, i, dt);
     }
     Pd.mesh.count = Pd.list.length;
     Pd.mesh.instanceMatrix.needsUpdate = true; Pd.aAnim.needsUpdate = true;
@@ -292,7 +321,8 @@ G.Peds = (() => {
         break;
       case 'walk': case 'run': {
         const v = p.state === 'run' ? 4.2 : p.speed;
-        p.t += v * dt; p.phase += dt * v * 3.6;
+        const lo = p.lat || 0, oh = p.heading, seg0 = p.seg;
+        p.t += v * dt; p.phase += dt * v * (p.state === 'run' ? 2.3 : 3.0);
         if (p.state === 'run') { p.timer -= dt; if (p.timer <= 0) p.state = 'walk'; }
         if (p.t >= p.len) {
           p.t -= p.len; p.seg = (p.seg + p.dir + 4) % 4;
@@ -300,17 +330,26 @@ G.Peds = (() => {
           if (G.rand.chance(0.08) && p.state === 'walk') { p.state = 'idle'; p.timer = G.rand.range(2, 7); }
         }
         posOnLoop(p);
+        if (p.seg !== seg0 && lo) { p.ox = (p.ox || 0) + (Math.cos(oh) - Math.cos(p.heading)) * lo; p.oz = (p.oz || 0) + (Math.sin(p.heading) - Math.sin(oh)) * lo; } // keep the sidestep continuous round a corner, then let it ease out
+        avoid(p, dt); posOnLoop(p);
+        if (p.ox) { const k = Math.exp(-2.5 * dt); p.ox *= k; p.oz *= k; if (Math.abs(p.ox) + Math.abs(p.oz) < 0.02) p.ox = p.oz = 0; }
+        break;
+      }
+      case 'wait': { // stand at the kerb until the lights stop the cars
+        p.phase += dt; p.wt -= dt;
+        if (p.wt <= 0) { p.state = 'walk'; p.t = 0; p.lat = p.latT = 0; posOnLoop(p); break; }
+        if (canGo(p)) { p.state = 'cross'; p.ct = 0; }
         break;
       }
       case 'cross': {
-        p.ct += p.speed * 1.15 * dt; p.phase += dt * p.speed * 4;
+        p.ct += p.speed * 1.15 * dt; p.phase += dt * p.speed * 1.15 * 3.0;
         const t = Math.min(1, p.ct / p.clen);
         p.x = p.cx0 + (p.cx1 - p.cx0) * t; p.z = p.cz0 + (p.cz1 - p.cz0) * t; p.y = M.lerp(C.CURB, 0, Math.min(1, Math.min(t, 1 - t) * 6));
-        if (t >= 1) { p.b = p.nb; p.loop = loopFor(p.b, p.inset); p.seg = p.nseg; p.t = 0; p.state = 'walk'; p.y = C.CURB; posOnLoop(p); }
+        if (t >= 1) { p.b = p.nb; p.loop = loopFor(p.b, p.inset); p.seg = p.nseg; p.t = 0; p.state = 'walk'; p.y = C.CURB; p.lat = p.latT = 0; p.ox = p.oz = 0; posOnLoop(p); }
         break;
       }
       case 'dive':
-        p.timer -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= 1 - 2.5 * dt; p.vz *= 1 - 2.5 * dt;
+        p.timer -= dt; { const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt; if (blocked(nx, nz)) { p.vx = p.vz = 0; } else { p.x = nx; p.z = nz; } } p.vx *= 1 - 2.5 * dt; p.vz *= 1 - 2.5 * dt;
         p.tilt = M.damp(p.tilt, 1.45, 9, dt); p.phase += dt;
         if (p.timer <= 0) { p.state = 'down'; p.timer = 1.4; }
         break;
@@ -328,33 +367,38 @@ G.Peds = (() => {
         break;
     }
   }
+  // cross only while the lights hold the cars on that road, and for long enough to get over
+  function canGo(p) { if (!p.node) return true; const T = (p.clen || 16) / (p.speed * 1.15) + 1.5; return C.signal(p.node, p.axis, G.time) === 'R' && C.signal(p.node, p.axis, G.time + T) === 'R'; }
   function startCross(p) {
     const corner = p.loop[p.seg];
     const ux = Math.sign(Math.round(corner.x - p.b.cx)), uz = Math.sign(Math.round(corner.z - p.b.cz));
     const alongX = G.rand.chance(0.5);
     const nbx = alongX ? p.b.bi + ux : p.b.bi, nbz = alongX ? p.b.bj : p.b.bj + uz;
-    if (nbx < 0 || nbz < 0 || nbx >= C.NX || nbz >= C.NZ) return false;
-    const nb = C.blocks[nbx * C.NZ + nbz];
-    if (!Pd.blocks.includes(nb)) return false;
+    const nb = C.blockAt(C.rx(nbx) + 1, C.rz(nbz) + 1);
+    if (!nb || nb.kind === 'yard' || !Pd.blocks.includes(nb)) return false;
     const nl = loopFor(nb, p.inset);
     let best = 0, bd = 1e9; nl.forEach((c, k) => { const d = Math.hypot(c.x - corner.x, c.z - corner.z); if (d < bd) { bd = d; best = k; } });
     if (bd > 40) return false;
-    p.state = 'cross'; p.cx0 = corner.x; p.cz0 = corner.z; p.cx1 = nl[best].x; p.cz1 = nl[best].z; p.ct = 0; p.clen = bd; p.nb = nb; p.nseg = best;
+    const node = C.nodeAt(ux > 0 ? p.b.bi + 1 : p.b.bi, uz > 0 ? p.b.bj + 1 : p.b.bj);
+    p.node = node && node.degree > 2 ? node : null; p.axis = alongX ? 'NS' : 'EW';
+    p.state = 'cross'; p.x = corner.x; p.z = corner.z; p.lat = p.latT = 0; p.ox = p.oz = 0; p.cx0 = corner.x; p.cz0 = corner.z; p.cx1 = nl[best].x; p.cz1 = nl[best].z; p.ct = 0; p.clen = bd; p.nb = nb; p.nseg = best;
     p.heading = Math.atan2(p.cx1 - p.cx0, p.cz1 - p.cz0);
+    if (p.node && !canGo(p)) { p.state = 'wait'; p.wt = 22; }
     return true;
   }
   function rejoin(p) {
     let best = 0, bd = 1e9;
     for (let s = 0; s < 4; s++) { const a = p.loop[s], b = p.loop[(s + 1) % 4]; const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz; const t = M.clamp01(((p.x - a.x) * dx + (p.z - a.z) * dz) / l2); const d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); if (d < bd) { bd = d; best = s; p._t = t * Math.sqrt(l2); } }
-    p.dir = 1; p.seg = best; p.t = p._t; posOnLoop(p); p.y = C.CURB;
+    const ox = p.x, oz = p.z; p.dir = 1; p.seg = best; p.t = p._t; p.lat = p.latT = 0; p.ox = p.oz = 0; posOnLoop(p); p.ox = ox - p.x; p.oz = oz - p.z; p.x = ox; p.z = oz; p.y = C.CURB;
   }
 
   const Mm = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(), P = new THREE.Vector3();
-  function writeInstance(p, i) {
-    E.set(p.tilt, p.heading, 0, 'YXZ'); Q.setFromEuler(E); S.setScalar(p.scale); P.set(p.x, p.y + Math.abs(Math.sin(p.tilt)) * 0.14, p.z);
+  function writeInstance(p, i, dt) {
+    if (p.hd === undefined) p.hd = p.heading; else { let d = p.heading - p.hd; d -= TAU * Math.round(d / TAU); p.hd += d * Math.min(1, (p.state === 'dive' ? 25 : 9) * dt); }
+    E.set(p.tilt, p.hd, 0, 'YXZ'); Q.setFromEuler(E); S.setScalar(p.scale); P.set(p.x, p.y + Math.abs(Math.sin(p.tilt)) * 0.14, p.z);
     Mm.compose(P, Q, S); Pd.mesh.setMatrixAt(i, Mm);
     const a = Pd.aAnim.array;
-    const mode = p.state === 'idle' ? 1 : (p.state === 'dive' || p.state === 'knocked' || p.state === 'abduct') ? 2 : (p.state === 'down' || p.state === 'getup') ? 3 : p.state === 'cheer' ? 4 : 0;
+    const mode = (p.state === 'idle' || p.state === 'wait') ? 1 : (p.state === 'dive' || p.state === 'knocked' || p.state === 'abduct') ? 2 : (p.state === 'down' || p.state === 'getup') ? 3 : p.state === 'cheer' ? 4 : 0;
     a[i * 4] = p.phase; a[i * 4 + 1] = p.state === 'run' ? 1.4 : mode === 0 ? 1 : 0; a[i * 4 + 2] = mode; a[i * 4 + 3] = 0;
   }
   return Pd;

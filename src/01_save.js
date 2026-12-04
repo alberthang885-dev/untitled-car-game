@@ -45,8 +45,7 @@ G.Save = {
   migrations: {
     1: (d) => { // Stage 1 -> economy update
       d.player = d.player || {};
-      d.player.money = 2500; d.player.owned = ['comet', 'cab']; d.player.selectedCar = 'comet';
-      d.player.cars = {};
+      if (!Array.isArray(d.player.owned) || !d.player.owned.length) { d.player.money = 2500; d.player.owned = ['comet', 'cab']; d.player.selectedCar = 'comet'; d.player.cars = {}; } // keep an existing economy
       if (d.settings) { d.settings.reflections = false; d.settings.grain = 0.15; delete d.settings.timeOfDay; }
       d.version = 2;
     },
@@ -63,7 +62,7 @@ G.Save = {
     if (!d || typeof d !== 'object') d = def;
     while ((d.version || 1) < this.VERSION) {
       const mig = this.migrations[d.version || 1];
-      if (!mig) break;
+      if (!mig) { d.version = this.VERSION; break; }
       mig(d);
     }
     this.data = this._merge(def, d);

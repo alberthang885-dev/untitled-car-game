@@ -279,7 +279,7 @@ G.Buildings = (() => {
         const saved = fb.b.f.slice(); fb.style(0);
         // cornice / parapet
         fb.color(rng.pick(['#ece6da', '#d6ccba', '#8a8078', '#f2efe8', '#bfc4c8']));
-        fb.box(cx + s.nx * 0.3, H - 0.55, cz + s.nz * 0.3, w + tx * 0.1 + Math.abs(s.nx) * 0.6, 0.51, d + tz * 0.1 + Math.abs(s.nz) * 0.6, 0); // top sits 4 cm under the roof: no z-fighting stripes
+        fb.box(cx + s.nx * 0.3, H - 0.65, cz + s.nz * 0.3, w + tx * 0.1 + Math.abs(s.nx) * 0.6, 0.51, d + tz * 0.1 + Math.abs(s.nz) * 0.6, 0); // top sits 14 cm under the roof (4 cm still striped past ~400 m: near plane is 0.3)
         const fx = b.cx + s.nx * s.L + tx * mid, fz = b.cz + s.nz * s.L + tz * mid;
         const along = (u, h, out) => [fx + tx * u + s.nx * out, h, fz + tz * u + s.nz * out];
         // facade AC units / small boxes

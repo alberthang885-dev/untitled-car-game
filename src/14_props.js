@@ -107,25 +107,27 @@ G.Props = (() => {
   };
   P.addPools = function (list) { for (const p of list) P.poolsSrc.push(p); };
 
+  // one block's street furniture; place(type, x, z, rot) is P.place for the core and a block-local placer for streamed blocks
+  function blockFurniture(b, rng, place) {
+    const busy = b.district !== C.DIST.PORT;
+    const hyd = rng.int(0, 3);
+    [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([nx, nz], side) => {
+      const half = nz ? C.HXI : C.HZI, O = nz ? C.HZI : C.HXI;
+      const tx = Math.abs(nz), tz = Math.abs(nx), rot = Math.atan2(nx, nz);
+      const at = (t, off) => [b.cx + nx * off + tx * t, b.cz + nz * off + tz * t];
+      for (let t = -half + 26; t <= half - 20; t += 26) { const [x, z] = at(t, O - 0.7); place('lamp', x, z, rot); }
+      if (side === hyd) { const [x, z] = at(half - 7, O - 1.0); place('hydrant', x, z, rot); }
+      if (rng.chance(busy ? 0.8 : 0.4)) { const [x, z] = at(rng.range(-half + 10, half - 10), O - 1.0); place('bin', x, z, rot); }
+      if (rng.chance(busy ? 0.45 : 0.15)) { const [x, z] = at(-half + 6, O - 1.1); place('newsbox', x, z, rot + Math.PI); }
+      if (rng.chance(0.2)) { const [x, z] = at(half - 10, O - 1.1); place('mailbox', x, z, rot + Math.PI); }
+      if (nz && rng.chance(0.4)) { const [x, z] = at(rng.range(-30, 30), O - 2.0); place('shelter', x, z, rot + Math.PI); }
+      if (nz && rng.chance(0.5)) { const [x, z] = at(rng.range(-half + 15, half - 15), O - 2.6); place('bench', x, z, rot); }
+      for (let k = 0; k < 2; k++) if (rng.chance(0.5)) { const [x, z] = at(rng.range(-half + 4, half - 4), O - 0.45); place('bollard', x, z, rot); }
+    });
+  }
   function placeStreetFurniture() {
     const rng = new G.RNG(C.seed + 5);
-    for (const b of C.blocks) {
-      const busy = b.district !== C.DIST.PORT;
-      const hyd = rng.int(0, 3);
-      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(([nx, nz], side) => {
-        const half = nz ? C.HXI : C.HZI, O = nz ? C.HZI : C.HXI;
-        const tx = Math.abs(nz), tz = Math.abs(nx), rot = Math.atan2(nx, nz);
-        const at = (t, off) => [b.cx + nx * off + tx * t, b.cz + nz * off + tz * t];
-        for (let t = -half + 26; t <= half - 20; t += 26) { const [x, z] = at(t, O - 0.7); P.place('lamp', x, z, rot); }
-        if (side === hyd) { const [x, z] = at(half - 7, O - 1.0); P.place('hydrant', x, z, rot); }
-        if (rng.chance(busy ? 0.8 : 0.4)) { const [x, z] = at(rng.range(-half + 10, half - 10), O - 1.0); P.place('bin', x, z, rot); }
-        if (rng.chance(busy ? 0.45 : 0.15)) { const [x, z] = at(-half + 6, O - 1.1); P.place('newsbox', x, z, rot + Math.PI); }
-        if (rng.chance(0.2)) { const [x, z] = at(half - 10, O - 1.1); P.place('mailbox', x, z, rot + Math.PI); }
-        if (nz && rng.chance(0.4)) { const [x, z] = at(rng.range(-30, 30), O - 2.0); P.place('shelter', x, z, rot + Math.PI); }
-        if (nz && rng.chance(0.5)) { const [x, z] = at(rng.range(-half + 15, half - 15), O - 2.6); P.place('bench', x, z, rot); }
-        for (let k = 0; k < 2; k++) if (rng.chance(0.5)) { const [x, z] = at(rng.range(-half + 4, half - 4), O - 0.45); P.place('bollard', x, z, rot); }
-      });
-    }
+    for (const b of C.blocks) blockFurniture(b, rng, P.place);
     if (!C.LAND) {
     for (let z = C.WALL_N + 20; z < C.WALL_S; z += 30) {
       if (Math.abs(z) < 14) continue;
@@ -188,7 +190,15 @@ G.Props = (() => {
   }
 
   // ------------------------------------------------------------ traffic signals
-  const SIG = { lamps: null, list: [] };
+  const SIG = { lamps: null, list: [], blocks: new Set() };
+  function sigGeo() {
+    return SIG.pg || (SIG.pg = geo(g => {
+      g.color('#2a2e34'); g.cyl(0, 0, 0, 0.3, 0.5, 8); g.cyl(0, 0.5, 0, 0.17, 6.6, 8, true, 0.13);
+      g.beam([0, 6.6, 0], [7.2, 6.75, 0], 0.16); g.beam([0, 5.6, 0], [2.4, 6.65, 0], 0.08);
+      g.color('#1d2024'); g.cube(6.5, 6.15, 0.05, 0.5, 1.45, 0.42); g.color('#f0c419'); g.cube(6.5, 6.15, 0.3, 0.72, 1.7, 0.04);
+      g.color('#1d2024'); for (let k = 0; k < 3; k++) g.cube(6.5, 6.6 - k * 0.45, -0.25, 0.42, 0.06, 0.25);
+    }));
+  }
   function buildSignals(scene) {
     const poles = [];
     for (const n of C.nodes) {
@@ -201,15 +211,10 @@ G.Props = (() => {
         G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true });
       }
     }
-    const pg = geo(g => {
-      g.color('#2a2e34'); g.cyl(0, 0, 0, 0.3, 0.5, 8); g.cyl(0, 0.5, 0, 0.17, 6.6, 8, true, 0.13);
-      g.beam([0, 6.6, 0], [7.2, 6.75, 0], 0.16); g.beam([0, 5.6, 0], [2.4, 6.65, 0], 0.08);
-      g.color('#1d2024'); g.cube(6.5, 6.15, 0.05, 0.5, 1.45, 0.42); g.color('#f0c419'); g.cube(6.5, 6.15, 0.3, 0.72, 1.7, 0.04);
-      g.color('#1d2024'); for (let k = 0; k < 3; k++) g.cube(6.5, 6.6 - k * 0.45, -0.25, 0.42, 0.06, 0.25);
-    });
+    const pg = sigGeo();
     const pm = new THREE.InstancedMesh(pg, G.Materials.flatMetal, poles.length);
-    const lg = new THREE.IcosahedronGeometry(0.16, 0);
-    const lm = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xffffff }), poles.length * 3);
+    const lg = SIG.lg || (SIG.lg = new THREE.IcosahedronGeometry(0.16, 0));
+    const lm = new THREE.InstancedMesh(lg, SIG.lmat || (SIG.lmat = new THREE.MeshBasicMaterial({ color: 0xffffff })), poles.length * 3);
     poles.forEach((p, i) => {
       Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, C.CURB, p.z), Q, S); pm.setMatrixAt(i, Mm);
       for (let k = 0; k < 3; k++) {
@@ -225,17 +230,106 @@ G.Props = (() => {
   }
   const cR = new THREE.Color(), cOff = new THREE.Color(0.06, 0.06, 0.06);
   let sigTimer = 0;
-  function updateSignals(dt) {
-    sigTimer -= dt; if (sigTimer > 0 || !SIG.lamps) return; sigTimer = 0.2;
-    const k = 1.5 + G.Sky.lights * 5;
-    SIG.list.forEach((p, i) => {
-      const st = C.signal(p.node, p.axis, G.time);
-      SIG.lamps.setColorAt(i * 3, st === 'R' ? cR.setRGB(4, 0.12, 0.08).multiplyScalar(k / 3) : cOff);
-      SIG.lamps.setColorAt(i * 3 + 1, st === 'Y' ? cR.setRGB(4, 2.2, 0.1).multiplyScalar(k / 3) : cOff);
-      SIG.lamps.setColorAt(i * 3 + 2, st === 'G' ? cR.setRGB(0.2, 4, 1.6).multiplyScalar(k / 3) : cOff);
-    });
-    SIG.lamps.instanceColor.needsUpdate = true;
+  function lightLamps(lamps, i, p, k) {
+    const st = C.signal(p.node, p.axis, G.time);
+    lamps.setColorAt(i * 3, st === 'R' ? cR.setRGB(4, 0.12, 0.08).multiplyScalar(k / 3) : cOff);
+    lamps.setColorAt(i * 3 + 1, st === 'Y' ? cR.setRGB(4, 2.2, 0.1).multiplyScalar(k / 3) : cOff);
+    lamps.setColorAt(i * 3 + 2, st === 'G' ? cR.setRGB(0.2, 4, 1.6).multiplyScalar(k / 3) : cOff);
   }
+  function updateSignals(dt) {
+    sigTimer -= dt; if (sigTimer > 0) return; sigTimer = 0.2;
+    const k = 1.5 + G.Sky.lights * 5;
+    if (SIG.lamps) { SIG.list.forEach((p, i) => lightLamps(SIG.lamps, i, p, k)); SIG.lamps.instanceColor.needsUpdate = true; }
+    if (SP.sig && SP.sig.on.size) { for (const p of SP.sig.on) lightLamps(SP.sig.lm, p.slot, p, k); SP.sig.lm.instanceColor.needsUpdate = true; }
+  }
+
+  // ------------------------------------------------------------ streamed blocks
+  // Streamed blocks get the core's street furniture and signal poles, but through fixed instance
+  // pools (a few dozen draw calls in total, however far the city runs) that are only filled for
+  // blocks near the camera; lamps beyond ~250 m are lost in the haze anyway.
+  const SP = { ready: false, pools: {}, sig: null, pool: null, ACT: 250, DEACT: 310 };
+  const CAP = { lamp: 520, hydrant: 100, bench: 120, bin: 260, newsbox: 120, mailbox: 100, cone: 160, barrel: 80, bollard: 420, shelter: 80 };
+  function spInit() {
+    SP.ready = true;
+    for (const id in P.types) {
+      const T = P.types[id], cap = CAP[id] || 60;
+      const ms = T.parts.map(part => {
+        const im = new THREE.InstancedMesh(part.geo, part.mat, cap);
+        for (let i = 0; i < cap; i++) im.setMatrixAt(i, ZERO);
+        im.count = 0; im.frustumCulled = false; im.castShadow = part.mat !== G.Materials.lamp; im.receiveShadow = true; im.layers.set(2); P.scene.add(im); return im;
+      });
+      SP.pools[id] = { ms, cap, free: [], top: 0, used: 0 };
+    }
+    const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
+    const pim = new THREE.InstancedMesh(pg, G.Materials.pool, CAP.lamp); for (let i = 0; i < CAP.lamp; i++) pim.setMatrixAt(i, ZERO);
+    pim.count = 0; pim.frustumCulled = false; pim.layers.set(2); pim.renderOrder = 5; P.scene.add(pim);
+    SP.pool = { ms: [pim], cap: CAP.lamp, free: [], top: 0, used: 0 };
+    const nS = 240, pm = new THREE.InstancedMesh(sigGeo(), G.Materials.flatMetal, nS);
+    const lm = new THREE.InstancedMesh(SIG.lg || (SIG.lg = new THREE.IcosahedronGeometry(0.16, 0)), SIG.lmat || (SIG.lmat = new THREE.MeshBasicMaterial({ color: 0xffffff })), nS * 3);
+    for (let i = 0; i < nS; i++) pm.setMatrixAt(i, ZERO); for (let i = 0; i < nS * 3; i++) { lm.setMatrixAt(i, ZERO); lm.setColorAt(i, cOff); }
+    pm.count = 0; lm.count = 0; pm.castShadow = true; pm.frustumCulled = lm.frustumCulled = false; P.scene.add(pm, lm);
+    SP.sig = { pm, lm, pool: { ms: [pm], cap: nS, free: [], top: 0, used: 0 }, on: new Set() };
+  }
+  function slotAlloc(pl) { const i = pl.free.length ? pl.free.pop() : pl.top < pl.cap ? pl.top++ : -1; if (i >= 0) { pl.used++; for (const m of pl.ms) m.count = Math.max(m.count, i + 1); } return i; }
+  function slotFree(pl, i) { for (const m of pl.ms) { m.setMatrixAt(i, ZERO); m.instanceMatrix.needsUpdate = true; } pl.free.push(i); if (--pl.used === 0) { pl.free.length = 0; pl.top = 0; for (const m of pl.ms) m.count = 0; } }
+  // called while the block's solids are being captured: furniture positions, tree-like collision for poles
+  P.streamBlock = function (b, extra, edges) {
+    const rng = new G.RNG(C.seed + b.bi * 4099 + b.bj * 811 + 5), props = [], poles = [];
+    const place = (type, x, z, rot) => {
+      const T = P.types[type]; if (!T) return;
+      const p = { type: T, x, z, y: G.World.groundHeight(x, z, 1, 0.6), rot, alive: true, i: -1, idx: -1, pool: -1, stream: true };
+      if (type === 'shelter') G.World.add({ kind: 'box', cx: x, cz: z, hx: 2.2, hz: 0.9, rot, y0: 0, y1: 2.7, surf: 'metal' });
+      props.push(p);
+    };
+    blockFurniture(b, rng, place);
+    for (const p of extra) place(p.type, p.x, p.z, p.rot || 0);
+    for (const e of edges) {
+      if (e.b.island) continue;
+      const po = C.HR + 1.3, px = e.b.x - e.ux * po + e.rx * po, pz = e.b.z - e.uz * po + e.rz * po;
+      poles.push({ x: px, z: pz, rot: Math.atan2(e.ux, e.uz), node: e.b, axis: e.axis, slot: -1 });
+      G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true });
+    }
+    b.sp = { props, poles, on: false };
+  };
+  function spOn(b) {
+    const sp = b.sp; sp.on = true;
+    for (const p of sp.props) {
+      const T = p.type, pl = SP.pools[T.id]; if (!pl) continue;
+      const li = slotAlloc(pl); if (li < 0) continue;
+      p.cm = pl.ms; p.li = li; p.alive = true; setInst(p);
+      if (T.pool) { const c = Math.cos(p.rot), s = Math.sin(p.rot), [ox, , oz, sz] = T.pool, pi = slotAlloc(SP.pool); if (pi >= 0) { p.pool = pi; p.poolMesh = SP.pool.ms[0]; p.poolSrc = [p.x + ox * c + oz * s, p.y + 0.03, p.z - ox * s + oz * c, sz]; setInst(p); } }
+      if (!T.static) { const k = Math.floor(p.x / P.CELL) + ',' + Math.floor(p.z / P.CELL); let a = P.grid.get(k); if (!a) P.grid.set(k, (a = [])); a.push(p); }
+    }
+    for (const p of sp.poles) {
+      const i = slotAlloc(SP.sig.pool); if (i < 0) continue; p.slot = i;
+      Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, C.CURB, p.z), Q, S); SP.sig.pm.setMatrixAt(i, Mm); SP.sig.pm.instanceMatrix.needsUpdate = true;
+      const c = Math.cos(p.rot), s = Math.sin(p.rot);
+      for (let k = 0; k < 3; k++) { Mm.makeTranslation(p.x + 6.5 * c - 0.24 * s, C.CURB + 6.6 - k * 0.45, p.z - 6.5 * s - 0.24 * c); SP.sig.lm.setMatrixAt(i * 3 + k, Mm); }
+      SP.sig.lm.instanceMatrix.needsUpdate = true; SP.sig.on.add(p);
+    }
+    SP.sig.lm.count = SP.sig.pm.count * 3; sigTimer = 0;
+  }
+  function spOff(b) {
+    const sp = b.sp; if (!sp || !sp.on) return; sp.on = false;
+    for (const p of sp.props) {
+      if (p.cm) { slotFree(SP.pools[p.type.id], p.li); p.cm = null; }
+      if (p.pool >= 0) { slotFree(SP.pool, p.pool); p.pool = -1; p.poolMesh = null; }
+      if (!p.type.static) { const a = P.grid.get(Math.floor(p.x / P.CELL) + ',' + Math.floor(p.z / P.CELL)), i = a ? a.indexOf(p) : -1; if (i >= 0) a.splice(i, 1); }
+    }
+    for (const p of sp.poles) if (p.slot >= 0) { SP.sig.on.delete(p); slotFree(SP.sig.pool, p.slot); for (let k = 0; k < 3; k++) SP.sig.lm.setMatrixAt(p.slot * 3 + k, ZERO); SP.sig.lm.instanceMatrix.needsUpdate = true; p.slot = -1; }
+    if (!SP.sig.pool.used) SP.sig.lm.count = 0; else SP.sig.lm.count = SP.sig.pm.count * 3;
+  }
+  P.streamDrop = function (b) { spOff(b); b.sp = null; };
+  // one block switched on or off per call, nearest first
+  P.streamTick = function (blocks, fx, fz) {
+    if (!SP.ready) { if (!P.scene) return; spInit(); }
+    let best = null, bd = SP.ACT;
+    for (const b of blocks) {
+      if (!b.sp) continue; const d = Math.hypot(b.cx - fx, b.cz - fz);
+      if (b.sp.on) { if (d > SP.DEACT) { spOff(b); return; } } else if (d < bd) { bd = d; best = b; }
+    }
+    if (best) spOn(best);
+  };
 
   // static instances are split into ~100 m tiles, each its own InstancedMesh with a tight bounding
   // sphere, so the renderer skips every tile outside the camera (and the shadow camera)
@@ -262,7 +356,8 @@ G.Props = (() => {
     const T = p.type;
     if (p.alive) { Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, p.y, p.z), Q, S); }
     if (p.cm) for (const m of p.cm) { m.setMatrixAt(p.li, p.alive ? Mm : ZERO); m.instanceMatrix.needsUpdate = true; }
-    if (p.pool >= 0 && P.poolMesh) { if (p.alive) { const s = P.poolsSrc[p.pool]; Mm.makeScale(s[3], 1, s[3]).setPosition(s[0], s[1], s[2]); } P.poolMesh.setMatrixAt(p.pool, p.alive ? Mm : ZERO); P.poolMesh.instanceMatrix.needsUpdate = true; }
+    const pmesh = p.poolMesh || P.poolMesh;
+    if (p.pool >= 0 && pmesh) { if (p.alive) { const s = p.poolSrc || P.poolsSrc[p.pool]; Mm.makeScale(s[3], 1, s[3]).setPosition(s[0], s[1], s[2]); } pmesh.setMatrixAt(p.pool, p.alive ? Mm : ZERO); pmesh.instanceMatrix.needsUpdate = true; }
   }
   function buildPools(scene) {
     const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);

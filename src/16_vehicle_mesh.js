@@ -37,7 +37,9 @@ G.VehicleFactory = (() => {
     return (t) => {
       const z = -L / 2 + t * L;
       const ef = M.smoothstep(0.9, 1.0, t), er = M.smoothstep(0.09, 0.0, t), e2 = ef * ef, r2 = er * er;
-      const ytop = top(t) - 0.09 * e2 - 0.06 * r2;
+      let ytop = top(t) - 0.09 * e2 - 0.06 * r2;
+      const wt = 2 * b.wheelR + 0.06, wwid = Math.max(b.wheelW, b.rearWheelW || 0), need = b.track + wwid / 2 + 0.02; // fender hump keeps tyres under the skin
+      let fw = 0; for (const zw of [zf, zr]) { const w = Math.exp(-Math.pow((z - zw) / (b.wheelR * 1.5), 4)); fw = Math.max(fw, w); if (ytop < wt) ytop += (wt - ytop) * w; }
       let ybelt = Math.min(ytop, M.lerp(b.belt[0], b.belt[1], t));
       let ybot = b.clear + (bump[1] - b.clear) * M.smoothstep(0.86, 1.0, t) + (bump[0] - b.clear) * M.smoothstep(0.14, 0.0, t);
       for (const zw of [zf, zr]) { const dz = z - zw; if (Math.abs(dz) < Ra) ybot = Math.max(ybot, b.wheelR + Math.sqrt(Ra * Ra - dz * dz) * 0.92); }
@@ -46,7 +48,8 @@ G.VehicleFactory = (() => {
       let pf = 1 - (b.plan[0] || 0) * Math.pow(Math.max(0, 1 - t / 0.16), 2) - (b.plan[1] || 0) * Math.pow(Math.max(0, (t - 0.82) / 0.18), 2);
       let bulge = 0; for (const zw of [zf, zr]) bulge += Math.exp(-Math.pow((z - zw) / (b.wheelR * 1.45), 4)); // box arches (rally homologation look)
       const fl = Math.max(b.flare || 0, 0.075);
-      const hw = (b.W / 2) * pf * (1 + fl * bulge) / (1 + fl * 0.5) * (1 - 0.08 * e2 - 0.06 * r2);
+      let hw = (b.W / 2) * pf * (1 + fl * bulge) / (1 + fl * 0.5) * (1 - 0.08 * e2 - 0.06 * r2);
+      hw = Math.max(hw, hw + (need - hw) * fw);
       const rw = hw * b.tumble;
       const g = M.smoothstep(0.03, 0.22, ytop - ybelt);
       return { z, ytop, ybelt, ybot, hw, rw, g };
@@ -87,7 +90,7 @@ G.VehicleFactory = (() => {
     const rings = P.map(p => ringPoints(p, crown));
     if (b.open) rings.forEach((r, k) => { const t = T[k]; if (t <= b.open[0] || t >= b.open[1]) return; const f = Math.min(1, Math.min(t - b.open[0], b.open[1] - t) / 0.03); for (const s of [8, 9, 10, 11, 12]) r[s][1] -= 0.34 * f; });
     const isGlass = (tm, seg, g) => {
-      if (seg === 6 || seg === 7) return b.side && tm > b.side[0] && tm < b.side[1] && g > 0.55 && !(b.bPillar && Math.abs(tm - b.bPillar) < 0.02);
+      if (seg === 6 || seg === 7) return b.side && tm > b.side[0] && tm < (b.ws && b.ws[0] - b.side[1] < 0.12 ? Math.max(b.side[1], b.ws[1]) : b.side[1]) && g > 0.55 && !(b.bPillar && Math.abs(tm - b.bPillar) < 0.02);
       if (seg === 8 || seg === 9) return (b.ws && tm > b.ws[0] && tm < b.ws[1]) || (b.rw && tm > b.rw[0] && tm < b.rw[1]);
       return false;
     };
@@ -272,7 +275,7 @@ G.VehicleFactory = (() => {
     box(chassis, trim, front.hw * 1.84, 0.07, 0.12, 0, front.ybot + 0.03, zF - 0.03); box(chassis, trim, rear.hw * 1.84, 0.07, 0.12, 0, rear.ybot + 0.03, zR + 0.03);
     { const sp = prof(0.5), sl = Math.max(0.4, b.WB - 2 * (b.wheelR + 0.12)); for (const s of [-1, 1]) box(chassis, trim, 0.05, 0.08, sl, s * (sp.hw * 0.98), sp.ybot + 0.04, b.wheelZ); }
     // taillights
-    const ty = Math.max(rear.ybot + 0.12, rear.ytop - 0.11), tx = rear.hw * 0.64, tz = zR + 0.01;
+    const ty = Math.max(rear.ybot + 0.12, Math.min(rear.ytop - 0.11, rear.ybelt - 0.05)), tx = rear.hw * 0.64, tz = zR + 0.01;
     for (const s of [-1, 1]) {
       const x = s * tx;
       switch (p.tail) {
