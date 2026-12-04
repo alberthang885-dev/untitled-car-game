@@ -78,7 +78,9 @@ G.AntiGrav = (() => {
     g.fillStyle = '#e8e0f0'; g.fillRect(61, 20, 6, 90); g.fillRect(61, 148, 6, 90); // centre dashes
     g.fillStyle = col; g.fillRect(0, 0, 7, 256); g.fillRect(121, 0, 7, 256); // neon edges
     const t = new THREE.CanvasTexture(cv); t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return { top: new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0 }), side: new THREE.MeshStandardMaterial({ color: 0x241c30, roughness: 0.9, flatShading: true }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.8) }) };
+    const o = { top: new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0 }), side: new THREE.MeshStandardMaterial({ color: 0x241c30, roughness: 0.9, flatShading: true }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.15) }) };
+    o.side.side = THREE.DoubleSide; o.top.side = THREE.DoubleSide; o.glow.side = THREE.DoubleSide; // ribbons are built without caring about winding
+    return o;
   }
   // one straight deck piece from a to b (each [x, z, y]) with thickness th
   const s0 = (P, i) => { let d = 0; for (let j = 1; j <= i; j++) d += Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]); return d; };
@@ -95,8 +97,44 @@ G.AntiGrav = (() => {
     }
     return mesh;
   }
+  // the visible road: ONE continuous mitred ribbon along the path (deck, rails, neon strip), so there are no
+  // overlapping pieces to flicker and no seams at the joins (the physics pieces underneath do overlap)
+  function buildRibbon(P, m, grp) {
+    const n = P.length, cs = [], acc = [0];
+    for (let i = 1; i < n; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]));
+    for (let i = 0; i < n; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz); tx /= tl; tz /= tl;
+      let sc = 1; if (i > 0 && i < n - 1) { const sx = P[i + 1][0] - P[i][0], sz = P[i + 1][1] - P[i][1], sl = Math.hypot(sx, sz); sc = Math.min(1.5, 1 / Math.max(0.5, (tx * sx + tz * sz) / sl)); }
+      cs.push({ x: P[i][0], z: P[i][1], y: P[i][2], nx: tz * sc, nz: -tx * sc, v: acc[i] / 12, rail: P[i][2] > 3 });
+    }
+    // a "tube" of rectangular cross-section: lateral offsets o0..o1, heights h0..h1 above the deck surface
+    function tube(mat, o0, o1, h0, h1, only, caps) {
+      const pos = [], uv = [], at = (c, o, h) => [c.x + c.nx * o, c.y + h, c.z + c.nz * o];
+      const quad = (A, B, C, Dd, ua, ub, va, vb) => { pos.push(...A, ...B, ...C, ...A, ...C, ...Dd); uv.push(ua, va, ub, va, ub, vb, ua, va, ub, vb, ua, vb); };
+      for (let i = 0; i < n - 1; i++) {
+        const c = cs[i], e = cs[i + 1]; if (only && !(only(c) && only(e))) continue;
+        quad(at(c, o0, h1), at(c, o1, h1), at(e, o1, h1), at(e, o0, h1), 0, 1, c.v, e.v);   // top
+        quad(at(c, o0, h0), at(e, o0, h0), at(e, o1, h0), at(c, o1, h0), 0, 1, c.v, e.v);   // bottom
+        quad(at(c, o0, h0), at(c, o0, h1), at(e, o0, h1), at(e, o0, h0), 0, 0.05, c.v, e.v); // left side
+        quad(at(c, o1, h0), at(e, o1, h0), at(e, o1, h1), at(c, o1, h1), 0, 0.05, c.v, e.v); // right side
+      }
+      if (caps) for (const c of [cs[0], cs[n - 1]]) quad(at(c, o0, h0), at(c, o1, h0), at(c, o1, h1), at(c, o0, h1), 0, 0.05, 0, 0.05);
+      if (!pos.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mat !== m.glow; mesh.receiveShadow = true; grp.add(mesh);
+    }
+    const w = W / 2, railed = c => c.rail;
+    tube(m.top, -w, w, -0.02, 0, null, false);              // road surface (textured)
+    tube(m.side, -w, w, -1.2, -0.02, null, true);           // the slab under it
+    for (const sd of [-1, 1]) {
+      const o0 = sd < 0 ? -w : w - 0.3, o1 = sd < 0 ? -w + 0.3 : w;
+      tube(m.side, o0, o1, 0, 0.95, railed, true);          // barrier
+      tube(m.glow, o0 + 0.08, o1 - 0.08, 0.95, 1.04, railed, false); // neon along its top
+    }
+  }
   function buildSkyway(d, grp) {
     const m = deckMat(d.col), P = smoothPath(d.pts); d.path = P;
+    buildRibbon(P, m, grp);
     let lastCol = -99; const total = s0(P, P.length - 1);
     for (let i = 0; i < P.length - 1; i++) {
       const a0 = P[i], b0 = P[i + 1], dx = b0[0] - a0[0], dz = b0[1] - a0[1], hl = Math.hypot(dx, dz), ux = dx / hl, uz = dz / hl, k = (b0[2] - a0[2]) / hl;
@@ -107,7 +145,6 @@ G.AntiGrav = (() => {
       wadd({ kind: 'ramp', cx, cz, hx: W / 2, hz: L / 2, rot, hA: a[2], hB: b[2], y0: Math.min(a[2], b[2]) - 1.2, surf: 'metal', curve: 1, skyway: true, kicker: total - s0(P, i + 1) < 22 });
       // guard rails once the deck is off the ground: walls that don't launch you over them
       if (Math.max(a[2], b[2]) > 3) for (const sd of [-1, 1]) wadd({ kind: 'ramp', cx: cx + uz * sd * (W / 2 - 0.15), cz: cz - ux * sd * (W / 2 - 0.15), hx: 0.15, hz: L / 2, rot, hA: a[2] + 1.0, hB: b[2] + 1.0, y0: Math.min(a[2], b[2]) - 1.2, surf: 'metal', curve: 1, noLaunch: true, skyway: true });
-      deckMesh(grp, m, a, b, W, 1.2, Math.max(a[2], b[2]) > 3);
       if (a0[2] > 6 && s0(P, i) - lastCol > 34) { lastCol = s0(P, i); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, a0[2], 8), m.side); col.position.set(a0[0], a0[2] / 2 - 0.6, a0[1]); grp.add(col); }
     }
     // the kicker end gets a glowing gate
@@ -124,11 +161,30 @@ G.AntiGrav = (() => {
   // decorative road slabs drifting between the two cities, at every angle
   function buildFloaters(grp) {
     const rng = new G.RNG(31337), mats = ['#20e0ff', '#ff3ad0', '#b04dff', '#ffe14a'].map(deckMat);
-    for (let i = 0; i < 46; i++) {
-      const a = rng.range(0, TAU), r = rng.range(60, 520), x = Math.cos(a) * r + D.x * 0.5, z = Math.sin(a) * r + D.z * 0.5, y = rng.range(MID - 9, MID + 9), L = rng.range(40, 130);
-      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rng.range(-1.6, 1.6), rng.range(0, TAU), rng.chance(0.3) ? Math.PI / 2 : rng.range(-0.6, 0.6)); grp.add(g);
+    // keep-out: every skyway point, plus the flight out of each kicker towards the midline
+    const keep = [];
+    for (const d of SKY) {
+      for (const p of d.path) keep.push(p);
+      const e = d.path[d.path.length - 1], f = d.path[d.path.length - 2], l = Math.hypot(e[0] - f[0], e[1] - f[1]);
+      for (let s = 6; s <= 90; s += 6) keep.push([e[0] + (e[0] - f[0]) / l * s, e[1] + (e[1] - f[1]) / l * s, MID]);
+    }
+    const v = new THREE.Vector3(), clear = (g, L) => {
+      g.updateMatrixWorld(true);
+      for (let s = -L / 2; s <= L / 2; s += 5) for (const w of [-6, 0, 6]) {
+        v.set(w, 0, s).applyMatrix4(g.matrixWorld);
+        if (v.y < 28) return false;                                                        // never down among the roofs
+        for (const p of keep) if (Math.abs(v.y - p[2]) < 16 && Math.hypot(v.x - p[0], v.z - p[1]) < 30) return false;
+      }
+      return true;
+    };
+    let tries = 0;
+    for (let n = 0; n < 40 && tries < 600; tries++) {
+      const a = rng.range(0, TAU), r = rng.range(70, 520), x = Math.cos(a) * r + D.x * 0.5, z = Math.sin(a) * r + D.z * 0.5, y = rng.range(MID + 5, MID + 12), L = rng.range(30, 85);
+      // gentle tilts only: big flat slabs drifting at angles, not walls standing on end
+      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rng.range(-0.22, 0.22), rng.range(0, TAU), rng.range(-0.3, 0.3));
+      if (!clear(g, L)) continue;
+      grp.add(g); n++; A.nFloat = n;
       const piece = deckMesh(g, rng.pick(mats), [0, -L / 2, 0], [0, L / 2, 0], rng.pick([8, 10, 14]), 1.0); piece.position.y = 0; piece.castShadow = false;
-      A.floaters.push({ g, y, spin: rng.range(-0.02, 0.02), bob: rng.range(0, TAU) });
     }
   }
   // bake every static piece into one mesh per material: ~700 little meshes would be drawn twice a frame (the mirror pass)
@@ -159,8 +215,10 @@ G.AntiGrav = (() => {
     if (A.ready) return; A.ready = true;
     const grp = new THREE.Group(); grp.name = 'skyways';
     for (const d of SKY) buildSkyway(d, grp);
-    buildFloaters(grp);
-    A.grp = mergeStatic(grp); A.floaters.length = 0; scene.add(A.grp);
+    const fl = new THREE.Group(); buildFloaters(fl);
+    A.grp = mergeStatic(grp); scene.add(A.grp);
+    A.float = mergeStatic(fl); A.float.name = 'floaters'; A.float.children.forEach(m => { m.castShadow = false; }); scene.add(A.float);
+    A.hide.push(A.float); // the slabs live in the gap between the cities: no mirrored copies doubling up
     if (G.Purple.dome) A.hide.push(G.Purple.dome);
   };
 
@@ -207,6 +265,14 @@ G.AntiGrav = (() => {
   A.visual = function () {
     const t = G.realTime; for (const f of A.floaters) { f.g.rotation.y += f.spin * 0.016; f.g.position.y = f.y + Math.sin(t * 0.4 + f.bob) * 1.5; }
   };
+  // a jump off a climbing skyway ADDS to the climb (a plain jump sets vy = 8, which on a kicker at speed is less than
+  // the deck was already giving you: jumping at the lip used to make you fly lower)
+  G.events.on('jump', e => {
+    const vc = G.Player.vc; if (!A.ready || e.self !== vc) return;
+    const gh = G.World.groundHeight(vc.pos.x, vc.pos.z, vc.pos.y + 0.6), sd = G.World.lastSolid; if (!sd || !sd.skyway || vc.pos.y - gh > 1.5) return;
+    const la = 0.15, rate = (G.World.topAt(sd, vc.pos.x + vc.vel.x * la, vc.pos.z + vc.vel.z * la) - G.World.topAt(sd, vc.pos.x, vc.pos.z)) / la;
+    if (rate > 0) vc.vel.y += rate;
+  });
   // camera: after a shift the view starts upside down and rolls the world back over
   const fol = G.CameraRig.follow;
   G.CameraRig.follow = function (vc, dt) {
