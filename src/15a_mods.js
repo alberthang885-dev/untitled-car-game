@@ -7,7 +7,7 @@ G.Mods = new G.Registry('mods');
 G.MOD_SLOTS = [
   { id: 'engine', name: 'Engine', cat: 'perf' }, { id: 'turbo', name: 'Forced induction', cat: 'perf' }, { id: 'tyres', name: 'Tyres', cat: 'perf' },
   { id: 'suspension', name: 'Suspension', cat: 'perf' }, { id: 'brakes', name: 'Brakes', cat: 'perf' }, { id: 'nitro', name: 'Nitro', cat: 'perf' },
-  { id: 'armor', name: 'Armour', cat: 'perf' }, { id: 'weight', name: 'Weight', cat: 'perf' },
+  { id: 'armor', name: 'Armour', cat: 'perf' }, { id: 'weight', name: 'Weight', cat: 'perf' }, { id: 'charm', name: 'Charm', cat: 'perf' }, { id: 'balloons', name: 'Balloons (E)', cat: 'perf' },
   { id: 'wrap', name: 'Wrap', cat: 'style' }, { id: 'rims', name: 'Rims', cat: 'style' }, { id: 'spoiler', name: 'Spoiler', cat: 'style' },
   { id: 'bodykit', name: 'Body kit', cat: 'style' }, { id: 'rimfinish', name: 'Rim finish', cat: 'style' }, { id: 'booster', name: 'Rocket boosters', cat: 'style' }, { id: 'smoke', name: 'Tyre smoke', cat: 'style' },
   { id: 'exhaustfx', name: 'Exhaust flames', cat: 'style' }, { id: 'underglow', name: 'Underglow', cat: 'style' }, { id: 'tint', name: 'Windows', cat: 'style' },
@@ -32,6 +32,9 @@ G.MOD_SLOTS = [
   A('arm1', { slot: 'armor', parts: { bullbar: true }, name: 'Reinforced Frame', price: 3000, desc: 'Takes 30% less damage', stats: s => { s.armor = (s.armor || 1) * 1.45; } });
   A('arm2', { slot: 'armor', parts: { bullbar: true, plates: true, cage: true }, name: 'Battle Armour', price: 9000, desc: 'Takes 55% less damage, +10% weight', stats: s => { s.armor = (s.armor || 1) * 2.2; s.mass *= 1.1; s.accel *= 0.96; } });
   A('wt1', { slot: 'weight', parts: { carbonHood: true }, name: 'Diet Plan', price: 2400, desc: '-8% weight, +3% acceleration', stats: s => { s.mass *= 0.92; s.accel *= 1.03; } });
+  A('charm_second', { slot: 'charm', parts: { secondLife: true }, name: 'Second Life', price: 7500, desc: 'Once per run, a wreck restores the car to full durability instead' });
+  A('balloons1', { slot: 'balloons', parts: { balloons: 6 }, name: 'Party Balloons', price: 3500, desc: 'Press E: float up and drift for 6 s, then they pop. 20 s recharge' });
+  A('balloons2', { slot: 'balloons', parts: { balloons: 9 }, name: 'Jumbo Balloons', price: 8000, desc: 'Press E: 9 s of lift, 16 s recharge' });
   // style — wraps
   const W = [['stripes', 'Racing Stripes', 600], ['twotone', 'Two-Tone', 500], ['side', 'Side Stripe', 400], ['checker', 'Checkerboard', 800], ['flames', 'Hot Flames', 1500],
     ['camo', 'Camouflage', 1200], ['carbon', 'Carbon Hood & Roof', 1800], ['tiger', 'Tiger', 1400], ['digital', 'Digital Glitch', 2000], ['number', 'Race Number', 700]];

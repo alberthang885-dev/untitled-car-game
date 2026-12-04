@@ -125,7 +125,7 @@ G.Damage = (() => {
       this.pull = (this.bent[0] - this.bent[1]) * 0.6 + (this.missing[0] ? 0.25 : 0) - (this.missing[1] ? 0.25 : 0);
       this.health = Math.max(0, this.health - e * 0.0075 / this.dur);
       if (e > 6) { G.Audio && G.Audio.crunch(Math.min(1, e / 30)); }
-      if (this.health <= 0 && !this.burning) { this.burning = true; this.burnT = 4; }
+      if (this.health <= 0 && !this.burning && !this.tryRevive()) { this.burning = true; this.burnT = 4; }
       G.events.emit('damage', { model: this, energy: e, health: this.health });
       return e;
     }
@@ -185,8 +185,27 @@ G.Damage = (() => {
       G.Audio && G.Audio.pop(); G.Audio && G.Audio.clank();
       G.events.emit('wheelLost', { model: this, i });
     }
+    // SECOND LIFE charm (set by G.Player.setCar): once per run a would-be wreck restores the car instead
+    tryRevive() {
+      if (!this.secondLife || this.secondUsed || this.wrecked) return false;
+      this.secondUsed = true; this.health = 1; this.burning = false; this.burnT = 0; this.cut = 0; this.pull = 0; this.glassBroken = 0;
+      for (const pn of this.panels) {
+        pn.dmg = 0;
+        if (pn.kind === 'glass') { pn.attached = true; pn.mesh.visible = true; }
+        if (!pn.attached) continue;
+        const a = pn.mesh.geometry.attributes.position; a.array.set(pn.orig); a.needsUpdate = true; pn.mesh.geometry.computeVertexNormals(); pn.mesh.geometry.computeBoundingSphere();
+      }
+      this.wheelDmg = [0, 0, 0, 0]; this.bent = [0, 0, 0, 0];
+      if (this.v.paint && this.v.paint.userData.uBurn) this.v.paint.userData.uBurn.value = 0;
+      if (this.vc) { const p = this.vc.pos; G.FX && G.FX.impactSparks && G.FX.impactSparks(p.x, p.y + 0.8, p.z, 0, 1, 3); G.FX && G.FX.dustBurst && G.FX.dustBurst(p.x, p.y, p.z, 2); this.vc.vel.y = Math.max(this.vc.vel.y, 0) + 3; }
+      G.Game && G.Game.punch && G.Game.punch({ flash: 1.0, color: [1, 0.9, 0.5], shake: 0.8, stop: 0.08 });
+      G.HUD && G.HUD.toast && G.HUD.toast('SECOND LIFE!'); G.HUD && G.HUD.big && G.HUD.big('SECOND LIFE!', '#ffe066');
+      G.events.emit('secondLife', { model: this });
+      return true;
+    }
     destroy() {
       if (this.wrecked) return;
+      if (this.tryRevive()) return;
       this.wrecked = true; this.burning = true; this.burnT = 12;
       const p = this.v.root.position;
       G.FX && G.FX.explosion(p.x, p.y + 0.8, p.z, 1.0, 'car');

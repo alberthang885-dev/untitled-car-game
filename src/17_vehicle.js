@@ -28,7 +28,7 @@ G.VehicleController = class VehicleController {
     this.grounded = true; this.airTime = 0; this.pitch = 0; this.roll = 0; this.pitchRate = 0; this.rollRate = 0;
     this.gPitch = 0; this.gRoll = 0; this.visPitch = 0; this.visPitchV = 0; this.visRoll = 0; this.visRollV = 0; this.heave = 0; this.heaveV = 0;
     this.susp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.steerVis = 0;
-    this.drifting = false; this.driftDir = 0; this.driftTime = 0; this.slip = 0; this.spinOut = 0; this.prevVelAng = heading;
+    this.drifting = false; this.driftDir = 0; this.driftTime = 0; this.driftScore = 0; this.straightT = 0; this.airDashed = false; this.slip = 0; this.spinOut = 0; this.prevVelAng = heading;
     this.nitroActive = false; this.rpm = 900; this.gear = 1; this.shift = 0; this.surface = 'road';
     this.longAcc = 0; this.latAcc = 0; this.vy = 0; this.airYaw = 0; this.airPitchAcc = 0; this.airRollAcc = 0;
     this.impact = 0; this.scrape = 0; this.contactPt = null; this.inWater = false; this.landed = 0; this.wheelspin = 0; this.lastStepUp = 0;
@@ -126,7 +126,7 @@ G.VehicleController = class VehicleController {
       else if (s.drive === 'RWD' && inp.throttle > 0.9 && st > 0.85 && vF > 9 && vF < 30 && s.drift > 0.75) enter = true;
       else if (Math.abs(delta) > 0.45 && st > 0.45 && Math.sign(-delta) === Math.sign(this.steer)) enter = true;
       if (enter) {
-        this.drifting = true; this.driftDir = Math.sign(this.steer) || 1; this.driftTime = 0;
+        this.drifting = true; this.driftDir = Math.sign(this.steer) || 1; this.driftTime = 0; this.driftScore = 0; this.straightT = 0;
         this.yawRate += -this.driftDir * (0.9 + s.drift * 0.9);
         G.events.emit('driftStart', {});
       }
@@ -134,6 +134,8 @@ G.VehicleController = class VehicleController {
     let grip;
     if (this.drifting) {
       this.driftTime += dt;
+      // only a real slide counts: meaningful slip angle at speed; straight for 0.45 s = the drift is over (even with Space or throttle held)
+      if (Math.abs(delta) > 0.2 && sp > 10) { this.driftScore += dt; this.straightT = 0; } else this.straightT += dt;
       const sd = this.steer * this.driftDir;
       const mag = M.clamp(s.driftAngle * (1 + 0.85 * sd) * (inp.throttle > 0.2 || inp.handbrake ? 1 : 0.6) + (inp.handbrake ? 0.08 : 0), 0.05, 1.05);
       // let go of the steering but stay on the throttle: the drift holds; let go of both: it straightens
@@ -145,7 +147,7 @@ G.VehicleController = class VehicleController {
       this.yawRate = M.damp(this.yawRate, M.clamp(yawT, -3.6, 3.6), 9, dt);
       grip = s.driftGrip * (1 + Math.max(0, -sd) * 0.6) * gripMul * (inp.handbrake ? 0.75 : 1) * (inp.throttle > 0.2 ? 1 : 1.35);
       // exit conditions
-      if ((!inp.handbrake && Math.abs(delta) < (released ? 0.22 : 0.12) && this.driftTime > 0.35) || sp < 6.5) this.endDrift(false);
+      if ((!inp.handbrake && Math.abs(delta) < (released ? 0.22 : 0.12) && this.driftTime > 0.35) || sp < 6.5 || this.straightT > 0.45) this.endDrift(false);
       else if (Math.abs(delta) > 2.4) { this.endDrift(true); this.spinOut = 1.2; }
     } else if (this.spinOut > 0) {
       this.spinOut -= dt; grip = 1.2;
@@ -166,12 +168,12 @@ G.VehicleController = class VehicleController {
     vR = nvR;
     this.latAcc = this.yawRate * vF;
     this.vel.x = fx * vF + rx * vR; this.vel.z = fz * vF + rz * vR;
-    this.airTime = 0;
+    this.airTime = 0; this.airDashed = false;
   }
   endDrift(spun) {
     if (!this.drifting) return;
     this.drifting = false;
-    G.events.emit('driftEnd', { time: this.driftTime, spun });
+    G.events.emit('driftEnd', { time: this.driftScore || 0, spun }); // time = seconds of REAL sliding (slip > 11 deg at speed), not time since entry
   }
 
   airStep(dt) {
@@ -181,6 +183,10 @@ G.VehicleController = class VehicleController {
     const dr = 1 - 0.06 * dt; this.vel.x *= dr; this.vel.z *= dr;
     // rocket boosters work in the air too: nitro holds you up and pushes you forward
     if (this.nitroActive) { this.vel.y += 9 * dt; this.vel.x += Math.sin(this.heading) * 6 * dt; this.vel.z += Math.cos(this.heading) * 6 * dt; }
+    // air control (arcade): W/S push along the heading, A/D slide the car sideways, so tractor beams and rocket launches can be escaped (not while Space+W/S is pitching)
+    { const hb = inp.handbrake ? 0.15 : 1, f = (inp.throttle - inp.brake) * hb, sd = inp.steer * hb, sh = Math.sin(this.heading), ch = Math.cos(this.heading);
+      this.vel.x += (sh * f * 13 - ch * sd * 9) * dt; this.vel.z += (ch * f * 13 + sh * sd * 9) * dt;
+      const hs = Math.hypot(this.vel.x, this.vel.z), cap = Math.max(this.s.topSpeed * 1.25, 34); if (hs > cap && (f || sd)) { const k = Math.max(cap / hs, 1 - 6 * dt); this.vel.x *= k; this.vel.z *= k; } }
     // controls: steer = yaw spin, Space + W/S = pitch (no barrel rolls)
     this.airYaw = M.damp(this.airYaw, -this.steer * 3.4, 3, dt);
     this.yawRate = M.damp(this.yawRate, this.airYaw, 2.2, dt);
@@ -440,6 +446,7 @@ G.Player = (() => {
     if (!P.vc) { P.vc = new G.VehicleController(def); P.vc.setDef(def, stats); } else { const p = P.vc.pos.clone(), h = P.vc.heading; P.vc.setDef(def, stats); P.vc.reset(p.x, p.y, p.z, h); }
     P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 4 }); // the player soaks far more than anyone else
     P.vc.dmg = P.dmg; P.vc.dmgModel = P.dmg; P.wreckT = 0;
+    P.dmg.secondLife = !!parts.secondLife; P.bal = { dur: +parts.balloons || 0, t: 0, cd: 0, grp: null }; // charm + balloon mods
     P.vc.smokeRGB = parts.smoke ? new THREE.Color(parts.smoke).toArray() : null; P.vc.flameColor = parts.flames ? new THREE.Color(parts.flames) : null;
     G.Save.data.player.selectedCar = id; G.Save.save();
     G.events.emit('carChanged', def);
@@ -463,7 +470,15 @@ G.Player = (() => {
     const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
     if ((P.jumpCd || 0) > G.time) return;
     const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;
-    if (!vc.grounded && !wedged && !vc.flipped) return; // no double jumps in normal flight
+    if (!vc.grounded && !wedged && !vc.flipped) { // one AIR DASH per airtime: burst in the steered direction + a small upward kick (cooldown shared with jump)
+      if (vc.airDashed || vc.airTime < 0.25) return;
+      vc.airDashed = true; P.jumpCd = G.time + 1.1;
+      const i = vc.input; let f = i.throttle - i.brake; if (Math.abs(f) < 0.1 && Math.abs(i.steer) < 0.1) f = 1;
+      const sh = Math.sin(vc.heading), ch = Math.cos(vc.heading); let dx = sh * f - ch * i.steer, dz = ch * f + sh * i.steer; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      vc.vel.x += dx * 13; vc.vel.z += dz * 13; vc.vel.y = Math.max(vc.vel.y, 0) + 4.5;
+      G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.add.emit({ x: vc.pos.x - dx * 1.2 + Math.cos(a) * 0.5, y: vc.pos.y + 0.3, z: vc.pos.z - dz * 1.2 + Math.sin(a) * 0.5, vx: -dx * 5 + Math.cos(a) * 2, vy: 0.5, vz: -dz * 5 + Math.sin(a) * 2, life: 0.35, size: 0.5, c0: [0.7, 0.9, 1.4, 1], c1: [0.3, 0.5, 1, 0], frame: 2, grav: 0 }); });
+      G.Audio && G.Audio.jump && G.Audio.jump(); G.events.emit('airDash', { self: vc }); return;
+    }
     P.jumpCd = G.time + 1.1;
     const fx = Math.sin(vc.heading), fz = Math.cos(vc.heading);
     if (vc.flipped) { // pop up and roll back over in the air
@@ -475,6 +490,34 @@ G.Player = (() => {
     G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.alpha.emit({ x: vc.pos.x + Math.cos(a) * 1.4, y: vc.pos.y + 0.1, z: vc.pos.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 3, vy: 0.6, vz: Math.sin(a) * 3, life: 0.6, size: 0.6, size1: 1.8, c0: [0.8, 0.78, 0.74, 0.5], c1: [0.6, 0.6, 0.6, 0], frame: 0, grav: -0.2 }); });
     G.Audio && G.Audio.jump && G.Audio.jump();
     G.events.emit('jump', { self: vc });
+  };
+  // BALLOONS (E): a few coloured balloons lift the car (~6 s), you drift and steer gently, then they pop and you fall; recharge ~20 s
+  P.inflate = function () {
+    const b = P.bal, vc = P.vc; if (!b || !b.dur || b.t > 0 || b.cd > 0 || !P.enabled || P.dmg.wrecked || vc.flipped || vc.inWater) return false;
+    b.t = b.dur; b.cd = 0; if (vc.grounded) vc.launch(4.5, 0);
+    const g = new THREE.Group(), cols = [0xff4a5a, 0xffd84a, 0x4ac8ff, 0x7aff8a, 0xff7ad8], hb = vc.def.body, top = (hb.belt ? hb.belt[1] : 1.2) + 0.3;
+    cols.forEach((c, k) => { const a = k / cols.length * TAU, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.9, h = 3.4 + (k % 3) * 0.5;
+      const bm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); bm.scale.y = 1.2; bm.position.set(x * 1.4, top + h, z * 1.4); g.add(bm);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, h, 3), new THREE.MeshBasicMaterial({ color: 0xeeeeee })); st.position.set(x * 0.7, top + h / 2, z * 0.7); st.lookAt(bm.position); st.rotateX(Math.PI / 2); g.add(st); });
+    P.visual.root.add(g); b.grp = g;
+    G.Audio && G.Audio.jump && G.Audio.jump(); G.HUD && G.HUD.toast && G.HUD.toast('BALLOONS!'); G.events.emit('balloons', { on: true });
+    return true;
+  };
+  P.popBalloons = function () {
+    const b = P.bal; if (!b || !b.grp) return; const vc = P.vc;
+    b.grp.traverse(o => { if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') { const w = o.getWorldPosition(new THREE.Vector3()); G.FX && G.FX.add && G.FX.add.emit && G.FX.add.emit({ x: w.x, y: w.y, z: w.z, vx: G.rand.range(-3, 3), vy: G.rand.range(0, 3), vz: G.rand.range(-3, 3), life: 0.4, size: 0.9, size1: 0.2, c0: [3, 2.4, 1.2, 1], c1: [1, 0.4, 0.1, 0], frame: 2, grav: 0 }); } if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    b.grp.parent && b.grp.parent.remove(b.grp); b.grp = null; b.t = 0; b.cd = (b.dur >= 9 ? 16 : 20); G.Audio && G.Audio.pop && G.Audio.pop(); G.events.emit('balloons', { on: false });
+  };
+  P.balloonStep = function (dt) {
+    const b = P.bal, vc = P.vc; if (!b || !b.dur) return;
+    if (G.Input && G.Input.pressed && G.Input.pressed('balloon')) P.inflate();
+    if (b.cd > 0) { b.cd -= dt; if (b.cd <= 0 && G.HUD && G.HUD.toast) G.HUD.toast('BALLOONS READY'); }
+    if (b.t <= 0) return;
+    b.t -= dt;
+    if (b.t <= 0 || P.dmg.wrecked || vc.flipped || vc.inWater) { P.popBalloons(); return; }
+    if (vc.grounded) vc.launch(3.5, 0);
+    else { vc.vel.y += (G.GRAVITY + (3.4 - vc.vel.y) * 2.5) * dt; const k = Math.exp(-0.35 * dt); vc.vel.x *= k; vc.vel.z *= k; } // cancel gravity, ease toward a slow rise, bleed speed so you drift
+    if (b.grp) { const sw = Math.sin(G.realTime * 2.3) * 0.06, w = b.t < 1 ? 1 + Math.sin(G.realTime * 40) * 0.08 : 1; b.grp.rotation.set(sw, 0, -sw * 0.8); b.grp.scale.setScalar(w); }
   };
   P.unstick = function () {
     const n = G.City.nearestLane(P.safe ? P.safe.x : P.vc.pos.x, P.safe ? P.safe.z : P.vc.pos.z);
@@ -499,6 +542,7 @@ G.Player = (() => {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
     } else { vc.input.throttle = 0; vc.input.brake = 0.3; vc.input.steer = 0; vc.input.handbrake = 0; vc.input.nitro = 0; }
+    P.balloonStep(dt);
     vc.step(dt);
   };
   P.update = function (dt) {

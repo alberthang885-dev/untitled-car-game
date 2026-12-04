@@ -8,6 +8,17 @@
 //   paint    : clearcoat car paint with procedural liveries.
 // ---------------------------------------------------------------------------
 G.Materials = (() => {
+  // ---- MATTE FINISH (global): patch three's PBR chunks once, before any program compiles.
+  // soft wrap diffuse (terminator glows warm), muted direct+env specular, roughness floor => no mirror hot spots anywhere (cars, world, props).
+  { const SC = THREE.ShaderChunk, lp = SC.lights_physical_pars_fragment;
+    if (lp && !SC._matte) {
+      SC.lights_physical_pars_fragment = lp
+        .replace('vec3 irradiance = dotNL * directLight.color;', 'float dotW = saturate( ( dot( geometryNormal, directLight.direction ) + 0.45 ) / 1.45 ); vec3 irradiance = directLight.color * ( dotNL + ( dotW - dotNL ) * vec3( 1.0, 0.78, 0.55 ) * 0.9 );')
+        .replace('reflectedLight.directSpecular += irradiance * BRDF_GGX(', 'reflectedLight.directSpecular += 0.22 * dotNL * directLight.color * BRDF_GGX(')
+        .replace('reflectedLight.indirectSpecular += radiance * singleScattering;', 'reflectedLight.indirectSpecular += 0.3 * radiance * singleScattering;');
+      SC.lights_physical_fragment = SC.lights_physical_fragment.replace('material.roughness = max( roughnessFactor, 0.0525 );', 'material.roughness = max( roughnessFactor, 0.66 );');
+      SC._matte = 1;
+    } }
   const Mt = {};
   const common = { uNight: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uLights: { value: 0 } };
   Mt.common = common;
@@ -104,7 +115,7 @@ G.Materials = (() => {
             glass = mix(glass, vec3(0.55, 0.52, 0.48) * 0.35, blinds * 0.8);
             alb = mix(alb, glass, mask);
             fRough = mix(0.86, mix(0.32 + 0.1 * h, 0.6, blinds), mask);
-            fMetal = mix(0.0, 0.25, mask);
+            fMetal = 0.0; fEmis += tint * 0.07 * mask * (1.0 - blinds); // soft tinted daytime glow, no mirror
             // night lighting
             float floorId = id.y;
             float dens = (lobby ? 0.9 : vFac2.z * 0.75) * (0.35 + 0.65 * uLights);
@@ -119,7 +130,7 @@ G.Materials = (() => {
           } else if (style == 6.0) { // corrugated industrial
             float c = 0.5 + 0.5 * sin(uvm.x * 6.2831 * 3.2);
             alb *= mix(0.78, 1.05, c);
-            fRough = 0.6; fMetal = 0.35;
+            fRough = 0.7; fMetal = 0.1;
             float band = rectAA(vec2(fract(uvm.x / 6.0), uvm.y), vec4(0.1, 0.9, vFac.z - 1.6, vFac.z - 0.6));
             alb = mix(alb, vec3(0.05, 0.07, 0.08), band);
             fEmis += vec3(1.0, 0.8, 0.5) * band * uLights * 0.9 * step(0.45, fh(vec2(floor(uvm.x / 6.0), seed)));
@@ -131,7 +142,7 @@ G.Materials = (() => {
           } else if (style == 10.0) { // container ribs
             float c = 0.5 + 0.5 * sin(uvm.x * 6.2831 * 3.5);
             alb *= mix(0.7, 1.05, c) * mix(0.9, 1.05, nz.r);
-            fRough = 0.55; fMetal = 0.3;
+            fRough = 0.7; fMetal = 0.1;
           } else { // plain concrete / roof
             alb *= mix(0.92, 1.06, nz.r);
             fRough = 0.92;
@@ -342,7 +353,7 @@ G.Materials = (() => {
   Mt.foliage.customProgramCacheKey = () => 'foliage1';
   Mt.bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
   Mt.flat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, flatShading: true });
-  Mt.flatMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.75 });
+  Mt.flatMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.3 });
 
   // ======================================================== LIGHTS / EMISSIVE
   Mt.lamp = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.85, 0.6) });
@@ -360,7 +371,7 @@ G.Materials = (() => {
     const key = [hex, livery, accentHex, opts.len || 0, opts.belt || 0, opts.sheet ? JSON.stringify(opts.sheet) : ''].join('|');
     if (paintCache.has(key) && !opts.unique) return paintCache.get(key);
     const m = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(hex), metalness: 0.08, roughness: 0.52, clearcoat: 0.22, clearcoatRoughness: 0.35, envMapIntensity: 0.4,
+      color: new THREE.Color(hex), metalness: 0.0, roughness: 0.7, clearcoat: 0.0, clearcoatRoughness: 0.6, envMapIntensity: 0.3,
       flatShading: true, // crisp low-poly facets instead of blobby smoothing
       side: THREE.DoubleSide, // the inside of the shell is solid too (no see-through cabin)
     });
@@ -437,13 +448,13 @@ G.Materials = (() => {
     m.color.set(hex); m.userData.uAccent.value.set(accentHex || '#111111');
     m.userData.uLivery.value = Math.max(0, Mt.WRAPS.indexOf(livery || 'none'));
   };
-  Mt.glass = new THREE.MeshPhysicalMaterial({ color: 0x141c24, metalness: 0.1, roughness: 0.12, clearcoat: 0.5, clearcoatRoughness: 0.1, envMapIntensity: 0.9 });
-  Mt.glassClear = new THREE.MeshPhysicalMaterial({ color: 0x24323e, metalness: 0.05, roughness: 0.08, transparent: true, opacity: 0.45, envMapIntensity: 1.0, depthWrite: false });
-  Mt.chrome = new THREE.MeshStandardMaterial({ color: 0xdfe6ee, metalness: 1.0, roughness: 0.12 });
+  Mt.glass = new THREE.MeshPhysicalMaterial({ color: 0x141c24, metalness: 0.0, roughness: 0.6, clearcoat: 0.0, envMapIntensity: 0.3 });
+  Mt.glassClear = new THREE.MeshPhysicalMaterial({ color: 0x24323e, metalness: 0.0, roughness: 0.6, transparent: true, opacity: 0.45, envMapIntensity: 0.3, depthWrite: false });
+  Mt.chrome = new THREE.MeshStandardMaterial({ color: 0xc4cad2, metalness: 0.35, roughness: 0.6 });
   Mt.trim = new THREE.MeshStandardMaterial({ color: 0x0d0f12, metalness: 0.2, roughness: 0.55 });
-  Mt.carbon = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.45, roughness: 0.3 });
+  Mt.carbon = new THREE.MeshStandardMaterial({ color: 0x15171b, metalness: 0.15, roughness: 0.6 });
   Mt.rubber = new THREE.MeshStandardMaterial({ color: 0x111113, metalness: 0.0, roughness: 0.92, vertexColors: true });
-  Mt.rim = new THREE.MeshStandardMaterial({ color: 0xc8ced6, metalness: 0.95, roughness: 0.22 });
+  Mt.rim = new THREE.MeshStandardMaterial({ color: 0xaeb4bc, metalness: 0.3, roughness: 0.6 });
   Mt.interior = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.8 });
   Mt.headlight = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1) });
   Mt.taillight = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.05, 0.03) });

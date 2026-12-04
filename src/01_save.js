@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 G.Save = {
   KEY: 'lakesideRush.save.v1',
-  VERSION: 6,
+  VERSION: 7,
   data: null,
   _timer: 0,
 
@@ -38,6 +38,10 @@ G.Save = {
         owned: ['comet', 'cab'],
         cars: {},                 // id -> { paint, accent, livery, mods: {slot: modId}, bought: [modId] }
       },
+      tutorialDone: false,        // guided tutorial finished or skipped
+      mapsDone: {},               // mapId -> true once wanted 10 was reached on it
+      ach: {},                    // achievementId -> unlock time
+      cnt: {},                    // achievement counters (cops wrecked, ...)
       stats: { distance: 0, topSpeed: 0, bestDrift: 0, longestAir: 0, nearMisses: 0, playTime: 0, wrecks: 0, kills: 0, earned: 0 },
     };
   },
@@ -52,6 +56,7 @@ G.Save = {
     2: (d) => { if (d.settings) { d.settings.crt = 0; } d.version = 3; },
     3: (d) => { if (d.settings) d.settings.retroRes = 480; d.version = 4; },
     5: (d) => { if (d.settings) d.settings.gfx = 'cinematic'; d.version = 6; },
+    6: (d) => { d.tutorialDone = !!(d.stats && d.stats.playTime > 120); d.mapsDone = d.mapsDone || {}; d.ach = d.ach || {}; d.cnt = d.cnt || {}; d.version = 7; }, // existing players skip the first-launch tutorial prompt
     4: (d) => { if (d.settings && (d.settings.musicVolume ?? 0.6) <= 0.6) d.settings.musicVolume = 1.0; d.version = 5; },
   },
 
