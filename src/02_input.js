@@ -15,12 +15,13 @@ G.Input = {
     brake: ['KeyS', 'ArrowDown'],
     left: ['KeyA', 'ArrowLeft'],
     right: ['KeyD', 'ArrowRight'],
-    handbrake: ['ShiftLeft', 'ShiftRight'],
-    nitro: ['KeyQ', 'KeyN'],
+    handbrake: ['Space'],
+    nitro: ['ShiftLeft', 'ShiftRight', 'KeyN'],
+    balloon: ['KeyE'],
     horn: ['KeyH'],
     lookBack: ['KeyB'],
     camera: ['KeyC'],
-    jump: ['Space', 'KeyF'],
+    jump: ['KeyQ', 'KeyF'],
     reset: ['KeyR'],
     pause: ['Escape', 'KeyP'],
     lights: ['KeyL'],
@@ -74,6 +75,7 @@ G.Input = {
       }
       if (edge(3)) this._padPressed.camera = true;
       if (edge(0)) this._padPressed.jump = true;
+      if (edge(12) && !this.menuHandler) this._padPressed.balloon = true;
       if (edge(8)) this._padPressed.reset = true;
       if (edge(9)) this._padPressed.pause = true;
       if (this.menuHandler) {

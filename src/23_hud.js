@@ -270,7 +270,7 @@ G.HUD = (() => {
   };
   H.hints = function (show) {
     const h = $('hints');
-    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SHIFT</b> drift', '<b>Q</b> nitro', '<b>SPACE</b> jump', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
+    h.innerHTML = ['<b>W/S</b> drive', '<b>A/D</b> steer', '<b>SPACE</b> drift', '<b>SHIFT</b> nitro', '<b>Q</b> jump', '<b>C</b> camera', '<b>ESC</b> pause'].map(x => `<span>${x}</span>`).join('');
     h.classList.toggle('fade', !show);
   };
   return H;

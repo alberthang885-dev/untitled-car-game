@@ -155,12 +155,12 @@ G.UI = (() => {
   U.screens.controls = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
-    const groups = [['DRIVING', [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Drift (handbrake)', ['SHIFT']], ['Nitro', ['Q']], ['Horn', ['H']]]],
-      ['AIR', [['Jump / flip back / unstick', ['SPACE']], ['Pitch (hold Shift)', ['W', 'S']], ['Spin', ['A', 'D']]]],
+    const groups = [['DRIVING', [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Drift (handbrake)', ['SPACE']], ['Nitro', ['SHIFT']], ['Balloons (mod)', ['E']], ['Horn', ['H']]]],
+      ['AIR', [['Jump / flip back / unstick', ['Q']], ['Pitch (hold Space)', ['W', 'S']], ['Spin', ['A', 'D']]]],
       ['VIEW', [['Camera', ['C']], ['Look back', ['B']], ['Pause', ['ESC']]]]];
     d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera.</div>
       ${groups.map(([t, rows]) => `<div class="sectionT">${t}</div><div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>`).join('')}
-      <div class="sub tip">Tip: tap Shift while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro (Q) refills slowly on its own.</div>`;
+      <div class="sub tip">Tip: tap Space while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro (Shift) refills slowly on its own.</div>`;
     ptitle(d);
     const act = document.createElement('div'); act.className = 'actions';
     act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));

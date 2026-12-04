@@ -9,6 +9,10 @@ G.TITLE = 'UNTITLED CAR GAME';
 G.time = 0;        // seconds of unpaused game time
 G.realTime = 0;    // seconds since boot
 G.frame = 0;
+// maps: the world is generated once at boot, so switching map stores the choice and reloads the page
+G.MAPS = { lakeside: { id: 'lakeside', name: 'Lakeside', diff: 'MEDIUM' }, purple: { id: 'purple', name: 'Zone: Purple', diff: 'HARD' } };
+G.MAP = (() => { try { const m = new URLSearchParams(location.search).get('map') || localStorage.getItem('ucg_map'); return G.MAPS[m] ? m : 'lakeside'; } catch (e) { return 'lakeside'; } })();
+G.setMap = id => { if (!G.MAPS[id]) return; try { localStorage.setItem('ucg_map', id); } catch (e) {} if (id !== G.MAP) location.reload(); };
 
 const TAU = Math.PI * 2;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
