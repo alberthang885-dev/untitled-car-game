@@ -87,7 +87,7 @@ G.Game = (() => {
       menuFocus.pos.copy(G.CameraRig.look);
       G.Traffic.spawnAround(menuFocus.pos.x, menuFocus.pos.z, true);
       G.Render.renderer.compile(scene, G.CameraRig.cam);
-      L.set(1, 'Welcome to Lakeside'); await nextFrame();
+      L.set(1, G.MAP === 'purple' ? 'Entering Zone: Purple' : 'Welcome to Lakeside'); await nextFrame();
       Gm.state = 'title';
       G.UI.show('title');
       setTimeout(() => L.done(), 250);
@@ -117,7 +117,7 @@ G.Game = (() => {
       P.enabled = true; Gm.state = 'play';
       Gm.run = { earned: 0, top: 0, bestAir: 0, tricks: 0, maxW: 0, t0: performance.now() }; Gm.runLive = true; G.Score.combo = 0; G.Style.reset();
       G.HUD.started = false; G.HUD.district = null;
-      setTimeout(() => { G.HUD.banner('LAKESIDE CITY', '#36e6ff'); G.HUD.started = true; }, 600);
+      setTimeout(() => { G.HUD.banner(G.MAP === 'purple' ? 'ZONE: PURPLE' : 'LAKESIDE CITY', G.MAP === 'purple' ? '#e04dff' : '#36e6ff'); G.HUD.started = true; }, 600);
       G.Audio.unlock();
     });
   };
@@ -218,7 +218,7 @@ G.Game = (() => {
     G.Ragdoll.update(dt, P.vc);
     G.Props.update(dt, P.vc.pos);
     G.FX.update(dt);
-    G.CameraRig.follow(P.vc, dt);
+    G.CameraRig.follow(P.vc, dt); G.AntiGrav.camera(dt);
     G.Audio.update(P.vc, dt, true);
     G.HUD.update(dt, P.vc);
     G.Save.data.stats.playTime += dt;

@@ -467,7 +467,7 @@ G.Player = (() => {
   // stuck? put the car back on the nearest road — no repair, no free escape button
   // JUMP (F): a hop that also flips you back onto your wheels or pops you out of wherever you're wedged
   P.jump = function () {
-    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
+    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked || G.AntiGrav.active) return;
     if ((P.jumpCd || 0) > G.time) return;
     const bj = P.def && P.def.special === 'bouncy' ? 1.45 : 1, jcd = bj > 1 ? 0.55 : 1.1; // pogo car: higher hops, faster recovery
     const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;
@@ -543,12 +543,14 @@ G.Player = (() => {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
     } else { vc.input.throttle = 0; vc.input.brake = 0.3; vc.input.steer = 0; vc.input.handbrake = 0; vc.input.nitro = 0; }
+    if (G.AntiGrav.step(dt)) return; // locked onto an anti-gravity tube (Zone: Purple)
     P.balloonStep(dt);
     vc.step(dt);
   };
   P.update = function (dt) {
     const vc = P.vc, v = P.visual;
     vc.applyVisual(v, dt);
+    G.AntiGrav.visual(v);
     v.chassis.updateMatrixWorld(true);
     P.dmg.update(dt);
     if (P.dmg.wrecked) { P.wreckT += dt; if (P.wreckT > 2.6 && !P.deadSent) { P.deadSent = true; G.Save.data.stats.wrecks++; G.events.emit('playerDead', {}); } }

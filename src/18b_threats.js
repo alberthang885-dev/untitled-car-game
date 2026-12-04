@@ -260,7 +260,7 @@ G.Threats = (() => {
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
     announce(W);
-    const wantH = chase ? (W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
+    const PU = G.MAP === 'purple', wantH = chase ? (PU ? (W >= 4 ? 2 : W >= 2 ? 1 : 0) : W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase && !PU ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
     if (activeU.length < wantU) addUfo(player);
@@ -356,7 +356,7 @@ G.Threats = (() => {
   T.annW = 0;
   function announce(W) {
     if (W <= T.annW) return;
-    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 ? null : MILESTONES.filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
+    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 && G.MAP !== 'purple' ? null : (G.MAP === 'purple' ? G.Purple.MILESTONES : MILESTONES).filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
     if (hit && G.HUD && G.HUD.comic) G.HUD.comic(hit.line, hit.sub, hit.color, 3400, hit.who);
   }
   T.reset = function () {

@@ -51,7 +51,7 @@ G.Police = (() => {
     const vc = new G.VehicleController(def); vc.setDef(def, st);
     vc.reset(x, G.World.groundHeight(x, z, 30, 60), z, heading);
     vc.vel.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
-    const look = type === 'police' ? { paint: '#f2f2f2', livery: 'police', accent: '#111111' } : { paint: '#56613f', livery: 'camo', accent: '#2e3524' };
+    const look = G.MAP === 'purple' ? (type === 'police' ? { paint: '#2a0f3e', livery: 'police', accent: '#e04dff' } : { paint: '#3a2a52', livery: 'camo', accent: '#1a1026' }) : type === 'police' ? { paint: '#f2f2f2', livery: 'police', accent: '#111111' } : { paint: '#56613f', livery: 'camo', accent: '#2e3524' };
     const v = G.VehicleFactory.build(def, look, { detail: 0.6, interior: false, uniqueLights: true });
     v.root.remove(v.blob); P.scene.add(v.root);
     const turret = type === 'tank' ? tankBody(v) : null;
@@ -156,10 +156,11 @@ G.Police = (() => {
     // spawn / despawn
     const alive = P.units.filter(u => !u.dmg.wrecked);
     P.spawnT = (P.spawnT || 0) - dt; P.immuneT = Math.max(0, P.immuneT - dt);
-    if (W > 0 && !P.calm && alive.length < Math.min(9, W + 1) && P.spawnT <= 0) {
-      P.spawnT = 1.2;
+    const PU = G.MAP === 'purple';
+    if (W > 0 && !P.calm && alive.length < (PU ? Math.min(12, W + 3) : Math.min(9, W + 1)) && P.spawnT <= 0) {
+      P.spawnT = PU ? 0.8 : 1.2;
       const nArmy = alive.filter(u => u.type === 'army').length, nTank = alive.filter(u => u.type === 'tank').length;
-      trySpawn(player, W >= 7 && nTank < Math.min(2, Math.floor((W - 5) / 2)) ? 'tank' : W >= 5 && nArmy < Math.min(4, W - 4) ? 'army' : 'police');
+      trySpawn(player, PU ? (W >= 5 && nTank < Math.min(3, Math.floor((W - 3) / 2)) ? 'tank' : W >= 3 && nArmy < Math.min(6, W - 2) ? 'army' : 'police') : W >= 7 && nTank < Math.min(2, Math.floor((W - 5) / 2)) ? 'tank' : W >= 5 && nArmy < Math.min(4, W - 4) ? 'army' : 'police');
     }
     // reckless driving is a crime too: flat out, or on the pavement
     if (G.Game.state === 'play') { let r = 0; if (player.speed > 38) r += 0.12; if (player.speed > 9 && player.grounded && !C.onRoad(player.pos.x, player.pos.z)) r += 0.45; if (r) P.crime(r * dt); }
