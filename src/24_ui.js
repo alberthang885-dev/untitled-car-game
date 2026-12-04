@@ -347,7 +347,7 @@ G.UI = (() => {
     }
     function card(item) {
       const def = item.model && G.Vehicles.get(item.model), r = G.RARITY.find(x => x.id === item.rarity) || G.rarityOf(def);
-      return `<div class="rcard${item.golden ? ' gold' : ''}" style="--rc:${r.color}"><img src="${G.Cases.thumb(item.sheet)}"><div class="rn">${def ? def.name : item.sheet.name.split(' #')[0]}</div><div class="rb"></div></div>`;
+            return `<div class="rcard${item.golden ? ' gold' : ''}" style="--rc:${r.color}">${def ? `<img class="car" data-m="${def.id}" data-p="${item.paint || ''}" data-a="${item.accent || ''}">` : ''}<img class="wrap" src="${G.Cases.thumb(item.sheet)}"><div class="rn">${def ? def.name : item.sheet.name.split(' #')[0]}</div><div class="rb"></div></div>`;
     }
     function openCase(c) {
       if (spinning || !G.Economy.spend(c.price)) return;
@@ -357,6 +357,11 @@ G.UI = (() => {
       const items = []; for (let i = 0; i < 56; i++) items.push(i === 48 ? win : G.Cases.roll(c, seed + 1000 + i));
       const strip = reel.querySelector('.strip');
       strip.innerHTML = items.map(card).join('');
+      { // car renders fill in a few per tick (winner first) so opening the case never hitches
+        const imgs = [...strip.querySelectorAll('img.car')], order = imgs.map((im, i) => i).sort((a, b) => (a === 48 ? -1 : b === 48 ? 1 : a - b));
+        const fill = () => { for (let k = 0; k < 4 && order.length; k++) { const im = imgs[order.shift()]; if (im) im.src = G.CarThumb(im.dataset.m, im.dataset.p, im.dataset.a); } if (order.length) setTimeout(fill, 16); };
+        fill();
+      }
       strip.style.transition = 'none'; strip.style.transform = 'translateX(0)';
       reel.classList.remove('hidden');
       setTimeout(() => { // timer, not rAF: the reel must finish even if the tab throttles frames

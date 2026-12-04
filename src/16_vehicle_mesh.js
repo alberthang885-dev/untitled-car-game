@@ -441,8 +441,88 @@ G.VehicleFactory = (() => {
       box(chassis, VF.plateFor(def, false), 0.46, 0.11, 0.02, 0, front.ybot + 0.12, zF - 0.02); box(chassis, Mt.chrome, 0.07, 0.045, 0.02, 0, hy - 0.01, zF - 0.02); // badge
       if (detail > 0.5 && b.top.length > 3) { const rp = prof(b.rw ? Math.min(0.95, b.rw[1] + 0.03) : 0.25); box(chassis, Mt.trim, 0.05, 0.06, 0.16, 0, rp.ytop + 0.03, rp.z); }
     }
+    // ---- special-car hardware (15d_specials.js): animated by 17c_specials.js through visual.spec
+    const spec = {};
+    if (p.saw || p.turret || p.cannon || p.tracks || p.bigRockets || p.springs || p.cozy || p.busStripes || p.armourSlits) {
+      const steel = VF.steelMat || (VF.steelMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.6, roughness: 0.5, flatShading: true }));
+      const dark = Mt.trim, M2 = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
+      if (p.saw) {
+        spec.saws = [];
+        const R = 0.46, bladeGeo = new THREE.CylinderGeometry(R, R, 0.04, 24).rotateZ(Math.PI / 2), toothGeo = new THREE.BoxGeometry(0.035, 0.1, 0.1);
+        const yS = front.ybot + R * 0.62;
+        for (const s of [-1, 1]) {
+          const x = s * front.hw * 0.56, z = zF + R * 0.72;
+          box(chassis, dark, 0.08, 0.1, R * 1.1, x, yS, zF + 0.1); // arm
+          const g = new THREE.Group(); g.position.set(x, yS, z); chassis.add(g);
+          const bright = VF.bladeMat || (VF.bladeMat = new THREE.MeshStandardMaterial({ color: 0xd8dde4, metalness: 0.35, roughness: 0.4, emissive: 0x30343a, flatShading: true })); M2(bladeGeo, bright, g, 0, 0, 0); M2(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 10).rotateZ(Math.PI / 2), dark, g, 0, 0, 0);
+          for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; M2(toothGeo, bright, g, 0, Math.cos(a) * R, Math.sin(a) * R, a + 0.5); }
+          spec.saws.push(g);
+        }
+        box(chassis, Mt.lamp, front.hw * 1.2, 0.04, 0.04, 0, yS + R + 0.02, zF + R * 0.72); // hazard guard rail
+      }
+      if (p.turret) {
+        const bp = prof(0.16), y0 = Math.max(bp.ybelt, bp.ybot + 0.4);
+        M2(new THREE.CylinderGeometry(0.34, 0.42, 0.3, 12), dark, chassis, 0, y0 + 0.15, bp.z); M2(new THREE.CylinderGeometry(0.12, 0.12, 0.6, 8), dark, chassis, 0, y0 + 0.55, bp.z);
+        const yaw = new THREE.Group(); yaw.position.set(0, y0 + 0.95, bp.z); yaw.scale.setScalar(1.25); chassis.add(yaw);
+        M2(new THREE.BoxGeometry(0.62, 0.36, 0.7), Mt.paint(def.paint || '#666', 'none', '#111'), yaw, 0, 0, 0);
+        M2(new THREE.BoxGeometry(0.5, 0.08, 0.6), dark, yaw, 0, 0.2, -0.04);
+        for (const s of [-1, 1]) M2(new THREE.CylinderGeometry(0.045, 0.05, 1.0, 8).rotateX(Math.PI / 2), dark, yaw, s * 0.12, 0.02, 0.8);
+        M2(new THREE.BoxGeometry(0.1, 0.1, 0.06), Mt.lamp, yaw, 0, 0.2, 0.3);
+        spec.turret = yaw; spec.muzzle = [0, 0.02, 1.32];
+      }
+      if (p.tracks) {
+        const tl = b.WB + b.wheelR * 2.3, th = b.wheelR * 2 + 0.12, x = b.track + b.wheelW / 2 - 0.02, tw = b.wheelW + 0.16;
+        for (const s of [-1, 1]) {
+          box(chassis, dark, tw, th, tl, s * x, th / 2 + 0.02, b.wheelZ);
+          for (let k = 0; k < 22; k++) box(chassis, steel, tw + 0.02, 0.05, 0.08, s * x, 0.05, b.wheelZ - tl / 2 + (k + 0.5) * tl / 22);
+          box(chassis, Mt.paint(def.paint || '#666', 'none', '#111'), tw + 0.12, 0.06, tl + 0.2, s * x, th + 0.06, b.wheelZ); // fender
+        }
+      }
+      if (p.cannon) {
+        const tp = prof(0.42), yaw = new THREE.Group(); yaw.position.set(0, tp.ytop, tp.z); chassis.add(yaw);
+        const hull = Mt.paint(def.paint || '#56613f', 'none', '#111');
+        M2(new THREE.CylinderGeometry(0.95, 1.15, 0.6, 10), hull, yaw, 0, 0.3, 0);
+        M2(new THREE.BoxGeometry(1.6, 0.5, 2.0), hull, yaw, 0, 0.42, 0.15);
+        M2(new THREE.CylinderGeometry(0.32, 0.32, 0.3, 10), dark, yaw, 0.45, 0.82, -0.35); // hatch
+        M2(new THREE.CylinderGeometry(0.11, 0.14, 3.0, 10).rotateX(Math.PI / 2), dark, yaw, 0, 0.45, 2.55);
+        M2(new THREE.CylinderGeometry(0.17, 0.17, 0.35, 10).rotateX(Math.PI / 2), dark, yaw, 0, 0.45, 3.95);
+        spec.turret = yaw; spec.muzzle = [0, 0.45, 4.15]; spec.big = true;
+      }
+      if (p.bigRockets) {
+        const rp = prof(0.2), y = rp.ytop + 0.18, orange = Mt.paint(def.accent || '#ff5a1f', 'none', '#111');
+        for (const s of [-1, 1]) {
+          const x = s * rp.hw * 0.62;
+          M2(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 12).rotateX(Math.PI / 2), steel, chassis, x, y, rp.z + 0.2);
+          M2(new THREE.ConeGeometry(0.2, 0.42, 12).rotateX(Math.PI / 2), orange, chassis, x, y, rp.z + 1.16);
+          M2(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12).rotateX(Math.PI / 2), orange, chassis, x, y, rp.z - 0.2);
+          M2(new THREE.CylinderGeometry(0.16, 0.24, 0.24, 12).rotateX(Math.PI / 2), dark, chassis, x, y, rp.z - 0.62);
+          for (const r of [0, Math.PI / 2]) M2(new THREE.BoxGeometry(0.02, 0.5, 0.3), orange, chassis, x, y, rp.z - 0.4, 0, 0, r);
+          (spec.boost = spec.boost || []).push([x, y, rp.z - 0.78]);
+        }
+      }
+      if (p.springs) {
+        const rp = prof(0.42), y = rp.ytop, g = new THREE.Group(); g.position.set(0, y, rp.z); chassis.add(g);
+        const coil = new THREE.TorusGeometry(0.16, 0.03, 6, 14).rotateX(Math.PI / 2);
+        for (let k = 0; k < 6; k++) M2(coil, steel, g, 0, 0.06 + k * 0.08, 0);
+        M2(new THREE.SphereGeometry(0.2, 12, 8), Mt.paint(def.accent || '#fff', 'none', '#111'), g, 0, 0.66, 0);
+        spec.spring = g;
+      }
+      if (p.cozy) {
+        const yel = Mt.paint(def.accent || '#f2c230', 'none', '#111'), r0 = prof(0.07), r1 = prof(0.67), y = Math.max(r0.ytop, r1.ytop) + 0.04;
+        box(chassis, yel, Math.max(r0.hw, r1.hw) * 2.1, 0.08, r1.z - r0.z + 0.24, 0, y, (r0.z + r1.z) / 2);
+        for (const s of [-1, 1]) for (const rp of [r0, r1]) M2(new THREE.CylinderGeometry(0.045, 0.045, y - rp.ybelt, 8), yel, chassis, s * rp.hw * 0.86, (y + rp.ybelt) / 2, rp.z);
+        const fp = prof(0.97); for (const s of [-1, 1]) { M2(new THREE.SphereGeometry(0.09, 10, 8), Mt.paint('#f4f4f0', 'none', '#111'), chassis, s * fp.hw * 0.45, fp.ytop + 0.05, fp.z); M2(new THREE.SphereGeometry(0.04, 8, 6), dark, chassis, s * fp.hw * 0.45, fp.ytop + 0.06, fp.z + 0.07); } // googly eyes
+      }
+      if (p.busStripes) {
+        for (const s of [-1, 1]) for (const y of [b.belt[0] - 0.12, b.clear + 0.55]) box(chassis, dark, 0.02, 0.07, b.L * 0.96, s * (prof(0.5).hw + 0.01), y, 0);
+        const sp = prof(0.74), sx = sp.hw + 0.06;
+        M2(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 8).rotateZ(Math.PI / 2), Mt.paint('#c8102e', 'none', '#111'), chassis, -sx - 0.12, b.belt[0] - 0.05, sp.z);
+        box(chassis, dark, 0.14, 0.04, 0.04, -sx, b.belt[0] - 0.05, sp.z);
+      }
+      if (p.armourSlits) { const mp = prof(0.45); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) box(chassis, dark, 0.02, 0.06, 0.34, s * (mp.hw + 0.012), mp.ybelt + 0.25, mp.z - 0.9 + k * 0.8); }
+    }
     // ---- rocket boosters (nitro) with a shader plume
-    const boosters = [];
+    const boosters = spec.boost ? spec.boost.slice() : [];
     for (const s of [-1, 1]) {
       const x = s * rear.hw * 0.42, y = rear.ybot + 0.1, z = zR + 0.02;
       const n = new THREE.Mesh(VF.nozzleGeo, VF.nozzleMat); n.rotation.x = Math.PI / 2; n.position.set(x, y, z - 0.06); chassis.add(n);
@@ -535,7 +615,7 @@ G.VehicleFactory = (() => {
 
     if (p.carbonHood) for (const pn of panels) if (pn.name === 'hood' || pn.name === 'trunk') pn.mesh.material = Mt.carbon;
     const parts = (chassis.userData.partsList || []);
-    return { ride: p.ride || 0, root, chassis, body, panels, parts, wheels, lights, exhausts: exh, boosters, plume: { group: plumeGroup, mat: plumeMat }, paint, glass, glow, blob, blobMat, def, prof, dims: { L: b.L, W: b.W, H: Math.max(...b.top.map(t => t[1])) } };
+    return { spec, ride: p.ride || 0, root, chassis, body, panels, parts, wheels, lights, exhausts: exh, boosters, plume: { group: plumeGroup, mat: plumeMat }, paint, glass, glow, blob, blobMat, def, prof, dims: { L: b.L, W: b.W, H: Math.max(...b.top.map(t => t[1])) } };
   };
 
   // ---- bake a low-detail vehicle into merged geometries for instanced traffic

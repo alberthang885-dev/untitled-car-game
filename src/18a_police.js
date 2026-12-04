@@ -138,8 +138,8 @@ G.Police = (() => {
     a.yawRate += M.clamp((Math.random() - 0.5) * -vn * 0.08, -1.5, 1.5); b.yawRate += M.clamp((Math.random() - 0.5) * -vn * 0.08, -1.5, 1.5);
     const mx = (a.pos.x + b.pos.x) / 2, mz = (a.pos.z + b.pos.z) / 2;
     if (-vn > 2) {
-      G.events.emit('impact', { strength: -vn * Math.min(1.5, 2 * mb / tot) * sa, x: a.pos.x - hit.nx * a.hw, y: a.pos.y + 0.55, z: a.pos.z - hit.nz * a.hw, nx: hit.nx, nz: hit.nz, self: a });
-      G.events.emit('impact', { strength: -vn * Math.min(1.5, 2 * ma / tot), x: b.pos.x + hit.nx * b.hw, y: b.pos.y + 0.55, z: b.pos.z + hit.nz * b.hw, nx: -hit.nx, nz: -hit.nz, self: b });
+      G.events.emit('impact', { strength: -vn * Math.min(1.5, 2 * mb / tot) * sa, x: a.pos.x - hit.nx * a.hw, y: a.pos.y + 0.55, z: a.pos.z - hit.nz * a.hw, nx: hit.nx, nz: hit.nz, veh: true, self: a });
+      G.events.emit('impact', { strength: -vn * Math.min(1.5, 2 * ma / tot), x: b.pos.x + hit.nx * b.hw, y: b.pos.y + 0.55, z: b.pos.z + hit.nz * b.hw, nx: -hit.nx, nz: -hit.nz, veh: true, self: b });
     }
     return -vn;
   }

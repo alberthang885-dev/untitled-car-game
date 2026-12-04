@@ -47,7 +47,7 @@ G.VehicleController = class VehicleController {
     if (wantN && !this.nitroActive) G.events.emit('nitro', { on: true });
     if (!wantN && this.nitroActive) G.events.emit('nitro', { on: false });
     this.nitroActive = wantN;
-    if (wantN) this.nitro = Math.max(0, this.nitro - dt); else this.nitro = Math.min(this.nitroMax, this.nitro + dt * 0.12);
+    if (wantN) this.nitro = Math.max(0, this.nitro - dt); else this.nitro = Math.min(this.nitroMax, this.nitro + dt * (s.nitroRegen || 0.12));
     const top = s.topSpeed * (this.nitroActive ? 1.22 : 1) * (this.dmg ? 1 - 0.14 * this.dmg.missingCount : 1);
 
     if (this.flipped && this.grounded) this.flippedStep(dt);
@@ -469,23 +469,24 @@ G.Player = (() => {
   P.jump = function () {
     const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
     if ((P.jumpCd || 0) > G.time) return;
+    const bj = P.def && P.def.special === 'bouncy' ? 1.45 : 1, jcd = bj > 1 ? 0.55 : 1.1; // pogo car: higher hops, faster recovery
     const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;
     if (!vc.grounded && !wedged && !vc.flipped) { // one AIR DASH per airtime: burst in the steered direction + a small upward kick (cooldown shared with jump)
       if (vc.airDashed || vc.airTime < 0.25) return;
-      vc.airDashed = true; P.jumpCd = G.time + 1.1;
+      vc.airDashed = true; P.jumpCd = G.time + jcd;
       const i = vc.input; let f = i.throttle - i.brake; if (Math.abs(f) < 0.1 && Math.abs(i.steer) < 0.1) f = 1;
       const sh = Math.sin(vc.heading), ch = Math.cos(vc.heading); let dx = sh * f - ch * i.steer, dz = ch * f + sh * i.steer; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
       vc.vel.x += dx * 13; vc.vel.z += dz * 13; vc.vel.y = Math.max(vc.vel.y, 0) + 4.5;
       G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.add.emit({ x: vc.pos.x - dx * 1.2 + Math.cos(a) * 0.5, y: vc.pos.y + 0.3, z: vc.pos.z - dz * 1.2 + Math.sin(a) * 0.5, vx: -dx * 5 + Math.cos(a) * 2, vy: 0.5, vz: -dz * 5 + Math.sin(a) * 2, life: 0.35, size: 0.5, c0: [0.7, 0.9, 1.4, 1], c1: [0.3, 0.5, 1, 0], frame: 2, grav: 0 }); });
       G.Audio && G.Audio.jump && G.Audio.jump(); G.events.emit('airDash', { self: vc }); return;
     }
-    P.jumpCd = G.time + 1.1;
+    P.jumpCd = G.time + jcd;
     const fx = Math.sin(vc.heading), fz = Math.cos(vc.heading);
     if (vc.flipped) { // pop up and roll back over in the air
       const r = vc.gRoll + vc.flipRoll; vc.flipped = false; vc.flipRoll = 0; vc.flipT = 0;
       vc.grounded = true; vc.launch(9, 0); vc.roll = r; vc.rollRate = 0; vc.pitch = vc.gPitch; P.rightT = 1.1;
     } else if (wedged) { vc.pos.y += 1.2; vc.vel.y = 9; vc.vel.x -= fx * 3; vc.vel.z -= fz * 3; }
-    else { const stuck = vc.speed < 2; vc.launch(stuck ? 10.5 : 8, 0); if (stuck) { vc.vel.x += fx * 2; vc.vel.z += fz * 2; } }
+    else { const stuck = vc.speed < 2; vc.launch((stuck ? 10.5 : 8) * bj, 0); if (stuck) { vc.vel.x += fx * 2; vc.vel.z += fz * 2; } }
     P.stuckT = 0;
     G.FX && G.FX.add && G.FX.add.emit && [0, 1, 2, 3, 4, 5].forEach(k => { const a = k / 6 * TAU; G.FX.alpha.emit({ x: vc.pos.x + Math.cos(a) * 1.4, y: vc.pos.y + 0.1, z: vc.pos.z + Math.sin(a) * 1.4, vx: Math.cos(a) * 3, vy: 0.6, vz: Math.sin(a) * 3, life: 0.6, size: 0.6, size1: 1.8, c0: [0.8, 0.78, 0.74, 0.5], c1: [0.6, 0.6, 0.6, 0], frame: 0, grav: -0.2 }); });
     G.Audio && G.Audio.jump && G.Audio.jump();
@@ -587,6 +588,7 @@ G.Player = (() => {
       if (P.odo > 100) { st.distance += P.odo; P.odo = 0; }
     }
     G.FX && G.FX.vehicleEffects(vc, v, dt, true);
+    G.Specials && G.Specials.update(dt);
   };
   return P;
 })();
