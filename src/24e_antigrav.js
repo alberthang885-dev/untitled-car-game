@@ -1,145 +1,218 @@
 // ---------------------------------------------------------------------------
-// ANTI-GRAVITY TUBES (Zone: Purple only) — neon tubes laid along straight
-// streets. Drive into the mouth and the car locks onto the inside of the tube:
-// the track corkscrews up the wall, across the ceiling (upside down) and back
-// down to the road. While locked on, the car runs on a simple "rail" model
-// (speed along the tube + sideways slide) instead of the normal physics, and
-// the camera rolls with it. Lose too much speed on the wall or ceiling and
-// gravity wins: you drop off. Police and traffic can't follow you in.
+// INFINITY CITY (Zone: Purple only) — a second city hangs upside down above
+// you, and roads stretch off into the air between the two.
+//  * The city above is the real streamed city drawn a second time through a
+//    mirror: T(p) = (x + D.x, H - y, z + D.z). It is a second render pass
+//    (G.Render.extraPass) into the same depth buffer, so it always matches
+//    what is loaded and costs no extra geometry.
+//  * Skyways: drivable elevated roads (ramp solids) that climb out of the
+//    street, turn off in different directions above the rooftops and end in a
+//    kicker. Floating road slabs at odd angles fill the gap between cities.
+//  * GRAVITY SHIFT: rise past the midline (y > H/2) and gravity flips: the
+//    car is carried through T^-1 into the "other" section (same physics
+//    world, offset by D), the camera rolls the world over, the car rights
+//    itself and floats down onto the city that used to be the ceiling.
 // ---------------------------------------------------------------------------
 G.AntiGrav = (() => {
-  const A = { active: false, tubes: [] };
-  if (G.MAP !== 'purple') { A.step = () => false; A.visual = () => {}; A.camera = () => {}; return A; }
-  const C = G.City, R = 9, W = 13, TAU2 = Math.PI * 2;
-  const v3 = () => new THREE.Vector3();
-  // tube layouts: start point, direction (unit, along a street), length, turns, colour
-  const LAYOUT = [
-    { x: C.rx(1) + 60, z: C.rz(3), dx: 1, dz: 0, L: 220, turns: 1, col: '#20e0ff', name: 'CORKSCREW' },
-    { x: C.rx(3), z: C.rz(0) + 20, dx: 0, dz: 1, L: 300, turns: 2, col: '#ff3ad0', name: 'DOUBLE TWIST' },
-    { x: C.rx(0) + 20, z: C.rz(1), dx: 1, dz: 0, L: 230, turns: 1, col: '#b04dff', name: 'BARREL ROLL' },
-    { x: C.rx(2) + 20, z: C.rz(5), dx: 1, dz: 0, L: 240, turns: 1, col: '#3dff8a', name: 'UPSIDE DOWN' },
-  ];
-  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  function makeTube(d) {
-    const t = Object.assign({}, d), y0 = G.World.groundHeight(d.x, d.z, 10, 30) + 0.05;
-    t.y0 = y0; t.sx = d.dz; t.sz = -d.dx; // side vector (right of travel): up x dir... any perpendicular works, sign fixed per tube
-    t.s0 = 38; t.s1 = d.L - 38;
-    // frame at (s, u): returns point P, surface normal N (towards the axis = the car's up) and forward F
-    t.theta = s => d.turns * TAU2 * sstep(t.s0, t.s1, s);
-    t.at = function (s, u, P, N) {
-      const ph = t.theta(s) + u / R, sn = Math.sin(ph), cs = Math.cos(ph);
-      const ax = d.x + d.dx * s, az = d.z + d.dz * s, ay = y0 + R; // axis
-      // offset from axis = R * (sin(ph) * side - cos(ph) * up)
-      P.set(ax + R * sn * t.sx, ay - R * cs, az + R * sn * t.sz);
-      N.set(-sn * t.sx, cs, -sn * t.sz);
-      return P;
-    };
-    return t;
-  }
-  // --------------------------------------------------------------- meshes
-  function tubeMesh(t, scene) {
-    const g = new THREE.Group(), P = v3(), N = v3(), col = new THREE.Color(t.col);
-    // driving band: dark glossy-free surface with a bright grid, built as a strip
-    const segS = Math.ceil(t.L / 1.5), segU = 8, pos = [], uv = [], idx = [];
-    for (let i = 0; i <= segS; i++) for (let k = 0; k <= segU; k++) {
-      const s = i / segS * t.L, u = (k / segU - 0.5) * W; t.at(s, u, P, N);
-      pos.push(P.x + N.x * 0.02, P.y + N.y * 0.02, P.z + N.z * 0.02); uv.push(k / segU, s / 6);
-    }
-    for (let i = 0; i < segS; i++) for (let k = 0; k < segU; k++) { const a = i * (segU + 1) + k, b = a + segU + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c2 = cv.getContext('2d');
-    c2.fillStyle = '#0c0814'; c2.fillRect(0, 0, 128, 128); c2.strokeStyle = t.col; c2.lineWidth = 3; c2.globalAlpha = 0.55; c2.strokeRect(0, 0, 128, 128);
-    c2.globalAlpha = 1; c2.lineWidth = 6; c2.beginPath(); c2.moveTo(34, 84); c2.lineTo(64, 50); c2.lineTo(94, 84); c2.stroke(); // chevron
-    c2.fillStyle = t.col; c2.fillRect(0, 0, 6, 128); c2.fillRect(122, 0, 6, 128);
-    const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
-    const band = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: new THREE.Color(1.5, 1.5, 1.5) }));
-    band.receiveShadow = false; g.add(band);
-    // edge rails
-    const glow = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(3) });
-    for (const e of [-1, 1]) { const pts = []; for (let i = 0; i <= segS; i++) { t.at(i / segS * t.L, e * W / 2, P, N); pts.push(P.clone().addScaledVector(N, 0.25)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segS, 0.12, 5, false), glow)); }
-    // full-circle rings so it reads as a tube, plus a gate at each mouth
-    const ringMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), transparent: true, opacity: 0.85 });
-    const ringGeo = new THREE.TorusGeometry(R + 0.3, 0.14, 6, 48);
-    for (let s = 6; s < t.L - 4; s += 14) { const r = new THREE.Mesh(ringGeo, ringMat); r.position.set(t.x + t.dx * s, t.y0 + R, t.z + t.dz * s); r.lookAt(r.position.x + t.dx, r.position.y, r.position.z + t.dz); g.add(r); }
-    for (const s of [0, t.L]) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(R + 0.6, 0.45, 8, 48), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(3.5) }));
-      r.position.set(t.x + t.dx * s, t.y0 + R, t.z + t.dz * s); r.lookAt(r.position.x + t.dx, r.position.y, r.position.z + t.dz); g.add(r);
-    }
-    // a sign over the entrance
-    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 96; const s2 = sc.getContext('2d');
-    s2.fillStyle = '#0a0612'; s2.fillRect(0, 0, 512, 96); s2.font = '900 54px "Arial Black",sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle'; s2.shadowColor = t.col; s2.shadowBlur = 18; s2.fillStyle = t.col; s2.fillText('ANTI-GRAV ' + t.name, 256, 50); s2.shadowBlur = 0; s2.fillStyle = 'rgba(255,255,255,.8)'; s2.fillText('ANTI-GRAV ' + t.name, 256, 50);
-    const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6), new THREE.MeshBasicMaterial({ map: stex, color: new THREE.Color(2, 2, 2), side: THREE.DoubleSide }));
-    sign.position.set(t.x - t.dx * 0.5, t.y0 + 2 * R + 2.4, t.z - t.dz * 0.5); sign.lookAt(sign.position.x - t.dx, sign.position.y, sign.position.z - t.dz); g.add(sign);
-    scene.add(g); t.g = g;
-  }
-  A.init = function (scene) { if (A.ready) return; A.ready = true; for (const d of LAYOUT) { const t = makeTube(d); tubeMesh(t, scene); A.tubes.push(t); } };
+  const A = { active: false, roll: 0, featherT: 0, shifts: 0, floaters: [], hide: [] };
+  A.step = () => false; A.visual = () => {}; A.camera = () => {};
+  if (G.MAP !== 'purple') return A;
+  const C = G.City, H = 76, D = { x: C.BX, z: C.BZ * 2 }, MID = H / 2;
+  A.H = H; A.D = D;
+  const WADD = G.World.add; // the real one: the city streamer swaps World.add while it builds a block, and would unload our decks with it
+  const wadd = o => WADD.call(G.World, o);
 
-  // --------------------------------------------------------------- rail physics
-  const P = v3(), N = v3(), P2 = v3(), N2 = v3(), F = v3(), X = v3(), Mx = new THREE.Matrix4();
-  function frame(t, s, u) { t.at(s, u, P, N); t.at(Math.min(t.L, s + 0.5), u, P2, N2); F.subVectors(P2, P); if (F.lengthSq() < 1e-6) F.set(t.dx, 0, t.dz); F.normalize(); }
-  function attach(t, s, u, v) { A.active = true; A.t = t; A.s = s; A.u = u; A.v = v; A.uv = 0; A.camUp = new THREE.Vector3(0, 1, 0); A.camPos = null; G.Player.vc.rail = true; G.HUD && G.HUD.toast && G.HUD.toast('ANTI-GRAVITY ENGAGED'); G.Audio && G.Audio.whoosh && G.Audio.whoosh(); }
-  function detach(onRoad) {
-    const vc = G.Player.vc, t = A.t; A.active = false; vc.rail = false;
-    frame(t, A.s, A.u);
-    vc.pos.copy(P); vc.vel.copy(F).multiplyScalar(A.v); X.crossVectors(N, F).normalize(); vc.vel.addScaledVector(X, A.uv);
-    vc.heading = Math.atan2(F.x, F.z);
-    if (onRoad) { vc.pos.y = G.World.groundHeight(vc.pos.x, vc.pos.z, vc.pos.y + 2); vc.vel.y = 0; vc.grounded = true; vc.pitch = vc.roll = 0; }
-    else { vc.grounded = false; vc.vel.addScaledVector(N, -2); vc.airTime = 0; } // gravity wins: drop off the wall / ceiling
-    G.CameraRig.snap(vc);
-    if (onRoad && A.v > 10) { G.Economy.add(100, 'ANTI-GRAV', '#e04dff'); try { G.Score.trick('ANTI-GRAV', 100, []); } catch (e) {} }
-  }
-  A.step = function (dt) {
-    const Pl = G.Player, vc = Pl.vc; if (!A.ready || !vc) return false;
-    if (!A.active) { // entry: driving into a tube mouth, on the ground, going the right way
-      if (!vc.grounded || Pl.dmg.wrecked) return false;
-      for (const t of A.tubes) {
-        const dx = vc.pos.x - t.x, dz = vc.pos.z - t.z, s = dx * t.dx + dz * t.dz, u = dx * t.sx + dz * t.sz, along = vc.vel.x * t.dx + vc.vel.z * t.dz;
-        if (s > 0 && s < 7 && Math.abs(u) < W / 2 - 0.6 && along > 6 && Math.abs(vc.pos.y - t.y0) < 1.5) { attach(t, s, u, along); break; }
-      }
-      if (!A.active) return false;
+  // ------------------------------------------------------------ the city overhead
+  const T = new THREE.Matrix4().makeTranslation(D.x, H, D.z).multiply(new THREE.Matrix4().makeScale(1, -1, 1));
+  const Ti = T.clone().invert(), cam2 = new THREE.PerspectiveCamera();
+  cam2.matrixAutoUpdate = false; cam2.matrixWorldAutoUpdate = false;
+  const det = THREE.Matrix4.prototype.determinant, detFlip = function () { return -det.call(this); };
+  A.passOn = true;
+  G.Render.extraPass = function (r, scene, camera) {
+    if (!A.passOn || !A.ready || G.Game.state === 'garage') return;
+    cam2.projectionMatrix.copy(camera.projectionMatrix); cam2.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    cam2.matrix.multiplyMatrices(Ti, camera.matrixWorld); cam2.matrixWorld.copy(cam2.matrix); cam2.matrixWorldInverse.copy(cam2.matrix).invert();
+    const ac = r.autoClear, su = r.shadowMap.autoUpdate, sa = scene.matrixWorldAutoUpdate, vis = A.hide.map(o => o.visible);
+    r.autoClear = false; r.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; A.hide.forEach(o => { o.visible = false; });
+    THREE.Matrix4.prototype.determinant = detFlip; // a mirrored view flips triangle winding: make three.js flip its front faces
+    try { r.render(scene, cam2); } finally { THREE.Matrix4.prototype.determinant = det; r.autoClear = ac; r.shadowMap.autoUpdate = su; scene.matrixWorldAutoUpdate = sa; A.hide.forEach((o, i) => { o.visible = vis[i]; }); }
+  };
+
+  // ------------------------------------------------------------ skyways
+  // polylines of [x, z, y]; consecutive points become ramp solids, joints get a flat pad
+  const rx = C.rx, rz = C.rz;
+  function spiral(cx, cz, r, a0, turns, y0, y1, step = 0.35) { const out = [], n = Math.ceil(Math.abs(turns) * TAU / step), sg = Math.sign(turns); for (let k = 1; k <= n; k++) { const a = a0 + sg * k * step, t = k / n; out.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, y0 + (y1 - y0) * t]); } return out; }
+  // each skyway: on-ramp out of a street, a climb above the rooftops, a turn off in its own direction, a kicker that
+  // throws you up towards the midline (a jump off the lip takes you through it)
+  const KICK = MID - 2;
+  const SKY = [
+    { name: 'THE ASCENT', col: '#20e0ff', pts: [[rx(1) + 50, rz(3), 0], [rx(2) + 30, rz(3), 22], [rx(3), rz(3), 27], [rx(3) + 15, rz(3) + 110, 28], [rx(3) + 20, rz(3) + 129, KICK]] },
+    { name: 'SIDEWINDER', col: '#ff3ad0', pts: [[rx(1), rz(3) - 14, 0], [rx(1), rz(2) - 20, 18], [rx(1), rz(1) - 20, 25], [rx(1) + 70, rz(1) - 75, 28], [rx(1) + 150, rz(0) + 5, 29], [rx(1) + 172, rz(0) + 4, KICK]] },
+    (() => { const sp = spiral(rx(1) + 45, rz(5) + 40, 45, Math.PI, -1.25, 22, 30); const a = sp[sp.length - 1], b = sp[sp.length - 2], dx = a[0] - b[0], dz = a[1] - b[1], l = Math.hypot(dx, dz);
+      return { name: 'THE CORKSCREW', col: '#b04dff', pts: [[rx(2) - 20, rz(4), 0], [rx(1), rz(4), 16], [rx(1), rz(5) + 40, 22], ...sp, [a[0] + dx / l * 19, a[1] + dz / l * 19, KICK]] }; })(),
+  ];
+  A.SKY = SKY;
+  const W = 12, EXT = 1.0;
+  // round every corner of a control polyline into a curve (quadratic bezier with cut-back r); height follows distance
+  function smoothPath(P, R = 45) {
+    const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const yAt = d => { for (let i = 1; i < P.length; i++) if (d <= s[i] || i === P.length - 1) { const t = M.clamp((d - s[i - 1]) / (s[i] - s[i - 1] || 1), 0, 1); return P[i - 1][2] + (P[i][2] - P[i - 1][2]) * t; } };
+    const out = [[P[0][0], P[0][1], 0, 0]];
+    for (let i = 1; i < P.length - 1; i++) {
+      const a = P[i - 1], c = P[i], b = P[i + 1], l0 = s[i] - s[i - 1], l1 = s[i + 1] - s[i];
+      const r = Math.min(R, l0 / 2, l1 / 2), d0 = [(c[0] - a[0]) / l0, (c[1] - a[1]) / l0], d1 = [(b[0] - c[0]) / l1, (b[1] - c[1]) / l1];
+      const A0 = [c[0] - d0[0] * r, c[1] - d0[1] * r], B0 = [c[0] + d1[0] * r, c[1] + d1[1] * r], n = Math.max(2, Math.ceil(r / 6));
+      for (let k = 0; k <= n; k++) { const t = k / n, u = 1 - t; out.push([u * u * A0[0] + 2 * u * t * c[0] + t * t * B0[0], u * u * A0[1] + 2 * u * t * c[1] + t * t * B0[1], 0, s[i] + (2 * t - 1) * r]); }
     }
-    const t = A.t, s = vc.stats || vc.s || {}, inp = vc.input;
-    if (Pl.dmg.wrecked) { detach(false); return false; }
-    // speed along the tube: engine, brakes, drag, nitro
-    const top = (s.topSpeed || 60) * (vc.nitroActive ? 1.25 : 1) * 1.08, acc = (s.accel || 11);
-    const wantN = inp.nitro > 0.5 && vc.nitro > 0.02;
-    vc.nitroActive = wantN; if (wantN) vc.nitro = Math.max(0, vc.nitro - dt); else vc.nitro = Math.min(vc.nitroMax, vc.nitro + dt * (s.nitroRegen || 0.12));
-    A.v += (inp.throttle * acc * (A.v < top ? 1 : 0) + (wantN ? (s.nitroAccel || 9) : 0) - inp.brake * (s.brake || 26) * 0.7 - 0.012 * A.v * A.v * 0.05) * dt;
-    A.v = Math.max(0, Math.min(A.v, top * 1.15));
-    // sideways: steer slides you across the band; the edges are soft walls
-    A.uv = M.damp(A.uv, -inp.steer * Math.min(10, 3 + A.v * 0.25), 4, dt);
-    A.u += A.uv * dt; const lim = W / 2 - 1; if (Math.abs(A.u) > lim) { A.u = Math.sign(A.u) * lim; A.uv = 0; A.v *= 1 - 0.6 * dt; }
-    A.s += A.v * dt;
-    if (A.s >= t.L) { A.s = t.L; detach(true); return false; }
-    const th = t.theta(A.s), up = Math.cos(th);
-    if (A.v < 7 && up < 0.6) { detach(false); G.HUD && G.HUD.toast && G.HUD.toast('TOO SLOW - GRAVITY WINS'); return false; }
-    if (A.v < 1.5 && up > 0.98 && (inp.brake > 0.5 || A.s < 30 || A.s > t.L - 30)) { detach(true); return false; }
-    // write the controller state so everything else (HUD, audio, police, camera fallbacks) sees a sane car
-    frame(t, A.s, A.u);
-    vc.pos.copy(P); vc.vel.copy(F).multiplyScalar(A.v); vc.heading = Math.atan2(F.x, F.z);
-    vc.grounded = true; vc.airTime = 0; vc.flipped = false; vc.yawRate = 0;
-    return true;
+    const e = P[P.length - 1], tot = s[s.length - 1]; out.push([e[0], e[1], 0, tot]);
+    const f = out.filter((p, i) => i === 0 || Math.hypot(p[0] - out[i - 1][0], p[1] - out[i - 1][1]) > 0.5);
+    // ease the height profile too (a moving average that shrinks to nothing at the ends): a sudden change of slope is a
+    // crest that throws the car off in this gravity
+    for (const p of f) { const d = p[3], w = Math.min(12, d, tot - d); let a = 0; for (let k = -4; k <= 4; k++) a += yAt(d + k * w / 4); p[2] = a / 9; }
+    return f;
+  }
+  function deckMat(col) {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d');
+    g.fillStyle = '#16121c'; g.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.04})`; g.fillRect(Math.random() * 128, Math.random() * 256, 2, 2); }
+    g.fillStyle = '#e8e0f0'; g.fillRect(61, 20, 6, 90); g.fillRect(61, 148, 6, 90); // centre dashes
+    g.fillStyle = col; g.fillRect(0, 0, 7, 256); g.fillRect(121, 0, 7, 256); // neon edges
+    const t = new THREE.CanvasTexture(cv); t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return { top: new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0 }), side: new THREE.MeshStandardMaterial({ color: 0x241c30, roughness: 0.9, flatShading: true }), glow: new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(1.8) }) };
+  }
+  // one straight deck piece from a to b (each [x, z, y]) with thickness th
+  const s0 = (P, i) => { let d = 0; for (let j = 1; j <= i; j++) d += Math.hypot(P[j][0] - P[j - 1][0], P[j][1] - P[j - 1][1]); return d; };
+  function deckMesh(grp, m, a, b, w, th, rail) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], dy = b[2] - a[2], hl = Math.hypot(dx, dz), L = Math.hypot(hl, dy) + 0.1;
+    const geo = new THREE.BoxGeometry(w, th, L); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 12); // repeat the road texture
+    const mesh = new THREE.Mesh(geo, [m.side, m.side, m.top, m.side, m.side, m.side]);
+    mesh.position.set((a[0] + b[0]) / 2, (a[2] + b[2]) / 2 - th / 2, (a[1] + b[1]) / 2);
+    mesh.rotation.order = 'YXZ'; mesh.rotation.y = Math.atan2(dx, dz); mesh.rotation.x = -Math.atan2(dy, hl);
+    mesh.castShadow = true; mesh.receiveShadow = true; grp.add(mesh);
+    for (const s of [-1, 1]) {
+      if (rail) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.95, L), m.side); b.position.set(s * (w / 2 - 0.15), th / 2 + 0.47, 0); mesh.add(b); }
+      const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, L), m.glow); e.position.set(s * (w / 2 - (rail ? 0.15 : -0.05)), th / 2 + (rail ? 1.0 : 0.06), 0); mesh.add(e);
+    }
+    return mesh;
+  }
+  function buildSkyway(d, grp) {
+    const m = deckMat(d.col), P = smoothPath(d.pts); d.path = P;
+    let lastCol = -99; const total = s0(P, P.length - 1);
+    for (let i = 0; i < P.length - 1; i++) {
+      const a0 = P[i], b0 = P[i + 1], dx = b0[0] - a0[0], dz = b0[1] - a0[1], hl = Math.hypot(dx, dz), ux = dx / hl, uz = dz / hl, k = (b0[2] - a0[2]) / hl;
+      // overlap each piece into its neighbours so curves have no seams or gaps (not past the on-ramp foot)
+      const e0 = i === 0 ? 0 : EXT, e1 = i === P.length - 2 ? 0 : EXT;
+      const a = [a0[0] - ux * e0, a0[1] - uz * e0, a0[2] - k * e0], b = [b0[0] + ux * e1, b0[1] + uz * e1, b0[2] + k * e1], L = hl + e0 + e1;
+      const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, rot = Math.atan2(dx, dz);
+      wadd({ kind: 'ramp', cx, cz, hx: W / 2, hz: L / 2, rot, hA: a[2], hB: b[2], y0: Math.min(a[2], b[2]) - 1.2, surf: 'metal', curve: 1, skyway: true, kicker: total - s0(P, i + 1) < 22 });
+      // guard rails once the deck is off the ground: walls that don't launch you over them
+      if (Math.max(a[2], b[2]) > 3) for (const sd of [-1, 1]) wadd({ kind: 'ramp', cx: cx + uz * sd * (W / 2 - 0.15), cz: cz - ux * sd * (W / 2 - 0.15), hx: 0.15, hz: L / 2, rot, hA: a[2] + 1.0, hB: b[2] + 1.0, y0: Math.min(a[2], b[2]) - 1.2, surf: 'metal', curve: 1, noLaunch: true, skyway: true });
+      deckMesh(grp, m, a, b, W, 1.2, Math.max(a[2], b[2]) > 3);
+      if (a0[2] > 6 && s0(P, i) - lastCol > 34) { lastCol = s0(P, i); const col = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.0, a0[2], 8), m.side); col.position.set(a0[0], a0[2] / 2 - 0.6, a0[1]); grp.add(col); }
+    }
+    // the kicker end gets a glowing gate
+    const e = P[P.length - 1], f = P[P.length - 2], ring = new THREE.Mesh(new THREE.TorusGeometry(W * 0.75, 0.3, 6, 32), m.glow);
+    ring.position.set(e[0], e[2] + 2, e[1]); ring.rotation.y = Math.atan2(e[0] - f[0], e[1] - f[1]); grp.add(ring);
+    // name sign over the on-ramp
+    const q0 = P[0], q1 = P[1], sc = document.createElement('canvas'); sc.width = 512; sc.height = 96; const g = sc.getContext('2d');
+    g.fillStyle = '#0a0612'; g.fillRect(0, 0, 512, 96); g.font = '900 44px "Arial Black",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = d.col; g.shadowBlur = 18; g.fillStyle = d.col; g.fillText('SKYWAY · ' + d.name, 256, 50); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText('SKYWAY · ' + d.name, 256, 50);
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 2.25), new THREE.MeshBasicMaterial({ map: st, color: new THREE.Color(2, 2, 2), side: THREE.DoubleSide }));
+    const h = Math.atan2(q1[0] - q0[0], q1[1] - q0[1]); sign.position.set(q0[0] - Math.sin(h) * 2, 7, q0[1] - Math.cos(h) * 2); sign.rotation.y = h + Math.PI; grp.add(sign);
+    for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.3, 7, 0.3), m.side); p.position.set(sign.position.x + Math.cos(h) * sd * 6, 3.5, sign.position.z - Math.sin(h) * sd * 6); grp.add(p); }
+  }
+  // decorative road slabs drifting between the two cities, at every angle
+  function buildFloaters(grp) {
+    const rng = new G.RNG(31337), mats = ['#20e0ff', '#ff3ad0', '#b04dff', '#ffe14a'].map(deckMat);
+    for (let i = 0; i < 46; i++) {
+      const a = rng.range(0, TAU), r = rng.range(60, 520), x = Math.cos(a) * r + D.x * 0.5, z = Math.sin(a) * r + D.z * 0.5, y = rng.range(MID - 9, MID + 9), L = rng.range(40, 130);
+      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(rng.range(-1.6, 1.6), rng.range(0, TAU), rng.chance(0.3) ? Math.PI / 2 : rng.range(-0.6, 0.6)); grp.add(g);
+      const piece = deckMesh(g, rng.pick(mats), [0, -L / 2, 0], [0, L / 2, 0], rng.pick([8, 10, 14]), 1.0); piece.position.y = 0; piece.castShadow = false;
+      A.floaters.push({ g, y, spin: rng.range(-0.02, 0.02), bob: rng.range(0, TAU) });
+    }
+  }
+  // bake every static piece into one mesh per material: ~700 little meshes would be drawn twice a frame (the mirror pass)
+  function mergeStatic(grp) {
+    grp.updateMatrixWorld(true);
+    const buckets = new Map();
+    grp.traverse(o => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+      const mats = Array.isArray(o.material) ? o.material : [o.material], pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: pos.count, materialIndex: 0 }];
+      for (const gr of groups) {
+        const m = mats[gr.materialIndex]; let b = buckets.get(m); if (!b) buckets.set(m, (b = { p: [], n: [], u: [], cast: false }));
+        b.cast = b.cast || o.castShadow;
+        for (let i = gr.start; i < gr.start + gr.count; i++) { b.p.push(pos.getX(i), pos.getY(i), pos.getZ(i)); b.n.push(nor.getX(i), nor.getY(i), nor.getZ(i)); b.u.push(uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0); }
+      }
+      g.dispose(); o.geometry.dispose();
+    });
+    const out = new THREE.Group(); out.name = 'skyways';
+    for (const [m, b] of buckets) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2));
+      g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, m); mesh.castShadow = b.cast; mesh.receiveShadow = true; mesh.frustumCulled = false; out.add(mesh);
+    }
+    return out;
+  }
+  A.init = function (scene) {
+    if (A.ready) return; A.ready = true;
+    const grp = new THREE.Group(); grp.name = 'skyways';
+    for (const d of SKY) buildSkyway(d, grp);
+    buildFloaters(grp);
+    A.grp = mergeStatic(grp); A.floaters.length = 0; scene.add(A.grp);
+    if (G.Purple.dome) A.hide.push(G.Purple.dome);
   };
-  // pose the car on the surface (after applyVisual, which only knows yaw/pitch/roll)
-  A.visual = function (v) {
-    if (!A.active) return;
-    frame(A.t, A.s, A.u); X.crossVectors(N, F).normalize();
-    Mx.makeBasis(X, N, F); v.root.position.copy(P); v.root.quaternion.setFromRotationMatrix(Mx);
-    v.root.updateMatrixWorld(true); if (v.blobMat) v.blobMat.opacity = 0;
+
+  // ------------------------------------------------------------ gravity shift
+  let flash = null;
+  function flashFx() {
+    if (!flash) { flash = document.createElement('div'); flash.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.9),rgba(224,77,255,.75) 35%,rgba(40,0,70,.9) 100%)'; document.body.appendChild(flash); }
+    flash.style.transition = 'none'; flash.style.opacity = '1'; void flash.offsetWidth; flash.style.transition = 'opacity .9s ease-out'; flash.style.opacity = '0';
+  }
+  A.shift = function () {
+    const P = G.Player, vc = P.vc;
+    vc.pos.x -= D.x; vc.pos.z -= D.z; vc.pos.y = H - vc.pos.y;           // carried through the mirror into the other section
+    vc.vel.y = -vc.vel.y; vc.pitch = -vc.pitch; vc.pitchRate = -vc.pitchRate;
+    vc.rollRate = 0; vc.grounded = false; // the car stays upright: it is the world that turns over (the camera roll below)
+    P.rightT = 1.6;                       // and it levels out for the landing
+    A.featherT = 5; A.roll = Math.PI; A.rollT = 0; A.shifts++;
+    G.CameraRig.snap(vc);
+    G.Stream.update(vc.pos.x, vc.pos.z);
+    flashFx(); G.HUD.big('GRAVITY SHIFT', '#e04dff');
+    G.Audio && G.Audio.whoosh && G.Audio.whoosh();
+    try { G.Score.trick('GRAVITY SHIFT', 250, [{ name: 'INFINITY CITY', add: 1 }]); } catch (e) {}
+    G.events.emit('gravityShift', { n: A.shifts });
   };
-  // chase camera that rolls with the tube
-  A.camera = function (dt) {
-    if (!A.active) return;
-    const cam = G.CameraRig.cam; frame(A.t, A.s, A.u);
-    const want = P.clone().addScaledVector(F, -8.5).addScaledVector(N, 3.2);
-    if (!A.camPos) A.camPos = cam.position.clone();
-    A.camPos.lerp(want, 1 - Math.exp(-dt * 10)); A.camUp.lerp(N, 1 - Math.exp(-dt * 6)).normalize();
-    cam.position.copy(A.camPos); cam.up.copy(A.camUp); cam.lookAt(P.x + F.x * 6 + N.x * 1.2, P.y + F.y * 6 + N.y * 1.2, P.z + F.z * 6 + N.z * 1.2);
-    A.camWasActive = true;
+  A.step = function (dt) {
+    const vc = G.Player.vc; if (!A.ready || !vc) return false;
+    if (vc.pos.y > MID && !G.Player.dmg.wrecked && G.Game.state === 'play') A.shift();
+    // magnetic decks: low gravity would throw the car off every crest, so a skyway holds you down,
+    // except on the kicker and after you jump (that is how you get high enough to shift)
+    if (!vc.grounded && A.featherT <= 0 && !((G.Player.jumpCd || 0) > G.time - 0.6)) {
+      const gh = G.World.groundHeight(vc.pos.x, vc.pos.z, vc.pos.y + 0.3), sd = G.World.lastSolid;
+      if (sd && sd.skyway && !sd.kicker && !sd.noLaunch && vc.pos.y - gh < 3) {
+        const la = 0.15, rate = (G.World.topAt(sd, vc.pos.x + vc.vel.x * la, vc.pos.z + vc.vel.z * la) - G.World.topAt(sd, vc.pos.x, vc.pos.z)) / la;
+        if (vc.vel.y > rate + 1) vc.vel.y = rate + 1; // no launching off the joins between deck pieces
+        vc.vel.y -= 60 * dt;
+      }
+    }
+    if (vc.grounded && !A.hinted) { const gh = G.World.groundHeight(vc.pos.x, vc.pos.z, vc.pos.y + 0.3), sd = G.World.lastSolid; if (sd && sd.kicker) { A.hinted = true; G.HUD.toast && G.HUD.toast('KICKER! JUMP [Q] OFF THE LIP TO SHIFT GRAVITY'); } }
+    if (A.featherT > 0) { // float down after a shift instead of slamming into the street
+      A.featherT -= dt; if (vc.grounded) A.featherT = 0;
+      if (vc.vel.y < -11) vc.vel.y = M.damp(vc.vel.y, -11, 8, dt);
+    }
+    return false;
   };
-  // after leaving a tube, put the camera's up vector back
+  A.visual = function () {
+    const t = G.realTime; for (const f of A.floaters) { f.g.rotation.y += f.spin * 0.016; f.g.position.y = f.y + Math.sin(t * 0.4 + f.bob) * 1.5; }
+  };
+  // camera: after a shift the view starts upside down and rolls the world back over
   const fol = G.CameraRig.follow;
-  G.CameraRig.follow = function (vc, dt) { if (A.camWasActive && !A.active) { G.CameraRig.cam.up.set(0, 1, 0); A.camWasActive = false; } return fol.call(G.CameraRig, vc, dt); };
+  G.CameraRig.follow = function (vc, dt) {
+    const out = fol.call(G.CameraRig, vc, dt);
+    if (A.roll > 0.001) { A.rollT += dt; const k = Math.min(1, A.rollT / 1.3), e = k * k * (3 - 2 * k); A.roll = Math.PI * (1 - e); G.CameraRig.cam.rotateZ(A.roll); }
+    return out;
+  };
   return A;
 })();

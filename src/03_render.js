@@ -251,6 +251,7 @@ G.Render = (() => {
     const t0 = performance.now();
     r.info.reset();
     r.setRenderTarget(hdrRT); r.render(scene, camera);
+    if (R.extraPass) R.extraPass(r, scene, camera); // Zone: Purple draws the upside-down city overhead into the same buffer
     R.stats.calls = r.info.render.calls; R.stats.tris = r.info.render.triangles;
     let bloomTex = blackTex;
     const cine = s.gfx === 'lite' ? 0 : 1;

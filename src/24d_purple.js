@@ -3,8 +3,8 @@
 // neon megacity at permanent night: no sky (a dome of towers rises from the
 // horizon AND hangs from above), purple haze, blade signs and neon strips on
 // every street, and a far nastier response: purple police and army, drones
-// that strafe you and pop-up turrets. No aliens here. Anti-gravity ribbons
-// live in 24e_antigrav.js. Nothing in this file runs on Lakeside.
+// that strafe you and pop-up turrets. No aliens here. The upside-down city overhead, the skyways
+// and the gravity shift live in 24e_antigrav.js. Nothing in this file runs on Lakeside.
 // ---------------------------------------------------------------------------
 G.Purple = (() => {
   const PU = { on: G.MAP === 'purple', drones: [], turrets: [], cells: new Map() };

@@ -543,7 +543,7 @@ G.Player = (() => {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
     } else { vc.input.throttle = 0; vc.input.brake = 0.3; vc.input.steer = 0; vc.input.handbrake = 0; vc.input.nitro = 0; }
-    if (G.AntiGrav.step(dt)) return; // locked onto an anti-gravity tube (Zone: Purple)
+    if (G.AntiGrav.step(dt)) return; // Zone: Purple gravity shift
     P.balloonStep(dt);
     vc.step(dt);
   };
