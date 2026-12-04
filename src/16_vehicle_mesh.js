@@ -150,7 +150,17 @@ G.VehicleFactory = (() => {
       geo.setIndex(p.idx); geo.computeVertexNormals(); geo.computeBoundingSphere();
       panels.push({ name, geo, kind: name === 'under' || name === 'cockpit' || name === 'frame' ? 'trim' : name.startsWith('glass') ? 'glass' : 'paint' });
     }
-    return { panels, prof, T };
+    // inner shell: a dark, slightly inset copy of the body that never detaches, so a car stripped of panels
+    // reads as a car frame instead of a see-through hollow skin. Open where the glass/cockpit is (cabin stays visible).
+    const sh = { pos: [], idx: [] };
+    for (let k = 0; k < T.length; k++) { let cy = 0; for (let q = 0; q < R; q++) cy += rings[k][q][1]; cy /= R; for (let q = 0; q < R; q++) { const pt = rings[k][q]; sh.pos.push(pt[0] * 0.9, cy + (pt[1] - cy) * 0.88, P[k].z * 0.985); } }
+    for (let k = 0; k < T.length - 1; k++) for (let q = 0; q < R; q++) {
+      const n = nm[k][q]; if (n.startsWith('glass') || n === 'cockpit') continue;
+      const q1 = (q + 1) % R, a = k * R + q, bb = k * R + q1, c = (k + 1) * R + q1, d = (k + 1) * R + q; sh.idx.push(a, c, bb, a, d, c);
+    }
+    let shell = null;
+    if (sh.idx.length) { shell = new THREE.BufferGeometry(); shell.setAttribute('position', new THREE.Float32BufferAttribute(sh.pos, 3)); shell.setIndex(sh.idx); shell.computeVertexNormals(); shell.computeBoundingSphere(); }
+    return { panels, prof, T, shell };
   };
 
   // ---- wheels
@@ -270,7 +280,8 @@ G.VehicleFactory = (() => {
     const glass = (opts.clearGlass && !p.tint) ? VF.glassClear : Mt.glass;
     const root = new THREE.Group(), chassis = new THREE.Group();
     root.add(chassis);
-    const { panels: pg, prof } = VF.bodyGeometry(def, detail);
+    const { panels: pg, prof, shell } = VF.bodyGeometry(def, detail);
+    if (shell) { const sm = new THREE.Mesh(shell, VF.shellMat || (VF.shellMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 1, metalness: 0, side: THREE.DoubleSide, flatShading: true }))); sm.name = 'shell'; sm.receiveShadow = true; chassis.add(sm); }
     const panels = pg.map(pn => {
       const mesh = new THREE.Mesh(pn.geo, pn.kind === 'glass' ? glass : pn.kind === 'trim' ? Mt.trim : paint);
       mesh.castShadow = pn.kind !== 'glass'; mesh.receiveShadow = true; chassis.add(mesh);
@@ -535,7 +546,7 @@ G.VehicleFactory = (() => {
     const cat = (mat) => mat === v.paint || (mat.userData && mat.userData.uLivery) ? 'paint' : mat === Mt.glass || mat === Mt.glassClear || mat === VF.glassClear ? 'glass' : mat === Mt.headlight || mat === Mt.lamp ? 'head' : mat === Mt.taillight ? 'tail' : 'detail';
     const wheelSet = new Set(); for (const w of v.wheels) w.pivot.traverse(o => wheelSet.add(o));
     v.root.traverse(o => {
-      if (!o.isMesh || wheelSet.has(o) || o === v.blob || o === v.glow || (v.plume && o.parent === v.plume.group)) return;
+      if (!o.isMesh || o.name === 'shell' || wheelSet.has(o) || o === v.blob || o === v.glow || (v.plume && o.parent === v.plume.group)) return;
       const g = o.geometry, mats = Array.isArray(o.material) ? o.material : [o.material];
       const groups = g.groups.length ? g.groups : [{ start: 0, count: g.index ? g.index.count : g.attributes.position.count, materialIndex: 0 }];
       for (const grp of groups) {
