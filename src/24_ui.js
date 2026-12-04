@@ -80,11 +80,13 @@ G.UI = (() => {
     el.classList.add('menu', 'hub'); U.onNav = null;
     el.insertAdjacentHTML('afterbegin', '<div class="blogo">' + logoHTML + '</div>');
     const col = document.createElement('div'); col.className = 'col brow';
-    col.appendChild(btn('Drive', () => G.Game.startFreeRoam(), { icon: 'road', primary: true }));
+    col.appendChild(btn('Drive', () => G.Save.data.tutorialDone ? G.Game.startFreeRoam() : G.Tutorial.start(), { icon: 'road', primary: true }));
+    col.appendChild(btn('Map: ' + G.MAPS[G.MAP].name, () => U.show('maps', { back: 'main' }), { icon: 'road' }));
     col.appendChild(btn('Garage', () => G.Game.openGarage('main'), { icon: 'car' }));
     col.appendChild(btn('Cases', () => G.Game.openGarage('main', 'cases'), { icon: 'gear' }));
     col.appendChild(btn('Settings', () => U.show('settings', { back: 'main' }), { icon: 'gear' }));
     col.appendChild(btn('Controls', () => U.show('controls', { back: 'main' }), { icon: 'keys' }));
+    col.appendChild(btn('Achievements', () => U.show('achievements', { back: 'main' }), { icon: 'gear' }));
     [...col.children].forEach((b, i) => b.classList.add(['bb', 'bo', 'br', 'bg', 'bk'][i] || 'bk'));
     el.appendChild(col);
     const st = G.Save.data.stats, kmh = G.Save.settings.units !== 'mph';
@@ -152,17 +154,51 @@ G.UI = (() => {
     el.appendChild(d);
     el.addEventListener('click', e => { if (e.target === el) d.querySelector('[data-back]').click(); });
   };
+  U.screens.maps = (el, o) => {
+    el.classList.add('center');
+    const d = document.createElement('div'); d.className = 'dialog panel';
+    const done = G.Save.data.mapsDone || {};
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach <b style="color:#fff">WANTED 10</b> in one run to complete a map. Complete every map to unlock a GODLIKE car.</div>';
+    const row = document.createElement('div'); row.className = 'maps';
+    const ART = { lakeside: 'linear-gradient(160deg,#f2a65a 0%,#e0645a 38%,#3a5a8a 70%,#1c2a3a 100%)', purple: 'linear-gradient(160deg,#1a0830 0%,#5a1a8a 40%,#ff3ad0 72%,#20e0ff 100%)' };
+    Object.values(G.MAPS).forEach(m => {
+      const c = document.createElement('div'); c.className = 'mapc' + (G.MAP === m.id ? ' on' : ''); c.dataset.nav = '1'; c.style.background = ART[m.id] || '#333';
+      c.innerHTML = '<span class="diff ' + m.diff.toLowerCase() + '">' + m.diff + '</span><b>' + m.name.toUpperCase() + '</b>' + (done[m.id] ? '<i class="done">✓ COMPLETED</i>' : '<i>NOT COMPLETED</i>') + (G.MAP === m.id ? '<em>CURRENT</em>' : '');
+      c.addEventListener('click', () => { G.Audio.ui('ok'); if (m.id === G.MAP) { U.show(o.back || 'main'); return; } c.querySelector('i').textContent = 'LOADING...'; setTimeout(() => G.setMap(m.id), 150); });
+      row.appendChild(c);
+    });
+    d.appendChild(row); ptitle(d);
+    const act = document.createElement('div'); act.className = 'actions';
+    act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));
+    d.appendChild(act);
+    d.querySelector('.close-x').addEventListener('click', () => U.show(o.back || 'main'));
+    el.appendChild(d);
+  };
+  U.screens.achievements = (el, o) => {
+    el.classList.add('center');
+    const d = document.createElement('div'); d.className = 'dialog panel';
+    const A = G.Achievements, got = A.LIST.filter(a => A.has(a.id)).length;
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>ACHIEVEMENTS</h2><div class="sub">' + got + ' / ' + A.LIST.length + ' unlocked. Each one pays a cash bonus, once.</div><div class="achl">' +
+      A.LIST.map(a => { const pr = A.progress(a), has = A.has(a.id); return '<div class="ach' + (has ? ' got' : '') + '"><b>' + (has ? '✓ ' : '') + a.name + '</b><span>' + a.desc + (pr != null && !has ? ' (' + pr + '/' + a.goal + ')' : '') + '</span><em>+$' + a.reward.toLocaleString() + '</em></div>'; }).join('') + '</div>';
+    ptitle(d);
+    const act = document.createElement('div'); act.className = 'actions';
+    act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));
+    d.appendChild(act);
+    d.querySelector('.close-x').addEventListener('click', () => U.show(o.back || 'main'));
+    el.appendChild(d);
+  };
   U.screens.controls = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
     const groups = [['DRIVING', [['Accelerate', ['W', '↑']], ['Brake / Reverse', ['S', '↓']], ['Steer', ['A', 'D']], ['Drift (handbrake)', ['SPACE']], ['Nitro', ['SHIFT']], ['Balloons (mod)', ['E']], ['Horn', ['H']]]],
       ['AIR', [['Jump / flip back / unstick', ['Q']], ['Pitch (hold Space)', ['W', 'S']], ['Spin', ['A', 'D']]]],
       ['VIEW', [['Camera', ['C']], ['Look back', ['B']], ['Pause', ['ESC']]]]];
-    d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X handbrake, A nitro, Y camera.</div>
+    d.innerHTML = `<div class="close-x" data-back="1">ESC · BACK</div><h2>CONTROLS</h2><div class="sub">Keyboard shown. Gamepads work too: RT/LT drive, left stick steers, X/RB drift, B/LB nitro, A jump, Y camera, D-pad up balloons.</div>
       ${groups.map(([t, rows]) => `<div class="sectionT">${t}</div><div class="keys">${rows.map(([a, ks]) => `<div><span>${a}</span><span>${ks.map(k => `<kbd>${k}</kbd>`).join('')}</span></div>`).join('')}</div>`).join('')}
       <div class="sub tip">Tip: tap Space while steering to kick the tail out, then balance the slide with throttle and counter-steer. Nitro (Shift) refills slowly on its own.</div>`;
     ptitle(d);
     const act = document.createElement('div'); act.className = 'actions';
+    if (o.back === 'main') act.appendChild(btn('Replay Tutorial', () => G.Tutorial.start(), { small: true, icon: 'play' }));
     act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));
     d.appendChild(act);
     d.querySelector('.close-x').addEventListener('click', () => U.show(o.back || 'main'));

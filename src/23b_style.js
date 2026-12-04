@@ -34,7 +34,7 @@ G.Style = (() => {
     on('pedKilled', () => S.add('ROADKILL', 8));
     on('wrecked', e => { if (e.model === G.Player.dmg) return; S.add(e.model.police ? 'COP DOWN' : 'TOTALLED', e.model.police ? 45 : 15); });
     on('propHit', e => { if (e.source === 'player') S.add('SMASH', 3); });
-    on('driftEnd', e => { if (!e.spun && e.time > 1) S.add('DRIFT', Math.min(50, e.time * 9)); });
+    on('driftEnd', e => { if (e.self === G.Player.vc && !e.spun && e.time > 1) S.add('DRIFT', Math.min(50, e.time * 9)); });
     on('takeoff', e => { if (me(e) && e.kick && e.vy > 14) S.add('LAUNCHED', 15); });
     on('wanted', e => { if (e.level > 0 && !e.escaped) S.add('WANTED UP', 25); else if (e.escaped) S.add('GETAWAY', 30); });
     on('explosion', e => { const p = G.Player.vc && G.Player.vc.pos; if (p && Math.hypot(p.x - e.x, p.z - e.z) < 22) S.add('KABOOM', 10); });

@@ -173,7 +173,7 @@ G.VehicleController = class VehicleController {
   endDrift(spun) {
     if (!this.drifting) return;
     this.drifting = false;
-    G.events.emit('driftEnd', { time: this.driftScore || 0, spun }); // time = seconds of REAL sliding (slip > 11 deg at speed), not time since entry
+    G.events.emit('driftEnd', { time: this.driftScore || 0, spun, self: this }); // time = seconds of REAL sliding (slip > 11 deg at speed), not time since entry
   }
 
   airStep(dt) {

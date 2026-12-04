@@ -66,7 +66,7 @@ G.Game = (() => {
           G.Player.enabled = true; G.HUD.toast('FINED $' + fine.toLocaleString());
         }), 1600);
       });
-      G.HUD.init(); G.UI.init(); G.Score.init(); G.Style.init();
+      G.HUD.init(); G.UI.init(); G.Score.init(); G.Style.init(); G.Achievements.init();
       G.events.on('money', e => { if (Gm.run && Gm.runLive && e.amount > 0) Gm.run.earned += e.amount; });
       G.events.on('wanted', e => { if (Gm.run && Gm.runLive) Gm.run.maxW = Math.max(Gm.run.maxW, e.level || 0); });
       G.events.on('land', e => { if (Gm.run && Gm.runLive && e.self === G.Player.vc) Gm.run.bestAir = Math.max(Gm.run.bestAir, e.airTime); });
@@ -206,6 +206,7 @@ G.Game = (() => {
   Gm.playTick = function (dt) {
     const P = G.Player;
     G.time += dt;
+    G.Tutorial && G.Tutorial.update(dt);
     Gm.acc += dt; let n = 0;
     while (Gm.acc >= Gm.STEP && n < 10) { P.fixedStep(Gm.STEP); G.Police.fixedStep(Gm.STEP, P.vc); Gm.acc -= Gm.STEP; n++; }
     if (n >= 10) Gm.acc = 0;

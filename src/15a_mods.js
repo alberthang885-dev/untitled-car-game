@@ -104,7 +104,7 @@ G.Economy = {
   init() {
     const r10 = v => Math.round(v / 10) * 10;
     const live = () => G.Game && G.Game.state === 'play';
-    G.events.on('driftEnd', e => { if (live() && e.time > 1.4 && !e.spun) G.Score.trick('DRIFT', Math.round(Math.min(e.time, 8) * 12 / 5) * 5, [{ name: e.time.toFixed(1) + 'S DRIFT', add: +(Math.min(e.time, 8) * 0.15).toFixed(1) }]); });
+    G.events.on('driftEnd', e => { if (live() && e.self === G.Player.vc && e.time > 1.4 && !e.spun) G.Score.trick('DRIFT', Math.round(Math.min(e.time, 8) * 12 / 5) * 5, [{ name: e.time.toFixed(1) + 'S DRIFT', add: +(Math.min(e.time, 8) * 0.15).toFixed(1) }]); });
     G.events.on('land', e => {
       if (!live() || !e.self || e.self !== G.Player.vc || e.grade === 'crash') return;
       if (e.airTime < 1.5) return; // little hops don't pay

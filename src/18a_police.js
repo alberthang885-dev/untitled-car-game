@@ -12,7 +12,7 @@ G.Police = (() => {
   P.need = n => n <= 0 ? 0 : n * (n + 4);
   P.wanted = () => P.level;
   P.crime = function (pts) {
-    if (G.Game.state !== 'play' || !(pts > 0)) return;
+    if (G.Game.state !== 'play' || !(pts > 0) || (G.Tutorial && G.Tutorial.active)) return;
     const cap = P.immuneT > 0 ? P.need(P.level + 1) - 0.01 : Infinity;
     P.crimePts = Math.min(cap, P.crimePts + pts);
     if (P.crimePts >= P.need(P.level + 1)) { P.level++; P.crimePts = P.need(P.level); P.immuneT = 10; P.coolT = 0; P.calm = false; G.events.emit('wanted', { level: P.level }); }
