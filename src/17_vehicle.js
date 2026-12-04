@@ -467,7 +467,8 @@ G.Player = (() => {
   // stuck? put the car back on the nearest road — no repair, no free escape button
   // JUMP (F): a hop that also flips you back onto your wheels or pops you out of wherever you're wedged
   P.jump = function () {
-    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked || G.AntiGrav.active) return;
+    const vc = P.vc; if (!vc || !P.enabled || P.dmg.wrecked) return;
+    if (G.AntiGrav.active) { if (G.AntiGrav.jump && (P.jumpCd || 0) <= G.time) { P.jumpCd = G.time + 0.5; G.AntiGrav.jump(); } return; } // wall-ride (Zone: Purple): jump off the surface
     if ((P.jumpCd || 0) > G.time) return;
     const bj = P.def && P.def.special === 'bouncy' ? 1.45 : 1, jcd = bj > 1 ? 0.55 : 1.1; // pogo car: higher hops, faster recovery
     const wedged = !vc.grounded && vc.speed < 1 && Math.abs(vc.vel.y) < 1;

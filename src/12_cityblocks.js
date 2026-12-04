@@ -34,12 +34,14 @@ G.CityBlocks = (() => {
   function fillNormal(b, rng) {
     const ctx = ctxFor(b.cx, b.cz);
     const key = Object.keys(C.DIST).find(k => C.DIST[k] === b.district) || 'MIDTOWN';
-    const opt = DOPT[key] || DOPT.MIDTOWN;
+    const PU = G.MAP === 'purple' && G.Mega && G.Mega.on; // Zone: Purple: taller canyon rows + a megastructure per block (24f_megacity.js)
+    const opt = PU ? G.Mega.opt(DOPT[key] || DOPT.MIDTOWN) : DOPT[key] || DOPT.MIDTOWN;
     // ~30% of ordinary blocks are rooftop blocks: equal-height roofs you reach by a long concrete ramp
-    const roof = key !== 'DOWNTOWN' && key !== 'PORT' && rng.chance(0.3) ? { floors: rng.pick([2, 2, 3]), skip: 36 } : null;
+    const roof = !PU && key !== 'DOWNTOWN' && key !== 'PORT' && rng.chance(0.3) ? { floors: rng.pick([2, 2, 3]), skip: 36 } : null;
     Bd.rowBlock(ctx, b, rng, roof ? Object.assign({}, opt, { rooftop: roof }) : opt);
     if (roof) rooftopRamps(b, roof);
-    if ((key === 'DOWNTOWN' && rng.chance(0.35)) || (key === 'LAKEFRONT' && rng.chance(0.15))) { // the odd landmark tower; most of the city stays low
+    if (PU) G.Mega.fill(ctx, b, rng);
+    else if ((key === 'DOWNTOWN' && rng.chance(0.35)) || (key === 'LAKEFRONT' && rng.chance(0.15))) { // the odd landmark tower; most of the city stays low
       const lot = { cx: b.cx + rng.range(-12, 12), cz: b.cz, w: rng.range(30, 46), d: 22 };
       const H = key === 'DOWNTOWN' ? rng.range(34, 58) : rng.range(26, 40);
       rng.pick([Bd.towerSetback, Bd.towerTaper, Bd.towerSetback])(ctx, lot, H, rng);

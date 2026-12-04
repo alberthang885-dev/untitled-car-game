@@ -53,6 +53,15 @@ G.AntiGrav = (() => {
   ];
   A.SKY = SKY;
   const W = 12, EXT = 1.0;
+  for (const sk of SKY) sk.path = smoothPath(sk.pts);
+  A.capAt = (x, z, w, d, rot) => { // highest a building at this footprint may reach without touching a skyway
+    const c = Math.cos(rot || 0), sn = Math.sin(rot || 0); let best = Infinity;
+    for (const sk of SKY) for (const p of sk.path) {
+      const dx = p[0] - x, dz = p[1] - z, lx = Math.abs(dx * c - dz * sn) - w / 2, lz = Math.abs(dx * sn + dz * c) - d / 2;
+      if (Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) < W / 2 + 3) best = Math.min(best, p[2] - 4);
+    }
+    return best;
+  };
   // round every corner of a control polyline into a curve (quadratic bezier with cut-back r); height follows distance
   function smoothPath(P, R = 45) {
     const s = [0]; for (let i = 1; i < P.length; i++) s.push(s[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -133,7 +142,7 @@ G.AntiGrav = (() => {
     }
   }
   function buildSkyway(d, grp) {
-    const m = deckMat(d.col), P = smoothPath(d.pts); d.path = P;
+    const m = deckMat(d.col), P = d.path;
     buildRibbon(P, m, grp);
     let lastCol = -99; const total = s0(P, P.length - 1);
     for (let i = 0; i < P.length - 1; i++) {
