@@ -57,7 +57,7 @@ G.Traffic = (() => {
     if (used >= T.cap) return null;
     const cols = model.def.colors || ['#888'];
     const col = new THREE.Color(rng.pick(cols));
-    return { model, color: col, x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, maxSpeed: model.def.stats.topSpeed * rng.range(0.32, 0.42) + 6,
+    return { model, color: col, x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, maxSpeed: (model.def.stats.topSpeed * rng.range(0.32, 0.42) + 6) * 0.85,
       state: 'drive', edge: null, lane: 0, s: 0, turn: null, laneOff: 0, laneFrom: 0, laneT: 1, vx: 0, vz: 0, yawRate: 0, spin: 0, brake: 0, timer: 0, blockedT: 0, nearT: 0, hw: model.hw, hl: model.hl, mass: model.mass, honkT: 0, steer: 0, cid: ++T.cidSeq, claim: false, claimT: 0, claimAge: 0, waitT: 0, nextLane: 0 };
   }
   function freeCar(car) {

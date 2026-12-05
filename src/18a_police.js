@@ -88,8 +88,8 @@ G.Police = (() => {
   function tune(u, player, W) {
     const f = W <= 1 ? 0.7 : W === 2 ? 0.78 : W === 3 ? 0.86 : W === 4 ? 0.94 : Math.min(1.3, 1 + (W - 5) * 0.04);
     const d = P.def.stats, s = u.vc.s;
-    if (u.type === 'tank') { s.topSpeed = 17; s.accel = 5; return; }
-    s.topSpeed = Math.max(26, (player.s ? player.s.topSpeed : d.topSpeed) * f);
+    if (u.type === 'tank') { s.topSpeed = 15; s.accel = 5; return; }
+    s.topSpeed = Math.max(22, (player.s ? player.s.topSpeed : d.topSpeed) * f);
     s.accel = d.accel * Math.min(1.35, 0.72 + 0.07 * W);
   }
   function ai(u, player, dt) {

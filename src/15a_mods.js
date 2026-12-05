@@ -61,7 +61,7 @@ G.MOD_SLOTS = [
   G.Mods.statsFor = function (def, cfg) {
     const s = Object.assign({}, def.stats);
     // calmer, easier cars: top speeds pulled together (fast cars lose most), more grip, gentler steering
-    s.topSpeed = 30 + (s.topSpeed - 30) * 0.6; s.accel *= 0.85; s.nitroAccel *= 0.85;
+    s.topSpeed = (30 + (s.topSpeed - 30) * 0.6) * 0.85; s.accel *= 0.85 * 0.9; s.nitroAccel *= 0.85 * 0.9; // 2026-12-05: every car 15% slower (user call: easier)
     // every car handles the same (user call): one grip/steer/brake/drift setup; only pace (speed, accel, nitro) differs
     Object.assign(s, { grip: 13 * 1.15, turn: 2.1 * 0.92, brake: 28, drift: 0.7, driftAngle: 0.45, driftGrip: 1.75, drive: 'AWD', offroad: false });
     if (cfg) { const cd = G.conditionOf(cfg); s.accel *= cd.mult; s.topSpeed *= Math.sqrt(cd.mult); s.grip *= Math.sqrt(cd.mult); }

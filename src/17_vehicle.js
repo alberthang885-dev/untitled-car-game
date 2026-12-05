@@ -444,7 +444,7 @@ G.Player = (() => {
     P.scene.add(P.visual.root);
     const stats = G.Mods.statsFor(def, cfg);
     if (!P.vc) { P.vc = new G.VehicleController(def); P.vc.setDef(def, stats); } else { const p = P.vc.pos.clone(), h = P.vc.heading; P.vc.setDef(def, stats); P.vc.reset(p.x, p.y, p.z, h); }
-    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 4 }); // the player soaks far more than anyone else
+    P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 6 }); // the player soaks far more than anyone else (6, was 4: user call)
     P.vc.dmg = P.dmg; P.vc.dmgModel = P.dmg; P.wreckT = 0;
     P.dmg.secondLife = !!parts.secondLife; P.bal = { dur: +parts.balloons || 0, t: 0, cd: 0, grp: null }; // charm + balloon mods
     P.vc.smokeRGB = parts.smoke ? new THREE.Color(parts.smoke).toArray() : null; P.vc.flameColor = parts.flames ? new THREE.Color(parts.flames) : null;
