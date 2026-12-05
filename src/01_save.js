@@ -84,6 +84,14 @@ G.Save = {
     return d === undefined || (typeof d !== typeof def && def !== null) ? def : d;
   },
   save() { clearTimeout(this._timer); this._timer = setTimeout(() => this.saveNow(), 400); },
+  // wipe all progress (money, cars, unlocks, achievements) but keep the player's settings, then restart the game
+  reset() {
+    const keep = this.data && this.data.settings, d = this.defaults();
+    if (keep) d.settings = Object.assign(d.settings, keep);
+    clearTimeout(this._timer); this.data = d; this.saveNow();
+    this.saveNow = () => {}; this.save = () => {}; // nothing may write the old state back before the reload
+    location.reload();
+  },
   saveNow() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch (e) { /* private mode */ } },
   get settings() { return this.data.settings; },
   defOf(id) { const c = this.data.player.cars[id]; return G.Vehicles.get((c && c.model) || id); },

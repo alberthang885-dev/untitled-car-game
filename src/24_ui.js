@@ -256,6 +256,15 @@ G.UI = (() => {
       ['Master volume', '', slider(0, 1, 0.05, 'volume', pct)],
       ['Show FPS', '', onoff('showFps')],
     ]) { row(label, help, c); ctrls.push(c); }
+    { // reset progress: two clicks, the second within 4 s
+      const rb = document.createElement('button'); rb.className = 'btn small'; rb.textContent = 'Reset progress'; let armT = 0, tm = 0;
+      rb.addEventListener('click', () => {
+        if (Date.now() < armT) { rb.textContent = 'Erasing…'; G.Save.reset(); return; }
+        armT = Date.now() + 4000; rb.textContent = 'Click again to erase'; rb.classList.add('br'); G.Audio.ui('ok');
+        clearTimeout(tm); tm = setTimeout(() => { rb.textContent = 'Reset progress'; rb.classList.remove('br'); }, 4000);
+      });
+      row('Reset progress', 'Erases your money, cars, unlocks and achievements on this device and starts over. Settings are kept. Cannot be undone.', rb);
+    }
     function refresh() { for (const c of ctrls) { if (c._draw) c._draw(); if (c._inp) { c._inp.value = s[c._key]; c._lab.textContent = c._fmt(s[c._key]); } } q._draw(); }
     const act = document.createElement('div'); act.className = 'actions';
     act.appendChild(btn('Done', () => U.show(o.back || 'main'), { small: true, primary: true, back: true }));
