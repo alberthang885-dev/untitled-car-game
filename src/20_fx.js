@@ -345,7 +345,26 @@ G.FX = (() => {
     if (vc.inWater && Math.random() < 0.5) FX.alpha.emit({ x: vc.pos.x + G.rand.range(-1, 1), y: G.City.WATER_Y + 0.2, z: vc.pos.z + G.rand.range(-1, 1), vx: G.rand.range(-1, 1), vy: G.rand.range(1, 3), vz: G.rand.range(-1, 1), life: 1, size: 0.8, size1: 2, c0: [0.9, 0.95, 1, 0.5], c1: [0.9, 0.95, 1, 0], grav: 4 });
   };
 
+  // SECOND LIFE: a gold pillar of light on the car, two shockwaves, a flash and sparkles spiralling up it
+  FX.revive = function (vc) {
+    if (!FX.pillar) {
+      const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.62, 0.15), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      FX.pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.1, 60, 24, 1, true).translate(0, 30, 0), m); FX.pillar.renderOrder = 33; FX.pillar.frustumCulled = false; FX.scene.add(FX.pillar);
+    }
+    const p = vc.pos; FX.rev = { vc, t: 0 }; FX.pillar.visible = true; FX.pillar.position.copy(p);
+    for (let k = 0; k < 2; k++) { const r = FX.rings.find(q => q.t > 1) || FX.rings[k]; r.t = -k * 0.35; r.water = false; r.m.position.set(p.x, p.y + 0.3, p.z); r.m.visible = true; r.m.material.color.setRGB(1, 0.85, 0.3); r.m.scale.setScalar(1); r.m.material.opacity = 0; }
+    const L = FX.lights.find(q => q.t > 0.8) || FX.lights[0]; L.t = 0; L.peak = 2200; L.l.color.setRGB(1, 0.85, 0.4); L.l.position.set(p.x, p.y + 3, p.z);
+    for (let i = 0; i < 90; i++) { const a = G.rand.range(0, TAU), s = G.rand.range(4, 16); FX.add.emit({ x: p.x, y: p.y + 0.8, z: p.z, vx: Math.cos(a) * s, vy: G.rand.range(3, 14), vz: Math.sin(a) * s, life: G.rand.range(0.6, 1.4), size: 0.12, c0: [5, 4, 1.2, 1], c1: [3, 1.6, 0.2, 0], frame: 3, stretch: 0.05, grav: 10, drag: 0.8 }); }
+  };
+  function reviveStep(dt) {
+    const R = FX.rev; if (!R) return; R.t += dt; const p = R.vc.pos, D = 1.8;
+    if (R.t > D) { FX.pillar.visible = false; FX.rev = null; return; }
+    FX.pillar.position.copy(p); FX.pillar.rotation.y += dt * 2; const k = R.t / D;
+    FX.pillar.material.opacity = 0.22 * Math.min(1, R.t * 8) * (1 - k * k);
+    for (let i = 0; i < 4; i++) { const a = R.t * 9 + i * TAU / 4, r = 2.2 - k; FX.add.emit({ x: p.x + Math.cos(a) * r, y: p.y + 0.3 + R.t * 6, z: p.z + Math.sin(a) * r, vx: 0, vy: G.rand.range(4, 9), vz: 0, life: 0.7, size: 0.35, size1: 0.05, c0: [5, 4, 1.4, 1], c1: [2, 1.2, 0.2, 0], frame: 2, grav: 0 }); }
+  }
   FX.update = function (dt) {
+    reviveStep(dt);
     for (const g of FX.geysers) {
       g.t += dt; const k = 1 - g.t / g.life;
       for (let i = 0; i < 6; i++) FX.alpha.emit({ x: g.x + G.rand.range(-0.15, 0.15), y: g.y, z: g.z + G.rand.range(-0.15, 0.15), vx: G.rand.range(-1.2, 1.2), vy: G.rand.range(9, 14) * k, vz: G.rand.range(-1.2, 1.2), life: G.rand.range(0.9, 1.5), size: 0.35, size1: 1.6, c0: [0.85, 0.92, 1, 0.7], c1: [0.85, 0.92, 1, 0], grav: 14, ground: g.y - 0.3 });
@@ -359,7 +378,7 @@ G.FX = (() => {
       if (s.t > 1) s.m.visible = false;
     }
     for (const r of FX.rings) {
-      if (r.t > 1) continue; r.t += dt / (r.water ? 1.2 : 0.45);
+      if (r.t > 1) continue; r.t += dt / (r.water ? 1.2 : 0.45); if (r.t < 0) continue; // negative t = a delayed ring
       const sc = r.water ? 1 + r.t * 9 : 1 + r.t * 26; r.m.scale.set(sc, sc, sc); r.m.material.opacity = (1 - r.t) * (r.water ? 0.6 : 1);
       if (r.t > 1) r.m.visible = false;
     }

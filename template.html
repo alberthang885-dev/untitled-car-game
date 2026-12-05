@@ -425,6 +425,24 @@ kbd{min-width:28px;text-align:center;font-size:12px;padding:3px 8px 2px;margin-l
 #dmgbar .tr{height:14px;margin-top:5px;clip-path:none;background:#0b0d12;border:3px solid #0b0d12;border-radius:7px;box-shadow:0 0 0 2px #2c303a;overflow:hidden}
 #dmgbar .tr i{border-radius:3px;background:#5cffab}
 #dmgbar.low .tr i{background:#ff5a64;animation:lowpulse .5s steps(2) infinite}
+#revive{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}
+#revive.show{display:block}
+#revive .rv-glow{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(255,216,74,0) 45%,rgba(255,190,40,.5) 100%);animation:rvglow 2.3s ease-out forwards}
+#revive .rv-box{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;animation:rvpop 2.3s ease-out forwards}
+#revive .rv-heart{font-size:84px;line-height:1;color:#ffd84a;text-shadow:0 0 24px #ffb020,0 0 0 #000,3px 3px 0 #0b0d12,-3px 3px 0 #0b0d12,3px -3px 0 #0b0d12,-3px -3px 0 #0b0d12;animation:rvbeat .45s ease-in-out 3}
+#revive canvas{image-rendering:pixelated;max-width:92vw;filter:drop-shadow(0 0 18px rgba(255,190,40,.8))}
+@keyframes rvglow{0%{opacity:0}8%{opacity:1}60%{opacity:.8}100%{opacity:0}}
+@keyframes rvpop{0%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92)}20%{transform:translate(-50%,-50%) scale(1.05)}26%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
+@keyframes rvbeat{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+#balbar{position:absolute;left:50%;bottom:74px;width:200px;transform:translateX(-50%);text-align:center;font-weight:700;font-size:10px;letter-spacing:.25em;color:#cfd3dc;display:none;transition:bottom .3s}
+#balbar.on{display:block}
+#balbar .tr{height:12px;margin-top:4px;background:#0b0d12;border:3px solid #0b0d12;border-radius:7px;box-shadow:0 0 0 2px #2c303a;overflow:hidden}
+#balbar .tr i{display:block;height:100%;border-radius:3px;background:#ffd84a}
+#balbar.cd .tr i{background:#5a6070}
+#balbar.cd{color:#8a93a6}
+#balbar.up .tr i{background:linear-gradient(90deg,#ff4a5a,#ffd84a,#4ac8ff,#7aff8a,#ff7ad8)}
+#balbar.ready{color:#ffd84a}
+@media (max-height:560px){#balbar{display:none!important}}
 @keyframes lowpulse{50%{opacity:.45}}
 #toast{border:3px solid #0b0d12;border-radius:10px;background:var(--panelbg);box-shadow:0 4px 0 rgba(0,0,0,.45);color:#f2efe6;font-weight:700}
 #banner .b2{text-shadow:0 4px 0 #0b0d12,0 0 30px rgba(0,0,0,.7)}
@@ -449,7 +467,7 @@ kbd{min-width:28px;text-align:center;font-size:12px;padding:3px 8px 2px;margin-l
   <div id="hud-br"><canvas id="speedo" width="540" height="540"></canvas></div>
   <div id="hints"></div>
   <div id="fps"></div>
-  <div id="money"></div><div id="wanted"></div><div id="dmgbar">CONDITION<div class="tr"><i></i></div></div><div id="bigmsg"></div>
+  <div id="money"></div><div id="wanted"></div><div id="dmgbar">CONDITION<div class="tr"><i></i></div></div><div id="balbar"><span></span><div class="tr"><i></i></div></div><div id="bigmsg"></div>
 </div>
 <div id="ui"></div>
 <div id="fade"></div>

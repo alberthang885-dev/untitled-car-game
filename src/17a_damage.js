@@ -123,7 +123,7 @@ G.Damage = (() => {
         }
       });
       this.pull = (this.bent[0] - this.bent[1]) * 0.6 + (this.missing[0] ? 0.25 : 0) - (this.missing[1] ? 0.25 : 0);
-      this.health = Math.max(0, this.health - e * 0.0075 / this.dur);
+      this.health = Math.max(0, this.health - (G.time < (this.graceT || 0) ? 0 : e * 0.0075 / this.dur)); // 2 s of grace after a Second Life
       if (e > 6) { G.Audio && G.Audio.crunch(Math.min(1, e / 30)); }
       if (this.health <= 0 && !this.burning && !this.tryRevive()) { this.burning = true; this.burnT = 4; }
       G.events.emit('damage', { model: this, energy: e, health: this.health });
@@ -197,9 +197,10 @@ G.Damage = (() => {
       }
       this.wheelDmg = [0, 0, 0, 0]; this.bent = [0, 0, 0, 0];
       if (this.v.paint && this.v.paint.userData.uBurn) this.v.paint.userData.uBurn.value = 0;
-      if (this.vc) { const p = this.vc.pos; G.FX && G.FX.impactSparks && G.FX.impactSparks(p.x, p.y + 0.8, p.z, 0, 1, 3); G.FX && G.FX.dustBurst && G.FX.dustBurst(p.x, p.y, p.z, 2); this.vc.vel.y = Math.max(this.vc.vel.y, 0) + 3; }
-      G.Game && G.Game.punch && G.Game.punch({ flash: 1.0, color: [1, 0.9, 0.5], shake: 0.8, stop: 0.08 });
-      G.HUD && G.HUD.toast && G.HUD.toast('SECOND LIFE!'); G.HUD && G.HUD.big && G.HUD.big('SECOND LIFE!', '#ffe066');
+      this.graceT = G.time + 2;
+      if (this.vc) { const p = this.vc.pos; G.FX && G.FX.dustBurst && G.FX.dustBurst(p.x, p.y, p.z, 2); this.vc.vel.y = Math.max(this.vc.vel.y, 0) + 5; G.FX && G.FX.revive && G.FX.revive(this.vc); }
+      G.Game && G.Game.punch && G.Game.punch({ flash: 0.6, color: [1, 0.85, 0.35], shake: 1.1, stop: 0.12, slow: 1.1, slowK: 0.25 });
+      G.Audio && G.Audio.cash && G.Audio.cash(); G.HUD && G.HUD.revive && G.HUD.revive();
       G.events.emit('secondLife', { model: this });
       return true;
     }

@@ -184,7 +184,7 @@ G.Traffic = (() => {
     return nearE.length ? nearE : C.edges;
   };
   T.spawnAround = function (fx, fz, initial) {
-    const target = Math.round(96 * (G.Save.settings.traffic || 1));
+    const target = 96; // fixed for everyone: traffic density is not a setting (it changed how hard the game is)
     let moving = 0; for (const c of T.cars) if (c.state !== 'parked' && !c.dead) moving++;
     let tries = initial ? 400 : 6;
     const cam = G.CameraRig && G.CameraRig.cam;

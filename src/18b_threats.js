@@ -260,13 +260,13 @@ G.Threats = (() => {
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
     announce(W);
-    const PU = G.MAP === 'purple', wantH = chase ? (PU ? (W >= 4 ? 2 : W >= 2 ? 1 : 0) : W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase && !PU ? (W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10
+    const PU = G.MAP === 'purple', wantH = chase ? (PU ? (W >= 4 ? 2 : W >= 2 ? 1 : 0) : W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (PU ? (W >= 9 ? 2 : W >= 6 ? 1 : 0) : W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10 (Zone: Purple: saucers from 6, no mothership)
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
     if (activeU.length < wantU) addUfo(player);
     while (activeH.length > wantH) activeH.pop().leaving = true;
     while (activeU.length > wantU) activeU.pop().leaving = true;
-    codeGreen(wantU > 0, player);
+    codeGreen(wantU > 0 && !PU, player);
     if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { if (player.pos.y - G.World.groundHeight(player.pos.x, player.pos.z, player.pos.y + 1) > 9) T.strikeT = 1.2; else { T.strikeT = W >= 14 ? G.rand.range(6, 9.5) : G.rand.range(8, 12.5); alienAttack(player, W); } } } else T.strikeT = 4;
     const fx = G.Render.fx; fx.green = M.damp(fx.green || 0, T.codeGreen ? 0.4 : 0, 1.5, dt);
     T.seen = false;
@@ -308,8 +308,8 @@ G.Threats = (() => {
       const p = u.g.position;
       let tx, ty, tz;
       if (u.leaving) { u.leaveT += dt; tx = p.x; ty = p.y + 60; tz = p.z; if (u.leaveT > 6) { remove(T.ufos, u); continue; } }
-      else if (u.charge > 0 || u.beamT > 0) { tx = u.fx; tz = u.fz; ty = Math.max(34, localTop(tx, tz) + 18); }
-      else { const k = T.ufos.indexOf(u); tx = px + player.vel.x * 0.9 + Math.cos(t * 0.4 + k * 2.1) * (k ? 24 : 0); tz = pz + player.vel.z * 0.9 + Math.sin(t * 0.4 + k * 2.1) * (k ? 24 : 0); ty = Math.max(34, localTop(tx, tz) + 18); } // ground-anchored: a beam lifts you about 30 m, not forever
+      else if (u.charge > 0 || u.beamT > 0) { tx = u.fx; tz = u.fz; ty = PU ? 37 : Math.max(34, localTop(tx, tz) + 18); }
+      else { const k = T.ufos.indexOf(u); tx = px + player.vel.x * 0.9 + Math.cos(t * 0.4 + k * 2.1) * (k ? 24 : 0); tz = pz + player.vel.z * 0.9 + Math.sin(t * 0.4 + k * 2.1) * (k ? 24 : 0); ty = PU ? 37 : Math.max(34, localTop(tx, tz) + 18); } // ground-anchored: a beam lifts you about 30 m, not forever
       { const ox = p.x, oz = p.z; p.x = M.damp(p.x, tx, u.beamT > 0 ? 2.2 : 0.9, dt); p.z = M.damp(p.z, tz, u.beamT > 0 ? 2.2 : 0.9, dt); const mv = Math.hypot(p.x - ox, p.z - oz) / dt, cap = u.leaving ? 90 : 44; if (mv > cap) { p.x = ox + (p.x - ox) * cap / mv; p.z = oz + (p.z - oz) * cap / mv; } } // fast, but a nitro car can pull away
       p.y = M.damp(p.y, ty + Math.sin(t * 1.7) * 0.8, 1.2, dt);
       u.g.rotation.z = Math.sin(t * 1.3) * 0.06; u.ring.rotation.y -= dt * 2.4;
@@ -327,7 +327,7 @@ G.Threats = (() => {
         const H = p.y - G.World.groundHeight(p.x, p.z, p.y) + 1.2; u.beam.visible = u.core.visible = true; u.beam.scale.set(6.5, 6.5, Math.max(4, H)); u.core.scale.set(2.2, 2.2, Math.max(4, H));
         if (Math.random() < dt * 30) G.FX.add.emit({ x: p.x + G.rand.range(-5, 5), y: p.y - H + 1.5, z: p.z + G.rand.range(-5, 5), vx: 0, vy: G.rand.range(6, 12), vz: 0, life: 1.4, size: 0.18, c0: [0.6, 3, 0.8, 1], c1: [0.2, 1.4, 0.4, 0], frame: 2, grav: 0 });
         if (G.Peds && G.Peds.abduct) G.Peds.abduct(p.x, p.z, 6.5, p.y - 2);
-        if (Math.hypot(px - p.x, pz - p.z) < 7 && py < p.y - 3) {
+        if (Math.hypot(px - p.x, pz - p.z) < 7 && py < p.y - 3 && !(G.WallRide && G.WallRide.on)) {
           const vc = player;
           if (vc.grounded) { vc.pos.y += 0.05; vc.launch(7, G.rand.range(-0.4, 0.4)); }
           else {

@@ -120,6 +120,12 @@ G.HUD = (() => {
       } }
     const hp = G.Player.dmg ? G.Player.dmg.health : 1;
     $('dmgbar').querySelector('i').style.width = Math.round(hp * 100) + '%'; $('dmgbar').classList.toggle('on', hp < 0.97); $('dmgbar').classList.toggle('low', hp < 0.35);
+    // balloons: drains while you float, refills during the recharge, READY when full
+    { const b = G.Player.bal, bb = $('balbar'), on = !!(b && b.dur) && !G.Player.dmg.wrecked; bb.classList.toggle('on', on);
+      if (on) { const up = b.t > 0, cd = !up && b.cd > 0, full = b.dur >= 9 ? 16 : 20, f = up ? b.t / b.dur : cd ? 1 - b.cd / full : 1;
+        bb.classList.toggle('up', up); bb.classList.toggle('cd', cd); bb.classList.toggle('ready', !up && !cd);
+        bb.querySelector('i').style.width = Math.round(f * 100) + '%'; bb.style.bottom = hp < 0.97 ? '122px' : '74px';
+        const txt = up ? 'BALLOONS ' + b.t.toFixed(1) + 'S' : cd ? 'BALLOONS ' + Math.ceil(b.cd) + 'S' : 'BALLOONS READY · E'; const sp = bb.querySelector('span'); if (sp.textContent !== txt) sp.textContent = txt; } }
     // live drift meter
     const live = $('live');
     if (vc.drifting && vc.driftTime > 0.4) {
@@ -231,6 +237,13 @@ G.HUD = (() => {
     const b = $('banner'); b.querySelector('.b2').textContent = name; b.querySelector('.b1').style.color = tint || '#ffcf4a';
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     clearTimeout(H._bt); H._bt = setTimeout(() => b.classList.remove('show'), 2600);
+  };
+  // SECOND LIFE: gold vignette, big pixel title and a heart that pops in, then fades (about 2 s)
+  H.revive = function () {
+    let el = $('revive'); if (!el) { el = document.createElement('div'); el.id = 'revive'; ($('hud') || document.body).appendChild(el); }
+    el.innerHTML = '<div class="rv-glow"></div><div class="rv-box"><div class="rv-heart">♥</div></div>';
+    const box = el.querySelector('.rv-box'); box.appendChild(G.Pix.canvas(null, 'SECOND LIFE', 6, '#ffcf4a', '#0b0d12', '#fff1b8')); box.appendChild(G.Pix.canvas(null, 'FULLY REPAIRED', 3, '#f2efe6', '#0b0d12'));
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(H._rv); H._rv = setTimeout(() => el.classList.remove('show'), 2300);
   };
   H.big = function (msg, color) { const b = $('bigmsg'); b.textContent = msg; b.style.color = color || '#fff'; b.classList.add('show'); clearTimeout(H._bg); H._bg = setTimeout(() => b.classList.remove('show'), 2600); };
   // comic panel that slides in from the left: a shaded pixel-art radio operator (32x35) shouting a line.

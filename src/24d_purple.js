@@ -3,7 +3,7 @@
 // neon megacity at permanent night: no sky (a dome of towers rises from the
 // horizon AND hangs from above), purple haze, blade signs and neon strips on
 // every street, and a far nastier response: purple police and army, drones
-// that strafe you and pop-up turrets. No aliens here. The upside-down city overhead, the skyways
+// that strafe you and pop-up turrets. Saucers (no mothership) from wanted 6. The upside-down city overhead, the skyways
 // and the gravity shift live in 24e_antigrav.js. Nothing in this file runs on Lakeside.
 // ---------------------------------------------------------------------------
 G.Purple = (() => {
@@ -13,6 +13,7 @@ G.Purple = (() => {
     { lv: 3, line: 'TURRETS ONLINE!', sub: 'STREET DEFENCES ARE DEPLOYING', color: '#ff3ad0', who: 'purple' },
     { lv: 4, line: 'GUNSHIPS!', sub: 'TWO BIRDS IN THE AIR', color: '#ffa53c', who: 'purple' },
     { lv: 5, line: 'HEAVY ARMOUR!', sub: 'PURPLE ARMY TANKS ROLLING', color: '#ff5a64', who: 'purple' },
+    { lv: 6, line: 'UFOS!', sub: 'SAUCERS ARE BEAMING CARS INTO THE SKY', color: '#6aff8a', who: 'purple' },
     { lv: 8, line: 'DRONE SWARM!', sub: 'EVERY DRONE IN THE ZONE IS COMING', color: '#20e0ff', who: 'purple' },
     { lv: 10, line: 'ZONE LOCKDOWN!', sub: 'YOU RUN THIS CITY NOW. SURVIVE.', color: '#ffd166', who: 'purple' },
   ];

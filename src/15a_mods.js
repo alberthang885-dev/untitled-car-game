@@ -32,7 +32,7 @@ G.MOD_SLOTS = [
   A('arm1', { slot: 'armor', parts: { bullbar: true }, name: 'Reinforced Frame', price: 3000, desc: 'Takes 30% less damage', stats: s => { s.armor = (s.armor || 1) * 1.45; } });
   A('arm2', { slot: 'armor', parts: { bullbar: true, plates: true, cage: true }, name: 'Battle Armour', price: 9000, desc: 'Takes 55% less damage, +10% weight', stats: s => { s.armor = (s.armor || 1) * 2.2; s.mass *= 1.1; s.accel *= 0.96; } });
   A('wt1', { slot: 'weight', parts: { carbonHood: true }, name: 'Diet Plan', price: 2400, desc: '-8% weight, +3% acceleration', stats: s => { s.mass *= 0.92; s.accel *= 1.03; } });
-  A('charm_second', { slot: 'charm', parts: { secondLife: true }, name: 'Second Life', price: 7500, desc: 'Once per run, a wreck restores the car to full durability instead' });
+  A('charm_second', { slot: 'charm', parts: { secondLife: true }, name: 'Second Life', price: 30000, desc: 'Once per run, a wreck restores the car to full durability instead' });
   A('balloons1', { slot: 'balloons', parts: { balloons: 6 }, name: 'Party Balloons', price: 3500, desc: 'Press E: float up and drift for 6 s, then they pop. 20 s recharge' });
   A('balloons2', { slot: 'balloons', parts: { balloons: 9 }, name: 'Jumbo Balloons', price: 8000, desc: 'Press E: 9 s of lift, 16 s recharge' });
   // style — wraps

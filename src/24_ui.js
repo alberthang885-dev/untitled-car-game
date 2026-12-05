@@ -226,7 +226,7 @@ G.UI = (() => {
     const onoff = (key) => seg([[true, 'On'], [false, 'Off']], () => s[key], v => G.Settings.set(key, v));
     const ctrls = [];
     const q = seg([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], () => s.quality, v => G.Settings.applyPreset(v));
-    row('Graphics quality', 'Preset for shadows, resolution and crowd sizes', q);
+    row('Graphics quality', 'Preset for shadows, resolution and pedestrian crowds', q);
     row('Graphics style', 'Lite: crisp and fast. Cinematic: soft shadows, tilt-shift focus and soft film tones (resolution stays retro)', seg([['lite', 'Lite'], ['cinematic', 'Cinematic']], () => s.gfx, v => G.Settings.set('gfx', v)));
     row('Retro resolution', 'Renders at a low line count with no anti-aliasing, then scales up with hard pixels', seg([[360, '360p'], [480, '480p'], [720, '720p'], [0, 'Native']], () => s.retroRes, v => G.Settings.set('retroRes', v)));
     // music: the player's own track
@@ -249,7 +249,6 @@ G.UI = (() => {
       ['Motion effects', 'Speed blur, chromatic aberration, nitro streaks', onoff('motionFx')],
       ['Film grain', '', slider(0, 1, 0.05, 'grain', pct)],
       ['Render scale', 'Lower for speed, higher for sharpness', slider(0.5, 1.5, 0.05, 'renderScale', pct)],
-      ['Traffic density', '', slider(0, 1.5, 0.05, 'traffic', pct)],
       ['Pedestrian density', '', slider(0, 1.5, 0.05, 'peds', pct)],
       ['Speed units', '', seg([['kmh', 'KM/H'], ['mph', 'MPH']], () => s.units, v => G.Settings.set('units', v))],
       ['Camera shake', '', onoff('shake')],
