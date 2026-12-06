@@ -8,7 +8,7 @@ No install, no account and no internet needed to play.
 
 ## ▶ How to play (3 steps)
 
-1. Go to the **[Releases page](../../releases/latest)**.
+1. Go to the **[Releases page](https://github.com/alberthang885-dev/untitled-car-game/releases/latest)**.
 2. Under **Assets**, click **`Untitled-Car-Game.html`** to download it.
    (Ignore the two "Source code" files. Those are for developers.)
 3. Double-click the downloaded file. It opens in your web browser and the game starts.
@@ -22,7 +22,7 @@ That's it. Your progress is saved in that browser on that computer.
 ## 🔄 Updating
 
 - **Easiest:** when a new version is out, the main menu shows an **UPDATE** button. Click it. In Chrome or Edge it replaces your game file in place; in other browsers it downloads the new file for you.
-- **By hand:** download `Untitled-Car-Game.html` again from the [Releases page](../../releases/latest), put it where the old one was (replace it), and open it in the same browser. Your progress stays.
+- **By hand:** download `Untitled-Car-Game.html` again from the [Releases page](https://github.com/alberthang885-dev/untitled-car-game/releases/latest), put it where the old one was (replace it), and open it in the same browser. Your progress stays.
 
 The release notes on the Releases page list what changed.
 
