@@ -1,5 +1,7 @@
 # Rebuilds the game on every push to main and publishes it as the "latest" release,
-# so `Update Untitled Car Game.cmd` (or the Releases page) always gets the newest build.
+# so the Releases page (and `Update Untitled Car Game.cmd`) always has the newest build.
+# Title and notes come from RELEASE_NOTES.md: its first line ("# ...") is the title, the rest is the notes.
+# The download is named Untitled-Car-Game.html (GitHub would turn spaces into dots).
 name: build-release
 on:
   push:
@@ -20,5 +22,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp "dist/Untitled Car Game.html" Untitled-Car-Game.html
+          TITLE="$(head -n 1 RELEASE_NOTES.md | sed 's/^# *//')"
+          tail -n +2 RELEASE_NOTES.md > notes.md
+          printf '\n---\n*Build %s*\n' "${GITHUB_SHA::7}" >> notes.md
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest "dist/Untitled Car Game.html" --title "Latest build" --notes "Built from ${GITHUB_SHA::7}. Download and double-click to play." --latest
+          gh release create latest "Untitled-Car-Game.html#Untitled-Car-Game.html (download this to play)" --title "$TITLE" --notes-file notes.md --latest
