@@ -547,6 +547,7 @@ G.VehicleFactory = (() => {
     if (!exh.length) exh.push([0, ey, ez]);
 
     chassis.userData.partsList = chassis.userData.parts; chassis.userData.parts = null;
+    const nInner0 = chassis.children.length; // everything from here to the wheels (cabin, driver, wheel wells) is 'inner': it crushes with the body (17a)
     // interior (visible through glass): a real cabin tub + a driver
     if (detail > 0.5 && opts.interior !== false) {
       const sp = prof(b.ws ? b.ws[0] - 0.05 : 0.5), back = prof(b.rw ? Math.min(b.rw[1] + 0.03, 0.4) : 0.25), mid = prof(((b.ws ? b.ws[0] : 0.6) + (b.rw ? b.rw[1] : 0.25)) / 2);
@@ -581,6 +582,7 @@ G.VehicleFactory = (() => {
     for (const [s, zw] of [[1, b.wheelZ + b.WB / 2], [-1, b.wheelZ + b.WB / 2], [1, b.wheelZ - b.WB / 2], [-1, b.wheelZ - b.WB / 2]]) { // dark wheel wells: the gap round each tyre reads as depth
       const ww = Math.max(b.wheelW, b.rearWheelW || 0) + 0.14, wl = new THREE.Mesh(new THREE.CylinderGeometry(b.wheelR + 0.06, b.wheelR + 0.06, ww, detail > 0.5 ? 14 : 8, 1, true, 0, Math.PI), VF.armMat); wl.rotation.z = Math.PI / 2; wl.position.set(s * (b.track - 0.04), b.wheelR, zw); chassis.add(wl);
     }
+    for (let i = nInner0; i < chassis.children.length; i++) chassis.children[i].userData.inner = true;
     // wheels
     const wheels = [], tg = tireGeo(b.wheelR, b.wheelW, detail, p.tire === 'mud'), rg = rimGeo(b.wheelR, b.wheelW, p.rims || 'y5', detail);
     const tgR = b.rearWheelW ? tireGeo(b.wheelR, b.rearWheelW, detail, p.tire === 'mud') : tg;

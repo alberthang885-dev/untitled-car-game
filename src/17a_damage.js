@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 G.Damage = (() => {
   const D = { debris: [] };
-  const inv = new THREE.Matrix4(), P = new THREE.Vector3(), Dir = new THREE.Vector3(), tmp = new THREE.Vector3(), ZERO = new THREE.Vector3();
+  const inv = new THREE.Matrix4(), P = new THREE.Vector3(), Dir = new THREE.Vector3(), tmp = new THREE.Vector3(), tv = new THREE.Vector3(), ZERO = new THREE.Vector3();
   const hash = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
   const DETACH = { bumperF: 1.0, bumperR: 1.0, hood: 1.4, trunk: 1.4, doorL: 1.6, doorR: 1.6 };
 
@@ -71,7 +71,12 @@ G.Damage = (() => {
         const pos = p.mesh.geometry.attributes.position;
         return { ...p, orig: pos.array.slice(), dmg: 0, attached: true, id: i };
       });
-      this.parts = visual.parts.map(m => {
+      // the dark inner shell dents like a panel (it never tears off), and the cabin + wheel wells get shoved inward,
+      // so a crushed panel never has the black inside poking out through it
+      const shellM = visual.chassis && visual.chassis.getObjectByName('shell');
+      if (shellM) this.panels.push({ name: 'shell', kind: 'shell', mesh: shellM, orig: shellM.geometry.attributes.position.array.slice(), dmg: 0, attached: true, id: this.panels.length });
+      this.inner = visual.chassis ? visual.chassis.children.filter(o => o.userData.inner).map(o => ({ mesh: o, orig: o.position.clone() })) : [];
+      this.parts = visual.parts.filter(m => !m.userData.inner).map(m => {
         const mat = m.material;
         const light = mat === visual.lights.head || mat === visual.lights.tail || (visual.lights.police && visual.lights.police.includes(mat));
         const thr = light ? 4 : mat === G.Materials.chrome ? 11 : mat === G.Materials.carbon ? 7 : 8;
@@ -110,6 +115,11 @@ G.Damage = (() => {
         const thr = DETACH[pn.name];
         if (thr && pn.dmg > thr && e > 8 && Math.random() < 0.7) this.detachPanel(pn, vel, Dir);
       }
+      for (const q of this.inner) {
+        const m = q.mesh, d = m.position.distanceTo(P), reach = R + 0.35; if (d > reach) continue;
+        const f = 1 - d / reach; m.position.addScaledVector(Dir, depth * f * 1.5);
+        tv.subVectors(m.position, q.orig); if (tv.length() > 0.6) m.position.copy(q.orig).addScaledVector(tv.normalize(), 0.6);
+      }
       for (const pt of this.parts) {
         if (!pt.attached) continue;
         if (pt.mesh.position.distanceTo(P) < R + 0.3 && e > pt.thr) this.detachPart(pt, vel);
@@ -131,12 +141,13 @@ G.Damage = (() => {
     }
     deform(pn, R, depth) {
       const geo = pn.mesh.geometry, a = geo.attributes.position.array, o = pn.orig;
-      const R2 = R * R, maxD = 0.62; let hit = 0;
+      const sk = pn.kind === 'shell' ? 1.3 : 1; // the inner shell gives a little more than the skin, so it stays behind it
+      const R2 = R * R, maxD = 0.62 * sk; let hit = 0;
       for (let i = 0; i < a.length; i += 3) {
         const dx = a[i] - P.x, dy = a[i + 1] - P.y, dz = a[i + 2] - P.z, d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > R2) continue;
         let f = 1 - Math.sqrt(d2) / R; f = f * f * (3 - 2 * f);
-        const h = hash(i + pn.id * 977), amt = depth * f * (0.7 + 0.6 * h);
+        const h = hash(i + pn.id * 977), amt = depth * f * (0.7 + 0.6 * h) * sk;
         a[i] += Dir.x * amt + (hash(i + 1.3) - 0.5) * amt * 0.7;
         a[i + 1] += Dir.y * amt + (hash(i + 2.7) - 0.5) * amt * 0.7 - amt * 0.12;
         a[i + 2] += Dir.z * amt + (hash(i + 4.1) - 0.5) * amt * 0.7;
@@ -195,6 +206,7 @@ G.Damage = (() => {
         if (!pn.attached) continue;
         const a = pn.mesh.geometry.attributes.position; a.array.set(pn.orig); a.needsUpdate = true; pn.mesh.geometry.computeVertexNormals(); pn.mesh.geometry.computeBoundingSphere();
       }
+      for (const q of this.inner) q.mesh.position.copy(q.orig);
       this.wheelDmg = [0, 0, 0, 0]; this.bent = [0, 0, 0, 0];
       if (this.v.paint && this.v.paint.userData.uBurn) this.v.paint.userData.uBurn.value = 0;
       this.graceT = G.time + 2;

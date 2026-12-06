@@ -39,9 +39,9 @@ G.VehicleController = class VehicleController {
 
   step(dt) {
     const s = this.s, inp = this.input, W = G.World;
-    // steering smoothing (faster return to centre)
+    // steering smoothing: full lock in ~0.1 s, back to centre faster still (was 3.6/s in: turns started late)
     const back = Math.sign(inp.steer) !== Math.sign(this.steer) || Math.abs(inp.steer) < Math.abs(this.steer);
-    this.steer = M.approach(this.steer, inp.steer, (back ? 10 : 3.6) * dt);
+    this.steer = M.approach(this.steer, inp.steer, (back ? 14 : 10) * dt);
     // nitro
     const wantN = inp.nitro > 0.5 && this.nitro > 0.02 && !this.inWater;
     if (wantN && !this.nitroActive) G.events.emit('nitro', { on: true });
@@ -100,7 +100,7 @@ G.VehicleController = class VehicleController {
       if (vF > 0.8) acc -= s.brake * inp.brake;
       else if (vF > -16) acc -= 9 * inp.brake;
     }
-    if (!inp.throttle && !inp.brake) acc -= Math.sign(vF) * Math.min(Math.abs(vF) / dt, 6 + Math.abs(vF) * 0.12);
+    if (!inp.throttle && !inp.brake) acc -= Math.sign(vF) * Math.min(Math.abs(vF) / dt, this.drifting ? 6 + Math.abs(vF) * 0.12 : 12 + Math.abs(vF) * 0.3); // let go of W and the car pulls up (~1.5 s from 90 km/h); drifts keep their old, gentle coast
     if (inp.handbrake) acc -= Math.sign(vF) * Math.min(Math.abs(vF) / dt, this.drifting ? 1.2 : 7.5);
     acc -= 0.00035 * vF * Math.abs(vF);
     if (surfGrip < 1) acc -= Math.sign(vF) * Math.min(Math.abs(vF) / dt, Math.abs(vF) * 0.08);
@@ -155,7 +155,7 @@ G.VehicleController = class VehicleController {
       if (sp < 4) this.spinOut = 0;
     } else {
       const yawT = (-this.steer * s.turn * (surfGrip < 1 ? 0.9 : 1) + (this.dmg ? this.dmg.pull * 1.2 : 0)) * lowF * highF * dirSign;
-      this.yawRate = M.damp(this.yawRate, yawT, (Math.abs(inp.steer) < 0.05 ? 20 : 9) * gripMul, dt);
+      this.yawRate = M.damp(this.yawRate, yawT, (Math.abs(inp.steer) < 0.05 ? 20 : 18) * gripMul, dt);
       grip = s.grip * gripMul * (this.dmg ? 1 - 0.18 * this.dmg.missingCount : 1);
     }
     this.heading = h = h + this.yawRate * dt;
