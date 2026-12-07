@@ -1,11 +1,12 @@
-# Untitled Car Game v2.3: We've Moved to the Web!
-## 🌐 Play here from now on: https://untitled-car-game.pages.dev
-
-**Untitled Car Game is now a website.** Open the link above in Chrome or Edge and it just plays. Nothing to download, and it's always the newest version.
-
-**This is the last version on GitHub.** All future updates will only be released on the website.
-
+# Untitled Car Game v2.4: Stat Bars Fixed
 ## 🆕 What's new
+
+### Garage stat bars
+- **Bars now match the real stats.** The Pocket Rocket's bar used to show its speed from before its nerf, so it looked faster than the Yellow Menace. Now every bar uses the car's actual stats, rarity bonus included.
+- **Bigger differences:** Top speed, acceleration and nitro bars are spread out much more, so a starter car and a hypercar look nothing alike.
+- **Off the charts:** the very best cars' bars glow gold and run **past the end** of the bar.
+
+## Earlier: v2.3
 
 ### The game is now a website
 - Play at **https://untitled-car-game.pages.dev**: no download, no UPDATE button, always the newest version.
@@ -20,7 +21,7 @@
 
 Under **Assets** below, click **`Untitled-Car-Game.html`**, then double-click the file. Already playing? Click **UPDATE** on the main menu once to get this version, then use **PLAY ON THE WEBSITE** to move over.
 
-## Earlier: v2.2
+### Earlier: v2.2
 
 ### Story map: M.O.O.N. (Motor Overdrive Orbital Nightmare)
 - Get wrecked on **Lakeside at wanted 10 or higher** and something comes back for you... a UFO beams your car up, and the game asks if you'd like to continue on the moon.

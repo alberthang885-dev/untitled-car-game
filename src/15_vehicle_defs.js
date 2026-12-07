@@ -142,14 +142,21 @@ G.Vehicles = new G.Registry('vehicles');
   G.PAINTS = ['#c8102e', '#ff5a1f', '#f2c230', '#8bd12a', '#1f9e6a', '#1fb6c9', '#1f4fd1', '#5a2bd1', '#d12a9a', '#f4f4f0', '#9aa3ad', '#2a2e35', '#0b0c0e', '#7a5a3a', '#f2b8c6', '#7ac4d8'];
   G.LIVERIES = G.Materials.WRAPS;
 
-  G.vehicleRatings = function (def, s = def.stats) {
+  // garage bars: spread over the real range of cars (starters near the bottom, top mythics past 1 = off the end of the bar)
+  G.displayRatings = function (def, s) {
+    const r = G.vehicleRatings(def, s, true), p = v => Math.max(0.02, v);
+    r.speed = p((s.topSpeed * 3.6 - 90) / 190); r.accel = p((s.accel - 5) / 12); r.nitro = p((s.nitro * s.nitroAccel - 15) / 95);
+    return r;
+  };
+  G.vehicleRatings = function (def, s = def.stats, raw = false) { // raw: no 0-1 cap, so stand-out cars can go past the end of the bar
+    const c = raw ? v => Math.max(0, v) : M.clamp01;
     return {
-      speed: M.clamp01((s.topSpeed - 45) / 55),
-      accel: M.clamp01((s.accel - 7) / 12),
-      handling: M.clamp01((s.grip * 0.6 + s.turn * 4 - 11) / 7.5),
-      drift: M.clamp01(s.drift),
-      nitro: M.clamp01((s.nitro * s.nitroAccel - 30) / 60),
-      armor: M.clamp01(((s.armor || 1) - 0.8) / 1.4),
+      speed: c((s.topSpeed - 45) / 55),
+      accel: c((s.accel - 7) / 12),
+      handling: c((s.grip * 0.6 + s.turn * 4 - 11) / 7.5),
+      drift: c(s.drift),
+      nitro: c((s.nitro * s.nitroAccel - 30) / 60),
+      armor: c(((s.armor || 1) - 0.8) / 1.4),
     };
   };
 })();

@@ -401,8 +401,9 @@ G.UI = (() => {
     const dealerList = () => { const all = G.Vehicles.all(d => !d.traffic && !d.event && !d.rarity && d.price > 0).sort((a, b) => a.price - b.price), rng = new G.RNG(lotSlot() * 7919 + 13), out = []; while (out.length < Math.min(4, all.length)) { const d = rng.pick(all); if (!out.includes(d)) out.push(d); } return out.sort((a, b) => a.price - b.price); };
     const lotPrice = def => Math.round(def.price * 1.6 / 50) * 50;
     const stats = (def, cfg) => {
-      const st = G.Mods.statsFor(def, cfg), r = G.vehicleRatings(def, st), base = G.vehicleRatings(def), kmh = G.Save.settings.units !== 'mph';
-      const bar = (n, k, txt) => `<div class="stat"><div class="lbl">${n}<b>${txt || ''}</b></div><div class="track"><i style="width:${Math.round(6 + base[k] * 94)}%"></i><u style="left:${Math.round(6 + base[k] * 94)}%;width:${Math.max(0, Math.round((r[k] - base[k]) * 94))}%"></u></div></div>`;
+      const st = G.Mods.statsFor(def, cfg), r = G.displayRatings(def, st), base = G.displayRatings(def, G.Mods.statsFor(def, null)), kmh = G.Save.settings.units !== 'mph';
+      const W = v => Math.round(6 + Math.min(v, 1.45) * 94); // past 100% the bar runs off the end of the box (capped so it stays on screen)
+      const bar = (n, k, txt) => `<div class="stat${r[k] > 1.001 ? ' over' : ''}"><div class="lbl">${n}<b>${txt || ''}</b></div><div class="track"><i style="width:${W(base[k])}%"></i><u style="left:${W(base[k])}%;width:${Math.max(0, W(r[k]) - W(base[k]))}%"></u></div></div>`;
       return bar('Top speed', 'speed', Math.round(st.topSpeed * (kmh ? 3.6 : 2.237)) + (kmh ? ' KM/H' : ' MPH')) + bar('Acceleration', 'accel') + bar('Handling', 'handling') + bar('Drift', 'drift') + bar('Nitro', 'nitro', st.nitro.toFixed(1) + 's') + bar('Toughness', 'armor');
     };
     function draw() {
