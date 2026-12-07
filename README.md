@@ -6,7 +6,11 @@ No install, no account and no internet needed to play.
 
 ---
 
-## ▶ How to play (3 steps)
+## ▶ Play it: https://untitled-car-game.pages.dev
+
+The game now lives on that website: no download, always the newest version. **All new versions are released there only.** Coming from the downloaded copy? Click **PLAY ON THE WEBSITE** on its main menu to bring your progress.
+
+## Old downloaded copy (no longer updated)
 
 1. Go to the **[Releases page](https://github.com/alberthang885-dev/untitled-car-game/releases/latest)**.
 2. Under **Assets**, click **`Untitled-Car-Game.html`** to download it.

@@ -96,12 +96,54 @@ G.UI = (() => {
     foot.innerHTML = `<b>${car ? car.name : ''}</b> &nbsp;·&nbsp; ${dist} ${kmh ? 'KM' : 'MI'} DRIVEN &nbsp;·&nbsp; TOP ${top} ${kmh ? 'KM/H' : 'MPH'} &nbsp;·&nbsp; ${G.VERSION}`;
     el.appendChild(foot);
     setTimeout(() => G.Update && G.Update.render(), 0);
-    const nt = U.NOTICES.find(n => !(G.Save.data.notices || {})[n.id]); if (nt) setTimeout(() => { if (U.cur === 'main') U.show('notice', nt); }, 500);
+    const sv = G.Save.data, seen = sv.notices = sv.notices || {}, Wb = G.Web, N = Wb && Wb.notes;
+    let next = null;
+    if (Wb && Wb.pending) next = ['transfer', { data: Wb.pending }];
+    else if (Wb && Wb.pendingErr) { next = ['transfer', { err: Wb.pendingErr }]; Wb.pendingErr = null; Wb.clearHash(); }
+    else if (Wb && Wb.hosted && N && !seen['notes-' + N.ver]) { if ((sv.stats.playTime || 0) < 60) { seen['notes-' + N.ver] = Date.now(); G.Save.save(); } else next = ['patchnotes', {}]; } // brand-new players skip "what's new"
+    else if (Wb && !Wb.hosted && !seen['moved-1']) next = ['notice', U.MOVED];
+    if (!next) { const nt = U.NOTICES.find(n => !seen[n.id]); if (nt) next = ['notice', nt]; }
+    if (next) setTimeout(() => { if (U.cur === 'main') U.show(next[0], next[1]); }, 500);
   };
   // one-time messages from the developer: each shows once per player, the first time they reach the main menu
   U.NOTICES = [
     { id: 'players-1', title: 'A MESSAGE FROM ALBERT', text: 'whoever has this game, can u msg or email albert i just wanna know how many ppl r playing it' },
   ];
+  U.MOVED = { id: 'moved-1', title: 'THE GAME HAS MOVED', text: 'Untitled Car Game now lives on a website, so you never have to download updates again: ' + (G.Web ? G.Web.SITE : '') + ' . All new versions will be there. Click MOVE MY PROGRESS to take your money, cars and achievements with you.', move: true };
+  // the website: what's new in this version (once per version)
+  U.screens.patchnotes = (el, o) => {
+    el.classList.add('center');
+    const N = G.Web.notes, d = document.createElement('div'); d.className = 'dialog panel';
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>WHAT\'S NEW</h2><div class="sub" style="color:#8bd12a;font-weight:700;letter-spacing:.08em"></div><div class="pnotes"></div>';
+    d.querySelector('.sub').textContent = (N.title || '').toUpperCase(); d.querySelector('.pnotes').innerHTML = G.Web.md(N.md || ''); ptitle(d);
+    const close = () => { (G.Save.data.notices = G.Save.data.notices || {})['notes-' + N.ver] = Date.now(); G.Save.save(); U.show(o.back || 'main'); };
+    const act = document.createElement('div'); act.className = 'actions';
+    act.appendChild(btn("LET'S DRIVE", close, { small: true, primary: true, back: true }));
+    d.appendChild(act); d.querySelector('.close-x').addEventListener('click', close); el.appendChild(d);
+  };
+  // save transfer: confirm an imported save, or paste a save code
+  U.screens.transfer = (el, o) => {
+    el.classList.add('center');
+    const d = document.createElement('div'), Wb = G.Web; d.className = 'dialog panel'; el.appendChild(d);
+    const back = () => { Wb.pending = null; Wb.clearHash(); U.show(o.back || 'main'); };
+    const confirmView = data => {
+      d.innerHTML = '<h2>IMPORT PROGRESS?</h2><div class="sub" style="font-size:16px;line-height:1.5;color:#f2efe6;margin:12px 0 6px">Progress from your other copy of the game:</div><div class="sub sumy" style="font-size:20px;color:#ffcf4a;font-weight:800;margin-bottom:10px"></div><div class="sub" style="color:#ff9a9a">This replaces the progress saved here (' + Wb.summary(G.Save.data) + ').</div>';
+      d.querySelector('.sumy').textContent = Wb.summary(data); ptitle(d);
+      const act = document.createElement('div'); act.className = 'actions';
+      act.appendChild(btn('Import it', () => { G.Audio.ui('ok'); Wb.apply(data); }, { small: true, primary: true }));
+      act.appendChild(btn('Cancel', back, { small: true, back: true }));
+      d.appendChild(act);
+    };
+    if (o.data) return confirmView(o.data);
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>PASTE SAVE CODE</h2><div class="sub">Paste a code from <b style="color:#fff">Settings → Copy save code</b> in your other copy of the game.</div><textarea class="scode" spellcheck="false" placeholder="UCG1..."></textarea><div class="serr" style="color:#ff8a8a;min-height:18px;font-size:13px"></div>';
+    if (o.err) d.querySelector('.serr').textContent = o.err;
+    ptitle(d);
+    const ta = d.querySelector('textarea'); ta.addEventListener('keydown', e => e.stopPropagation());
+    const act = document.createElement('div'); act.className = 'actions';
+    act.appendChild(btn('Import', async () => { try { confirmView(await Wb.decode(ta.value)); } catch (e) { G.Audio.ui('back'); d.querySelector('.serr').textContent = e.message; } }, { small: true, primary: true }));
+    act.appendChild(btn('Back', back, { small: true, back: true }));
+    d.appendChild(act); d.querySelector('.close-x').addEventListener('click', back);
+  };
   U.screens.notice = (el, o) => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
@@ -109,7 +151,8 @@ G.UI = (() => {
     d.querySelector('h2').textContent = o.title; d.querySelector('.sub').textContent = o.text; ptitle(d);
     const close = () => { (G.Save.data.notices = G.Save.data.notices || {})[o.id] = Date.now(); G.Save.save(); U.show('main'); };
     const act = document.createElement('div'); act.className = 'actions';
-    act.appendChild(btn('OK', close, { small: true, primary: true, back: true }));
+    if (o.move) act.appendChild(btn('MOVE MY PROGRESS', async () => { G.Audio.ui('ok'); const ok = await G.Web.move(); d.querySelector('.sub').textContent = ok ? 'The website opened in a new tab with your progress. Click Import it there. This copy keeps working too.' : 'Your browser blocked the new tab. Open ' + G.Web.SITE + ' and use Settings → Paste save code with the code from Settings → Copy save code here.'; (G.Save.data.notices = G.Save.data.notices || {})[o.id] = Date.now(); G.Save.save(); }, { small: true, primary: true }));
+    act.appendChild(btn(o.move ? 'Later' : 'OK', close, { small: true, primary: !o.move, back: true }));
     d.appendChild(act); el.appendChild(d);
   };
   U.screens.gameover = (el, o) => {
@@ -290,6 +333,16 @@ G.UI = (() => {
       ['Master volume', '', slider(0, 1, 0.05, 'volume', pct)],
       ['Show FPS', '', onoff('showFps')],
     ]) { row(label, help, c); ctrls.push(c); }
+    { // save transfer between the website and a downloaded copy
+      const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
+      const msg = document.createElement('div'); msg.style.cssText = 'width:100%;text-align:right;font-size:12px;min-height:15px;color:#5cffab';
+      const mk = (t, fn) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = t; b.addEventListener('click', fn); w.appendChild(b); };
+      if (!G.Web.hosted) mk('Move to website', async () => { G.Audio.ui('ok'); msg.textContent = (await G.Web.move()) ? 'Opened the website. Click Import it there.' : 'Pop-up blocked: use Copy save code instead.'; });
+      mk('Copy save code', async () => { G.Audio.ui('ok'); const code = await G.Web.exportCode(); try { await navigator.clipboard.writeText(code); msg.textContent = 'Copied! Paste it with Paste save code in the other copy.'; } catch (e) { U.show('transfer', { back: 'settings' }); const ta = document.querySelector('.scode'); if (ta) { ta.value = code; ta.select(); } msg.textContent = ''; } });
+      mk('Paste save code', () => { G.Audio.ui('ok'); U.show('transfer', { back: 'settings' }); });
+      w.appendChild(msg);
+      row('Save transfer', G.Web.hosted ? 'Bring progress from a downloaded copy, or back it up as a code' : 'Take your progress to the website (' + G.Web.SITE.replace('https://', '').replace(/\/$/, '') + ')', w);
+    }
     { // promo codes
       const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
       const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'ENTER CODE'; inp.maxLength = 24; inp.spellcheck = false;

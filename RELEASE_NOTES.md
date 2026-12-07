@@ -1,12 +1,26 @@
-# Untitled Car Game v2.2: The Story Update
-## ⬇ How to play
+# Untitled Car Game v2.3: We've Moved to the Web!
+## 🌐 Play here from now on: https://untitled-car-game.pages.dev
 
-Under **Assets** below, click **`Untitled-Car-Game.html`** to download it, then double-click the file. It opens in your browser (Chrome or Edge works best).
-Ignore the two "Source code" files; they're for developers.
+**Untitled Car Game is now a website.** Open the link above in Chrome or Edge and it just plays. Nothing to download, and it's always the newest version.
 
-Already playing? Click **UPDATE** on the main menu, or download the file again and replace your old one. Your progress is kept.
+**This is the last version on GitHub.** All future updates will only be released on the website.
 
 ## 🆕 What's new
+
+### The game is now a website
+- Play at **https://untitled-car-game.pages.dev**: no download, no UPDATE button, always the newest version.
+- Every time there's an update, the website shows you **what's new** and the **version number** the first time you play it.
+
+### Bring your progress with you
+- In your downloaded copy, click **PLAY ON THE WEBSITE** on the main menu (or **MOVE MY PROGRESS** in the pop-up). The website opens with your money, cars, upgrades and achievements, and you click **Import it**. Your progress then saves on the website.
+- If your browser blocks the new tab: **Settings → Copy save code** in the downloaded copy, then on the website **Settings → Paste save code**.
+- Your downloaded copy keeps working too.
+
+## ⬇ Still want the downloaded copy?
+
+Under **Assets** below, click **`Untitled-Car-Game.html`**, then double-click the file. Already playing? Click **UPDATE** on the main menu once to get this version, then use **PLAY ON THE WEBSITE** to move over.
+
+## Earlier: v2.2
 
 ### Story map: M.O.O.N. (Motor Overdrive Orbital Nightmare)
 - Get wrecked on **Lakeside at wanted 10 or higher** and something comes back for you... a UFO beams your car up, and the game asks if you'd like to continue on the moon.
@@ -24,7 +38,7 @@ Already playing? Click **UPDATE** on the main menu, or download the file again a
 ### Map Select
 - Every map now shows a **screenshot**. Locked maps say how to unlock them.
 
-## Earlier: v2.1
+### Earlier: v2.1
 
 ### Mythic cars and new rarities
 - **Mythic** rarity (red): 7 new hypercars modelled on real ones, each with its signature details: **Toro Furioso**, **Chevron 16**, **Elfer RS**, **Papaya One**, **Godzirra**, **Jester Absolut** and **Stradale 90**.

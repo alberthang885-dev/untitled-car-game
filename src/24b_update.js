@@ -21,6 +21,7 @@
   const putHandle = h => idb('readwrite', s => s.put(h, 'self')).catch(() => {});
 
   U.check = async function () {
+    if (G.Web && G.Web.hosted) return; // the website is always the newest version
     const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     if (local && !/[?&]updtest/.test(location.search)) return; // the dev preview is always newest
     try {
@@ -33,6 +34,7 @@
 
   // ---- the menu badge (re-rendered whenever the main menu is built)
   U.render = function () {
+    if (G.Web && !G.Web.hosted) return U.renderMoved(); // downloaded copies: updates live on the website now
     if (!U.remote) return;
     const host = document.querySelector('.screen.hub');
     if (!host || host.querySelector('.upd')) return;
@@ -43,6 +45,14 @@
     host.appendChild(box);
   };
 
+  U.renderMoved = function () {
+    const host = document.querySelector('.screen.hub');
+    if (!host || host.querySelector('.upd')) return;
+    const box = document.createElement('div'); box.className = 'upd';
+    box.innerHTML = '<button class="upd-b"><span class="upd-dot"></span><b>PLAY ON THE WEBSITE</b><small>new versions are only there · click to move your progress</small></button><div class="upd-msg"></div><div class="upd-bar"><i></i></div>';
+    box.querySelector('.upd-b').addEventListener('click', async () => { G.Audio.ui('ok'); const ok = await G.Web.move(); say(box, ok ? 'Opened the website with your progress. Click Import it there.' : 'Pop-up blocked. Go to ' + G.Web.SITE + ' and use Settings → Paste save code.'); });
+    host.appendChild(box);
+  };
   const say = (box, t) => { box.querySelector('.upd-msg').textContent = t; box.classList.toggle('msg', !!t); };
   const bar = (box, f) => { box.classList.add('dl'); box.querySelector('.upd-bar i').style.width = Math.round(f * 100) + '%'; };
 

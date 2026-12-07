@@ -39,8 +39,16 @@ if (/<\/script/i.test(game)) throw new Error('A source file contains "</script" 
 // CI build of the same commit match) + build time. dist/version.json is what installed copies check against.
 const hash = require('crypto').createHash('sha1').update((template + three + game).replace(/\r/g, '')).digest('hex').slice(0, 12);
 const stamp = { v: hash, t: Date.now() };
+// patch notes shown once per version on the website: the version from RELEASE_NOTES.md's title, and its "What's new" section
+const notes = (() => {
+  const rn = fs.existsSync(path.join(root, 'RELEASE_NOTES.md')) ? fs.readFileSync(path.join(root, 'RELEASE_NOTES.md'), 'utf8').replace(/\r/g, '') : '';
+  const title = (rn.split('\n')[0] || '').replace(/^#\s*/, ''), ver = (title.match(/v\d+(\.\d+)+/) || ['dev'])[0];
+  const a = rn.indexOf("## 🆕 What's new"), b = rn.indexOf('\n## ', a + 5);
+  return { ver, title: title.replace(/^Untitled Car Game\s*/, ''), md: a < 0 ? '' : rn.slice(a, b < 0 ? undefined : b).split('\n').slice(1).join('\n').trim() };
+})();
 game = `
 window.UCG_BUILD = ${JSON.stringify(stamp)};
+window.UCG_NOTES = ${JSON.stringify(notes)};
 ` + game;
 const html = template
   .replace('/*__THREE__*/', () => three)

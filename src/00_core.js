@@ -4,7 +4,7 @@
 // systems (missions, police, garage, economy) without touching existing ones.
 // ---------------------------------------------------------------------------
 const G = (window.G = window.G || {});
-G.VERSION = 'v0.2';
+G.VERSION = (window.UCG_NOTES && window.UCG_NOTES.ver) || 'dev';
 G.TITLE = 'UNTITLED CAR GAME';
 G.time = 0;        // seconds of unpaused game time
 G.realTime = 0;    // seconds since boot
