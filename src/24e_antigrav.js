@@ -17,7 +17,7 @@ G.AntiGrav = (() => {
   const A = { active: false, roll: 0, featherT: 0, shifts: 0, floaters: [], hide: [] };
   A.step = () => false; A.visual = () => {}; A.camera = () => {};
   if (G.MAP !== 'purple') return A;
-  const C = G.City, H = 76, D = { x: C.BX, z: C.BZ * 2 }, MID = H / 2;
+  const C = G.City, H = 100, D = { x: C.BX, z: C.BZ * 2 }, MID = H / 2;
   A.H = H; A.D = D;
   const WADD = G.World.add; // the real one: the city streamer swaps World.add while it builds a block, and would unload our decks with it
   const wadd = o => WADD.call(G.World, o);
@@ -44,7 +44,7 @@ G.AntiGrav = (() => {
   function spiral(cx, cz, r, a0, turns, y0, y1, step = 0.35) { const out = [], n = Math.ceil(Math.abs(turns) * TAU / step), sg = Math.sign(turns); for (let k = 1; k <= n; k++) { const a = a0 + sg * k * step, t = k / n; out.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, y0 + (y1 - y0) * t]); } return out; }
   // each skyway: on-ramp out of a street, a climb above the rooftops, a turn off in its own direction, a kicker that
   // throws you up towards the midline (a jump off the lip takes you through it)
-  const KICK = MID - 2;
+  const KICK = 36; // the kickers end in a GRAVITY GATE (the ring): fly through it and gravity flips, whatever height you reach
   const SKY = [
     { name: 'THE ASCENT', col: '#20e0ff', pts: [[rx(1) + 50, rz(3), 0], [rx(2) + 30, rz(3), 22], [rx(3), rz(3), 27], [rx(3) + 15, rz(3) + 110, 28], [rx(3) + 20, rz(3) + 129, KICK]] },
     { name: 'SIDEWINDER', col: '#ff3ad0', pts: [[rx(1), rz(3) - 14, 0], [rx(1), rz(2) - 20, 18], [rx(1), rz(1) - 20, 25], [rx(1) + 70, rz(1) - 75, 28], [rx(1) + 150, rz(0) + 5, 29], [rx(1) + 172, rz(0) + 4, KICK]] },
@@ -228,6 +228,22 @@ G.AntiGrav = (() => {
     A.grp = mergeStatic(grp); scene.add(A.grp);
     A.float = mergeStatic(fl); A.float.name = 'floaters'; A.float.children.forEach(m => { m.castShadow = false; }); scene.add(A.float);
     A.hide.push(A.float); // the slabs live in the gap between the cities: no mirrored copies doubling up
+    // gravity gates at the kicker ends
+    A.gates = SKY.map(d => { const e = d.path[d.path.length - 1], f = d.path[d.path.length - 2], l = Math.hypot(e[0] - f[0], e[1] - f[1]); return { x: e[0], z: e[1], y: e[2] + 2, dx: (e[0] - f[0]) / l, dz: (e[1] - f[1]) / l }; });
+    // the midline: a faint purple grid where gravity flips, drawn round the camera (not mirrored: it would draw twice)
+    { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'); g.strokeStyle = 'rgba(224,120,255,1)'; g.lineWidth = 3; g.strokeRect(0, 0, 128, 128); g.fillStyle = 'rgba(160,60,255,0.08)'; g.fillRect(0, 0, 128, 128);
+      const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(70, 70); tx.anisotropy = 4;
+      A.mid = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: true }));
+      A.mid.position.y = MID; A.mid.renderOrder = 5; scene.add(A.mid); A.hide.push(A.mid); }
+    // gravity lift beams (positions from the megacity plazas): a pool of meshes placed round the camera each frame
+    A.beamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.25, 1.4), transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    A.coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 0.8, 1.6), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
+    A.beams = [];
+    for (let i = 0; i < 10; i++) {
+      const g = new THREE.Group(), beam = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, MID, 20, 1, true), A.beamMat), core = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, MID, 10, 1, true), A.coreMat);
+      beam.position.y = core.position.y = MID / 2; const pad = new THREE.Mesh(new THREE.RingGeometry(4.2, 6.2, 28).rotateX(-Math.PI / 2), A.coreMat); pad.position.y = 0.2;
+      g.add(beam, core, pad); g.visible = false; scene.add(g); A.beams.push(g);
+    }
     if (G.Purple.dome) A.hide.push(G.Purple.dome);
   };
 
@@ -239,6 +255,8 @@ G.AntiGrav = (() => {
   }
   A.shift = function () {
     const P = G.Player, vc = P.vc;
+    A.cool = G.time + 3; A.liftLock = true; A.liftShift = !!A.fromLift; A.fromLift = false; // no flipping straight back: one shift, then you fall to the other city
+    if (P.bal && P.bal.t > 0) P.popBalloons(); // balloons / swan wings end at the flip (they used to carry you back and forth across the midline)
     vc.pos.x -= D.x; vc.pos.z -= D.z; vc.pos.y = H - vc.pos.y;           // carried through the mirror into the other section
     vc.vel.y = -vc.vel.y; vc.pitch = -vc.pitch; vc.pitchRate = -vc.pitchRate;
     vc.rollRate = 0; vc.grounded = false; // the car stays upright: it is the world that turns over (the camera roll below)
@@ -248,12 +266,27 @@ G.AntiGrav = (() => {
     G.Stream.update(vc.pos.x, vc.pos.z);
     flashFx(); G.HUD.big('GRAVITY SHIFT', '#e04dff');
     G.Audio && G.Audio.whoosh && G.Audio.whoosh();
-    try { G.Score.trick('GRAVITY SHIFT', 250, [{ name: 'INFINITY CITY', add: 1 }]); } catch (e) {}
+    if (G.time - (A.lastPay || -99) > 8) { A.lastPay = G.time; try { G.Score.trick('GRAVITY SHIFT', 250, [{ name: 'INFINITY CITY', add: 1 }]); } catch (e) {} } // pays at most once every 8 s
     G.events.emit('gravityShift', { n: A.shifts });
   };
   A.step = function (dt) {
     const vc = G.Player.vc; if (!A.ready || !vc) return false;
-    if (vc.pos.y > MID && !G.Player.dmg.wrecked && G.Game.state === 'play') A.shift();
+    const can = !G.Player.dmg.wrecked && G.Game.state === 'play' && G.time > (A.cool || 0);
+    if (vc.grounded) { A.liftLock = false; A.fromLift = false; A.liftShift = false; } else if (A.liftShift) vc.airTime = 0;
+    if (can && vc.pos.y > MID) A.shift();
+    else if (can && !vc.grounded && A.gates) for (const g of A.gates) { // through a gravity gate at the end of a skyway
+      const rx = vc.pos.x - g.x, rz = vc.pos.z - g.z, fwd = rx * g.dx + rz * g.dz, lat = Math.abs(rx * g.dz - rz * g.dx);
+      if (fwd > 0 && fwd < 7 && lat < 9 && Math.abs(vc.pos.y - g.y) < 9) { A.shift(); break; }
+    }
+    // gravity lifts: a beam carries you straight up to the midline
+    if (!A.liftLock && G.Mega && G.Mega.lifts && vc.pos.y < MID) for (const L of G.Mega.lifts.values()) {
+      const dx = vc.pos.x - L.x, dz = vc.pos.z - L.z; if (dx * dx + dz * dz > L.r * L.r * (vc.grounded ? 1 : 1.8)) continue; // a little sticky once you're in
+      if (vc.grounded) vc.launch(6, 0);
+      vc.vel.y += (G.GRAVITY + (15 - vc.vel.y) * 3) * dt; const k = 1 - Math.exp(-6 * dt); vc.vel.x += (-dx * 1.5 - vc.vel.x) * k; vc.vel.z += (-dz * 1.5 - vc.vel.z) * k; // held in the middle of the beam (air control can't push you out)
+      vc.airTime = 0; A.fromLift = true; // a lift ride (and the drop after it) is not airtime: no free AIR cash
+      if (!A.liftHint) { A.liftHint = true; G.HUD.toast && G.HUD.toast('GRAVITY LIFT: HOLD ON'); }
+      break;
+    }
     // magnetic decks: low gravity would throw the car off every crest, so a skyway holds you down,
     // except on the kicker and after you jump (that is how you get high enough to shift)
     if (!vc.grounded && A.featherT <= 0 && !((G.Player.jumpCd || 0) > G.time - 0.6)) {
@@ -272,7 +305,13 @@ G.AntiGrav = (() => {
     return false;
   };
   A.visual = function () {
-    const t = G.realTime; for (const f of A.floaters) { f.g.rotation.y += f.spin * 0.016; f.g.position.y = f.y + Math.sin(t * 0.4 + f.bob) * 1.5; }
+    const t = G.realTime, cam = G.CameraRig && G.CameraRig.cam;
+    if (cam && A.mid) { A.mid.position.x = Math.round(cam.position.x / 20) * 20; A.mid.position.z = Math.round(cam.position.z / 20) * 20; A.mid.material.opacity = 0.22 + 0.13 * Math.sin(t * 1.7); }
+    if (cam && A.beams && G.Mega && G.Mega.lifts) { // the 10 nearest lifts get a beam
+      const near = [...G.Mega.lifts.values()].map(L => [L, Math.hypot(L.x - cam.position.x, L.z - cam.position.z)]).filter(a => a[1] < 700).sort((a, b) => a[1] - b[1]);
+      A.beams.forEach((g, i) => { const a = near[i]; g.visible = !!a; if (a) { g.position.set(a[0].x, 0, a[0].z); g.children[1].scale.setScalar(1 + 0.25 * Math.sin(t * 6 + i)); } });
+      A.beamMat.opacity = 0.22 + 0.08 * Math.sin(t * 3);
+    } for (const f of A.floaters) { f.g.rotation.y += f.spin * 0.016; f.g.position.y = f.y + Math.sin(t * 0.4 + f.bob) * 1.5; }
   };
   // a jump off a climbing skyway ADDS to the climb (a plain jump sets vy = 8, which on a kicker at speed is less than
   // the deck was already giving you: jumping at the lip used to make you fly lower)

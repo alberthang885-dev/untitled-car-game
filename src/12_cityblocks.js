@@ -38,7 +38,7 @@ G.CityBlocks = (() => {
     const opt = PU ? G.Mega.opt(DOPT[key] || DOPT.MIDTOWN) : DOPT[key] || DOPT.MIDTOWN;
     // ~30% of ordinary blocks are rooftop blocks: equal-height roofs you reach by a long concrete ramp
     const roof = !PU && key !== 'DOWNTOWN' && key !== 'PORT' && rng.chance(0.3) ? { floors: rng.pick([2, 2, 3]), skip: 36 } : null;
-    Bd.rowBlock(ctx, b, rng, roof ? Object.assign({}, opt, { rooftop: roof }) : opt);
+    if (!PU) Bd.rowBlock(ctx, b, rng, roof ? Object.assign({}, opt, { rooftop: roof }) : opt); // Zone: Purple has open plazas instead of rows
     if (roof) rooftopRamps(b, roof);
     if (PU) G.Mega.fill(ctx, b, rng);
     else if ((key === 'DOWNTOWN' && rng.chance(0.35)) || (key === 'LAKEFRONT' && rng.chance(0.15))) { // the odd landmark tower; most of the city stays low

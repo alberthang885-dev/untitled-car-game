@@ -110,7 +110,7 @@ G.CameraRig = (() => {
     for (const s of G.World.query(x, z, 2)) if (!s.noCamera && y > s.y0 - 1.5 && y < G.World.topAt(s, x, z) + 2 && G.World.contains(s, x, z, 2)) return true;
     return false;
   };
-  const bad = (x, y, z) => y > (G.MAP === 'purple' ? 33 : Infinity) || inSolid(x, y, z); // Zone: Purple: stay under the upside-down city
+  const bad = (x, y, z) => y > (G.MAP === 'purple' ? G.AntiGrav.H / 2 + 2 : Infinity) || inSolid(x, y, z); // Zone: Purple: stay under the upside-down city
   const shotPos = (s, t) => { if (s.orbit) { const a = t * 0.12 + 1.2; return [s.orbit[0] + Math.cos(a) * s.r, s.h + Math.sin(t * 0.3) * 10, s.orbit[1] + Math.sin(a) * s.r]; } const u = M.clamp01(t / s.dur), e = u * u * (3 - 2 * u) * 0.6 + u * 0.4; return [M.lerp(s.a[0], s.b[0], e), M.lerp(s.a[1], s.b[1], e), M.lerp(s.a[2], s.b[2], e)]; };
   const clear = s => { for (let k = 0; k <= 16; k++) { const p = shotPos(s, s.dur * k / 16); if (bad(p[0], p[1], p[2])) return false; } return true; };
   // street-level fallback: glide down a real lane, looking along it
