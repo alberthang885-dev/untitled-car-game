@@ -60,7 +60,14 @@ G.MOD_SLOTS = [
   G.Mods.equippedList = (cfg) => Object.values(cfg.mods || {}).map(id => G.Mods.get(id)).filter(Boolean);
   // [topSpeed, accel, nitro capacity] multipliers per rarity
   G.Mods.RARITY_MUL = { common: [0.88, 0.82, 0.9], uncommon: [0.95, 0.92, 0.95], rare: [1.02, 1.0, 1.0], epic: [1.1, 1.1, 1.08], legendary: [1.2, 1.22, 1.15], mythic: [1.32, 1.38, 1.25] };
+  // best car the player owns, judged on unmodified pace (the Swanmobile copies it)
+  G.Mods.bestDef = function () {
+    let best = null, bs = -1;
+    for (const uid of G.Save.data.player.owned) { const d = G.Save.defOf(uid); if (!d || d.copyBest) continue; const s = G.Mods.statsFor(d, null), sc = s.topSpeed * 3.6 + s.accel * 8; if (sc > bs) { bs = sc; best = d; } }
+    return best;
+  };
   G.Mods.statsFor = function (def, cfg) {
+    if (def.copyBest) { const b = G.Mods.bestDef(); const s = b ? G.Mods.statsFor(b, null) : Object.assign({}, def.stats); s.mass = def.stats.mass; return s; } // no upgrades, no condition
     const s = Object.assign({}, def.stats);
     // calmer, easier cars: top speeds pulled together (fast cars lose most), more grip, gentler steering
     s.topSpeed = (30 + (s.topSpeed - 30) * 0.6) * 0.85; s.accel *= 0.85 * 0.9; s.nitroAccel *= 0.85 * 0.9; // 2026-12-05: every car 15% slower (user call: easier)
@@ -76,7 +83,7 @@ G.MOD_SLOTS = [
   };
   G.Mods.partsFor = function (def, cfg) {
     const p = {};
-    if (cfg) for (const m of G.Mods.equippedList(cfg)) if (m.parts) Object.assign(p, m.parts);
+    if (cfg) for (const m of G.Mods.equippedList(cfg)) if (m.parts && !(def.noBalloons && m.slot === 'balloons')) Object.assign(p, m.parts);
     return p;
   };
   G.Mods.liveryFor = function (cfg) { const m = cfg && G.Mods.get((cfg.mods || {}).wrap); return m ? m.livery : (cfg && cfg.sheet ? (cfg.sheet.vy != null ? 'vinyl' : 'sheet') : 'none'); };

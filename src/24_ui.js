@@ -361,7 +361,7 @@ G.UI = (() => {
         box.insertAdjacentHTML('beforeend', '<div class="sectionT">BODY COLOUR · FREE</div><div class="swatches sw1"></div><div class="sectionT">ACCENT · USED BY WRAPS</div><div class="swatches sw2"></div>');
         const mk = (cls, key) => G.PAINTS.forEach(c => { const s = document.createElement('div'); s.className = 'swatch' + (cfg[key] === c ? ' on' : ''); s.style.background = c; s.addEventListener('click', () => { cfg[key] = c; G.Save.save(); G.Audio.ui('ok'); U.garage.setCar(def, cfg); draw(); }); box.querySelector(cls).appendChild(s); });
         mk('.sw1', 'paint'); mk('.sw2', 'accent');
-      } else for (const slot of G.MOD_SLOTS.filter(s => s.cat === modTab)) {
+      } else for (const slot of G.MOD_SLOTS.filter(s => s.cat === modTab && !(def.noBalloons && s.id === 'balloons'))) {
         box.insertAdjacentHTML('beforeend', `<div class="sectionT">${slot.name}</div>`);
         for (const m of G.Mods.all(x => x.slot === slot.id)) {
           const bought = cfg.bought.includes(m.id), eq = cfg.mods[slot.id] === m.id;

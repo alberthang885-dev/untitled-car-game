@@ -446,7 +446,7 @@ G.Player = (() => {
     if (!P.vc) { P.vc = new G.VehicleController(def); P.vc.setDef(def, stats); } else { const p = P.vc.pos.clone(), h = P.vc.heading; P.vc.setDef(def, stats); P.vc.reset(p.x, p.y, p.z, h); }
     P.dmg = new G.Damage.Model(P.visual, P.vc, { armor: stats.armor || 1, durability: 6 }); // the player soaks far more than anyone else (6, was 4: user call)
     P.vc.dmg = P.dmg; P.vc.dmgModel = P.dmg; P.wreckT = 0;
-    P.dmg.secondLife = !!parts.secondLife; P.bal = { dur: +parts.balloons || 0, t: 0, cd: 0, grp: null }; // charm + balloon mods
+    P.dmg.secondLife = !!parts.secondLife; P.bal = def.special === 'swan' ? { dur: 12, full: 10, t: 0, cd: 0, grp: null, wings: true, open: 0 } : { dur: +parts.balloons || 0, t: 0, cd: 0, grp: null }; // charm + balloon mods (the Swanmobile has swan wings instead)
     P.vc.smokeRGB = parts.smoke ? new THREE.Color(parts.smoke).toArray() : null; P.vc.flameColor = parts.flames ? new THREE.Color(parts.flames) : null;
     G.Save.data.player.selectedCar = id; G.Save.save();
     G.events.emit('carChanged', def);
@@ -496,7 +496,9 @@ G.Player = (() => {
   // BALLOONS (E): a few coloured balloons lift the car (~6 s), you drift and steer gently, then they pop and you fall; recharge ~20 s
   P.inflate = function () {
     const b = P.bal, vc = P.vc; if (!b || !b.dur || b.t > 0 || b.cd > 0 || !P.enabled || P.dmg.wrecked || vc.flipped || vc.inWater) return false;
-    b.t = b.dur; b.cd = 0; if (vc.grounded) vc.launch(4.5, 0);
+    b.t = b.dur; b.cd = 0;
+    if (b.wings) { vc.launch(7, 0); G.Audio && G.Audio.jump && G.Audio.jump(); G.HUD && G.HUD.toast && G.HUD.toast('SWAN WINGS!'); G.events.emit('balloons', { on: true, wings: true }); return true; }
+    if (vc.grounded) vc.launch(4.5, 0);
     const g = new THREE.Group(), cols = [0xff4a5a, 0xffd84a, 0x4ac8ff, 0x7aff8a, 0xff7ad8], hb = vc.def.body, top = (hb.belt ? hb.belt[1] : 1.2) + 0.3;
     cols.forEach((c, k) => { const a = k / cols.length * TAU, x = Math.cos(a) * 0.5, z = Math.sin(a) * 0.9, h = 3.4 + (k % 3) * 0.5;
       const bm = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), new THREE.MeshLambertMaterial({ color: c, flatShading: true })); bm.scale.y = 1.2; bm.position.set(x * 1.4, top + h, z * 1.4); g.add(bm);
@@ -506,16 +508,33 @@ G.Player = (() => {
     return true;
   };
   P.popBalloons = function () {
-    const b = P.bal; if (!b || !b.grp) return; const vc = P.vc;
+    const b = P.bal; if (b && b.wings && b.t > 0) { b.t = 0; b.cd = b.full; G.events.emit('balloons', { on: false, wings: true }); return; }
+    if (!b || !b.grp) return; const vc = P.vc;
     b.grp.traverse(o => { if (o.isMesh && o.geometry.type === 'IcosahedronGeometry') { const w = o.getWorldPosition(new THREE.Vector3()); G.FX && G.FX.add && G.FX.add.emit && G.FX.add.emit({ x: w.x, y: w.y, z: w.z, vx: G.rand.range(-3, 3), vy: G.rand.range(0, 3), vz: G.rand.range(-3, 3), life: 0.4, size: 0.9, size1: 0.2, c0: [3, 2.4, 1.2, 1], c1: [1, 0.4, 0.1, 0], frame: 2, grav: 0 }); } if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     b.grp.parent && b.grp.parent.remove(b.grp); b.grp = null; b.t = 0; b.cd = (b.dur >= 9 ? 16 : 20); G.Audio && G.Audio.pop && G.Audio.pop(); G.events.emit('balloons', { on: false });
   };
   P.balloonStep = function (dt) {
     const b = P.bal, vc = P.vc; if (!b || !b.dur) return;
     if (G.Input && G.Input.pressed && G.Input.pressed('balloon')) P.inflate();
-    if (b.cd > 0) { b.cd -= dt; if (b.cd <= 0 && G.HUD && G.HUD.toast) G.HUD.toast('BALLOONS READY'); }
+    if (b.cd > 0) { b.cd -= dt; if (b.cd <= 0 && G.HUD && G.HUD.toast) G.HUD.toast(b.wings ? 'WINGS READY' : 'BALLOONS READY'); }
+    if (b.wings) { // fold / spread / flap the wings
+      b.open = M.damp(b.open, b.t > 0 ? 1 : 0, 5, dt);
+      const W = P.visual && P.visual.spec && P.visual.spec.swanWings, fl = Math.sin(G.realTime * 7) * 0.45;
+      if (W) W.forEach((g, i) => { const s = i ? 1 : -1; g.rotation.z = s * (0.5 * (1 - b.open) + b.open * (0.05 + fl)); g.scale.x = 0.38 + 0.62 * b.open; });
+    }
     if (b.t <= 0) return;
     b.t -= dt;
+    if (b.wings) { // SWAN WINGS (E): 12 s of real flight. Holds you up, carries you forward faster than you drive, W climbs, S dives, A/D turn
+      if (b.t <= 0 || P.dmg.wrecked || vc.inWater) { b.t = 0; b.cd = b.full; G.events.emit('balloons', { on: false, wings: true }); return; }
+      if (vc.flipped) { vc.flipped = false; vc.flipRoll = 0; }
+      if (vc.grounded) vc.launch(5, 0);
+      const inp = G.Input.state, fwd = Math.max(vc.s.topSpeed * 1.15, 32), sh = Math.sin(vc.heading), ch = Math.cos(vc.heading);
+      const vy = 1.2 + 6 * (inp.throttle || 0) - 7 * (inp.brake || 0);
+      vc.vel.y += (G.GRAVITY + (vy - vc.vel.y) * 2.2) * dt;
+      const k = 1 - Math.exp(-1.1 * dt); vc.vel.x += (sh * fwd - vc.vel.x) * k; vc.vel.z += (ch * fwd - vc.vel.z) * k;
+      vc.airTime = Math.min(vc.airTime, 0.6); // a flight is not a jump: no airtime cash farming
+      return;
+    }
     if (b.t <= 0 || P.dmg.wrecked || vc.flipped || vc.inWater) { P.popBalloons(); return; }
     if (vc.grounded) vc.launch(3.5, 0);
     else { vc.vel.y += (G.GRAVITY + (3.4 - vc.vel.y) * 2.5) * dt; const k = Math.exp(-0.35 * dt); vc.vel.x *= k; vc.vel.z *= k; } // cancel gravity, ease toward a slow rise, bleed speed so you drift

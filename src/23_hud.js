@@ -122,10 +122,10 @@ G.HUD = (() => {
     $('dmgbar').querySelector('i').style.width = Math.round(hp * 100) + '%'; $('dmgbar').classList.toggle('on', hp < 0.97); $('dmgbar').classList.toggle('low', hp < 0.35);
     // balloons: drains while you float, refills during the recharge, READY when full
     { const b = G.Player.bal, bb = $('balbar'), on = !!(b && b.dur) && !G.Player.dmg.wrecked; bb.classList.toggle('on', on);
-      if (on) { const up = b.t > 0, cd = !up && b.cd > 0, full = b.dur >= 9 ? 16 : 20, f = up ? b.t / b.dur : cd ? 1 - b.cd / full : 1;
+      if (on) { const up = b.t > 0, cd = !up && b.cd > 0, full = b.full || (b.dur >= 9 ? 16 : 20), nm = b.wings ? 'WINGS' : 'BALLOONS', f = up ? b.t / b.dur : cd ? 1 - b.cd / full : 1;
         bb.classList.toggle('up', up); bb.classList.toggle('cd', cd); bb.classList.toggle('ready', !up && !cd);
         bb.querySelector('i').style.width = Math.round(f * 100) + '%'; bb.style.bottom = hp < 0.97 ? '122px' : '74px';
-        const txt = up ? 'BALLOONS ' + b.t.toFixed(1) + 'S' : cd ? 'BALLOONS ' + Math.ceil(b.cd) + 'S' : 'BALLOONS READY · E'; const sp = bb.querySelector('span'); if (sp.textContent !== txt) sp.textContent = txt; } }
+        const txt = up ? nm + ' ' + b.t.toFixed(1) + 'S' : cd ? nm + ' ' + Math.ceil(b.cd) + 'S' : nm + ' READY · E'; const sp = bb.querySelector('span'); if (sp.textContent !== txt) sp.textContent = txt; } }
     // live drift meter
     const live = $('live');
     if (vc.drifting && vc.driftTime > 0.4) {

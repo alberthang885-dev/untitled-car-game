@@ -307,6 +307,7 @@ G.VehicleFactory = (() => {
         case 'quad': box(chassis, headLight, 0.2, 0.1, 0.05, x, hy, hz); box(chassis, headLight, 0.16, 0.08, 0.05, x - s * 0.24, hy, hz - 0.02); break;
         case 'square': box(chassis, trim, 0.38, 0.2, 0.05, x, hy, hz - 0.01); box(chassis, headLight, 0.32, 0.14, 0.06, x, hy, hz); break;
         case 'yshape': box(chassis, trim, 0.5, 0.1, 0.06, x, hy, hz - 0.02, 0, -s * 0.3); box(chassis, headLight, 0.3, 0.025, 0.07, x - s * 0.06, hy + 0.02, hz, 0, -s * 0.3, s * 0.35); box(chassis, headLight, 0.3, 0.025, 0.07, x - s * 0.06, hy - 0.02, hz, 0, -s * 0.3, -s * 0.35); break;
+        case 'none': break;
         case 'dots': box(chassis, trim, 0.3, 0.16, 0.05, x, hy, hz - 0.01, 0, -s * 0.2); for (const [dx, dy] of [[-0.06, 0.035], [0.06, 0.035], [-0.06, -0.035], [0.06, -0.035]]) box(chassis, headLight, 0.05, 0.04, 0.06, x + dx, hy + dy, hz, 0, -s * 0.2); break;
         default: box(chassis, trim, 0.56, 0.12, 0.06, x, hy, hz - 0.02, 0, -s * 0.22); box(chassis, headLight, 0.5, 0.05, 0.07, x, hy + 0.01, hz, 0, -s * 0.22);
       }
@@ -314,8 +315,8 @@ G.VehicleFactory = (() => {
     }
     for (const s of [-1, 1]) { box(chassis, Mt.indicator, 0.11, 0.045, 0.05, s * front.hw * 0.86, hy - 0.02, hz - 0.03); } // indicators
     // grille
-    box(chassis, trim, front.hw * 0.86, Math.max(0.08, (hy - front.ybot) * 0.5), 0.04, 0, front.ybot + (hy - front.ybot) * 0.38, zF + 0.012);
-    for (let k = -2; k <= 2; k++) box(chassis, chrome, front.hw * 0.8, 0.012, 0.045, 0, front.ybot + (hy - front.ybot) * (0.24 + k * 0.05 + 0.1), zF + 0.016);
+    if (!p.swan) box(chassis, trim, front.hw * 0.86, Math.max(0.08, (hy - front.ybot) * 0.5), 0.04, 0, front.ybot + (hy - front.ybot) * 0.38, zF + 0.012);
+    if (!p.swan) for (let k = -2; k <= 2; k++) box(chassis, chrome, front.hw * 0.8, 0.012, 0.045, 0, front.ybot + (hy - front.ybot) * (0.24 + k * 0.05 + 0.1), zF + 0.016);
     // dark lower lip + sills give the body a clear base line
     box(chassis, trim, front.hw * 1.84, 0.07, 0.12, 0, front.ybot + 0.03, zF - 0.03); box(chassis, trim, rear.hw * 1.84, 0.07, 0.12, 0, rear.ybot + 0.03, zR + 0.03);
     { const sp = prof(0.5), sl = Math.max(0.4, b.WB - 2 * (b.wheelR + 0.12)); for (const s of [-1, 1]) box(chassis, trim, 0.05, 0.08, sl, s * (sp.hw * 0.98), sp.ybot + 0.04, b.wheelZ); }
@@ -324,6 +325,7 @@ G.VehicleFactory = (() => {
     for (const s of [-1, 1]) {
       const x = s * tx;
       switch (p.tail) {
+        case 'none': break;
         case 'bar': if (s > 0) { box(chassis, tailLight, rear.hw * 1.8, 0.05, 0.05, 0, ty, tz - 0.02); } break;
         case 'twin': cyl(chassis, tailLight, 0.085, 0.05, x, ty, tz - 0.02, 'z'); cyl(chassis, tailLight, 0.085, 0.05, x - s * 0.24, ty, tz - 0.02, 'z'); break;
         case 'quadRound': cyl(chassis, tailLight, 0.075, 0.05, x, ty, tz - 0.02, 'z'); cyl(chassis, tailLight, 0.075, 0.05, x - s * 0.2, ty, tz - 0.02, 'z'); break;
@@ -463,6 +465,28 @@ G.VehicleFactory = (() => {
     }
     // ---- special-car hardware (15d_specials.js): animated by 17c_specials.js through visual.spec
     const spec = {};
+    if (p.swan) { // the Swanmobile: a swan pedalo on wheels. Neck and head at the front, fanned tail, wings that fold up the sides and spread to fly (17_vehicle.js)
+      const orange = Mt.paint(def.accent || '#ff8a1a', 'none', '#111'), black = Mt.trim, S3 = (x, y, z) => new THREE.Vector3(x, y, z);
+      const add = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); if (chassis.userData.parts) chassis.userData.parts.push(m); return m; };
+      const fp = prof(0.88), y0 = fp.ytop, z0 = fp.z;
+      const neck = new THREE.CatmullRomCurve3([S3(0, y0 - 0.15, z0 - 0.3), S3(0, y0 + 0.45, z0 - 0.05), S3(0, y0 + 0.95, z0 - 0.42), S3(0, y0 + 1.45, z0 - 0.3), S3(0, y0 + 1.68, z0 + 0.02)]);
+      add(new THREE.TubeGeometry(neck, 24, 0.14, 8, false), paint, chassis, 0, 0, 0);
+      const hy = y0 + 1.74, hz = z0 + 0.1;
+      add(new THREE.SphereGeometry(0.22, 12, 10), paint, chassis, 0, hy, hz).scale.set(0.9, 0.95, 1.3);
+      add(new THREE.ConeGeometry(0.09, 0.36, 8), orange, chassis, 0, hy - 0.04, hz + 0.42, Math.PI / 2);
+      add(new THREE.SphereGeometry(0.075, 8, 6), black, chassis, 0, hy + 0.02, hz + 0.25);
+      for (const s of [-1, 1]) add(new THREE.SphereGeometry(0.04, 8, 6), black, chassis, s * 0.17, hy + 0.07, hz + 0.14);
+      const tp = prof(0.04); for (let k = -2; k <= 2; k++) add(new THREE.BoxGeometry(0.2, 0.05, 0.55), paint, chassis, k * 0.16, tp.ytop + 0.12 + (2 - Math.abs(k)) * 0.06, tp.z - 0.12, -0.7, k * 0.25, 0); // tail fan
+      spec.swanWings = [];
+      const mp = prof(0.5);
+      for (const s of [-1, 1]) {
+        const g = new THREE.Group(); g.position.set(s * (mp.hw - 0.05), mp.ybelt - 0.05, mp.z - 0.1); chassis.add(g);
+        for (let k = 0; k < 5; k++) { const span = 1.9 - k * 0.26; add(new THREE.BoxGeometry(span, 0.05, 0.34), paint, g, s * span / 2, 0, 0.45 - k * 0.3, 0, s * (0.08 + k * 0.05), 0); }
+        add(new THREE.BoxGeometry(0.5, 0.06, 1.4), paint, g, s * 0.25, 0.01, -0.1);
+        g.rotation.z = s * 0.5; g.scale.x = 0.38; spec.swanWings.push(g);
+      }
+      const cp = prof(0.42); for (const dz of [-0.25, 0.35]) for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.42, 0.08, 0.42), black, chassis, s * 0.32, cp.ybot + 0.45, cp.z + dz); add(new THREE.BoxGeometry(0.42, 0.42, 0.08), black, chassis, s * 0.32, cp.ybot + 0.66, cp.z + dz - 0.2, -0.15); }
+    }
     if (p.saw || p.turret || p.cannon || p.tracks || p.bigRockets || p.springs || p.cozy || p.busStripes || p.armourSlits) {
       const steel = VF.steelMat || (VF.steelMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.6, roughness: 0.5, flatShading: true }));
       const dark = Mt.trim, M2 = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
