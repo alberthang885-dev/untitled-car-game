@@ -96,6 +96,21 @@ G.UI = (() => {
     foot.innerHTML = `<b>${car ? car.name : ''}</b> &nbsp;·&nbsp; ${dist} ${kmh ? 'KM' : 'MI'} DRIVEN &nbsp;·&nbsp; TOP ${top} ${kmh ? 'KM/H' : 'MPH'} &nbsp;·&nbsp; ${G.VERSION}`;
     el.appendChild(foot);
     setTimeout(() => G.Update && G.Update.render(), 0);
+    const nt = U.NOTICES.find(n => !(G.Save.data.notices || {})[n.id]); if (nt) setTimeout(() => { if (U.cur === 'main') U.show('notice', nt); }, 500);
+  };
+  // one-time messages from the developer: each shows once per player, the first time they reach the main menu
+  U.NOTICES = [
+    { id: 'players-1', title: 'A MESSAGE FROM ALBERT', text: 'whoever has this game, can u msg or email albert i just wanna know how many ppl r playing it' },
+  ];
+  U.screens.notice = (el, o) => {
+    el.classList.add('center');
+    const d = document.createElement('div'); d.className = 'dialog panel';
+    d.innerHTML = '<h2></h2><div class="sub" style="font-size:17px;line-height:1.5;color:#f2efe6;margin:14px 0 22px"></div>';
+    d.querySelector('h2').textContent = o.title; d.querySelector('.sub').textContent = o.text; ptitle(d);
+    const close = () => { (G.Save.data.notices = G.Save.data.notices || {})[o.id] = Date.now(); G.Save.save(); U.show('main'); };
+    const act = document.createElement('div'); act.className = 'actions';
+    act.appendChild(btn('OK', close, { small: true, primary: true, back: true }));
+    d.appendChild(act); el.appendChild(d);
   };
   U.screens.gameover = (el, o) => {
     el.classList.add('menu', 'gameover'); U.onNav = null;

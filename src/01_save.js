@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 G.Save = {
   KEY: 'lakesideRush.save.v1',
-  VERSION: 7,
+  VERSION: 8,
   data: null,
   _timer: 0,
 
@@ -41,6 +41,7 @@ G.Save = {
       tutorialDone: false,        // guided tutorial finished or skipped
       mapsDone: {},               // mapId -> true once wanted 10 was reached on it
       ach: {},                    // achievementId -> unlock time
+      notices: {},                // one-time messages already shown (id -> time)
       cnt: {},                    // achievement counters (cops wrecked, ...)
       stats: { distance: 0, topSpeed: 0, bestDrift: 0, longestAir: 0, nearMisses: 0, playTime: 0, wrecks: 0, kills: 0, earned: 0 },
     };
@@ -57,6 +58,12 @@ G.Save = {
     3: (d) => { if (d.settings) d.settings.retroRes = 480; d.version = 4; },
     5: (d) => { if (d.settings) d.settings.gfx = 'cinematic'; d.version = 6; },
     6: (d) => { d.tutorialDone = !!(d.stats && d.stats.playTime > 120); d.mapsDone = d.mapsDone || {}; d.ach = d.ach || {}; d.cnt = d.cnt || {}; d.version = 7; }, // existing players skip the first-launch tutorial prompt
+    // v2.1: the Lil' Red Buggy is taken back from everyone (it becomes a Special car nobody can get for now)
+    7: (d) => {
+      const P = d.player || {}, isBuggy = id => id === 'redbuggy' || (P.cars && P.cars[id] && P.cars[id].model === 'redbuggy');
+      if (Array.isArray(P.owned)) { const gone = new Set(P.owned.filter(isBuggy)); if (isBuggy(P.selectedCar)) gone.add(P.selectedCar); for (const id of gone) { if (P.cars) delete P.cars[id]; } P.owned = P.owned.filter(id => !gone.has(id)); if (gone.has(P.selectedCar)) P.selectedCar = null; if (!P.owned.length) P.owned = ['comet', 'cab']; if (isBuggy(P.selectedCar) || !P.owned.includes(P.selectedCar)) P.selectedCar = P.owned[0]; }
+      d.notices = d.notices || {}; d.version = 8;
+    },
     4: (d) => { if (d.settings && (d.settings.musicVolume ?? 0.6) <= 0.6) d.settings.musicVolume = 1.0; d.version = 5; },
   },
 

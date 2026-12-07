@@ -2,7 +2,7 @@
 // ACHIEVEMENTS + MAP COMPLETION — ten one-off goals that each pay a cash
 // bonus once (saved in data.ach / data.cnt), and map completion: reach wanted
 // 10 in one run on a map to complete it. Completing every map unlocks the
-// GODLIKE Lil' Red Buggy.
+// (the Lil' Red Buggy is no longer a reward).
 // ---------------------------------------------------------------------------
 G.Achievements = (() => {
   const A = {};
@@ -16,7 +16,6 @@ G.Achievements = (() => {
     { id: 'collector', name: 'Car Collector', desc: 'Own 10 cars', reward: 3000, goal: 10 },
     { id: 'map_lakeside', name: 'Lakeside Legend', desc: 'Complete Lakeside (reach wanted 10)', reward: 5000 },
     { id: 'map_purple', name: 'Purple Reign', desc: 'Complete Zone: Purple (reach wanted 10)', reward: 10000 },
-    { id: 'buggy', name: 'Toddler Supreme', desc: "Complete every map and unlock the Lil' Red Buggy", reward: 25000 },
   ];
   const D = () => G.Save.data;
   A.has = id => !!(D().ach && D().ach[id]);
@@ -35,17 +34,13 @@ G.Achievements = (() => {
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(A._t); A._t = setTimeout(() => el.classList.remove('show'), 4500);
   };
   const live = () => G.Game && G.Game.state === 'play';
-  // a map is complete once you hit wanted 10 on it; all maps done -> the buggy
+  // a map is complete once you hit wanted 10 on it
   A.completeMap = function (id) {
     const d = D(); if (d.mapsDone[id]) return;
     d.mapsDone[id] = Date.now(); G.Save.save();
     G.HUD && G.HUD.big && G.HUD.big((G.MAPS[id] || {}).name.toUpperCase() + ' COMPLETE', '#ffd166');
     G.events.emit('mapComplete', { id });
     A.unlock('map_' + id);
-    if (Object.keys(G.MAPS).every(m => d.mapsDone[m]) && !d.player.owned.includes('redbuggy')) {
-      d.player.owned.push('redbuggy'); G.Save.save();
-      setTimeout(() => { G.HUD && G.HUD.big && G.HUD.big("LIL' RED BUGGY UNLOCKED", '#ff2a2a'); A.unlock('buggy'); }, 3200);
-    }
   };
   A.init = function () {
     const on = (n, f) => G.events.on(n, f);

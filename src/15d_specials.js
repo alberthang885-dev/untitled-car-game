@@ -2,7 +2,7 @@
 // SPECIAL CARS — hand-made oddballs with a built-in gimmick (def.special, run
 // by 17c_specials.js): a meter taxi, a school bus that shrugs off traffic, a
 // tank and a turret pickup that shoot police, a saw car, an armoured cash van
-// that leaks money, rocket and pogo goofballs, and the GODLIKE red buggy you
+// that leaks money, rocket and pogo goofballs, and the SPECIAL red buggy you
 // get for completing every map (never sold, never in a case).
 // ---------------------------------------------------------------------------
 (() => {
@@ -74,16 +74,17 @@
     stats: { topSpeed: 58, accel: 11, brake: 27, grip: 12.5, turn: 2.2, drift: 0.6, driftGrip: 1.8, driftAngle: 0.45, nitro: 4, nitroAccel: 9, mass: 1100, drive: 'AWD', susp: 1.4 },
     sound: { cyl: 4, base: 1.25, rough: 0.5, whine: 0.1 } });
 
-  S('redbuggy', { name: "LIL' RED BUGGY", maker: 'TYKE & CO', cls: 'TODDLER', price: 0, paint: '#d8202a', accent: '#f2c230', special: 'toddler', godlike: true, event: 'godlike',
-    desc: 'GODLIKE tier. Trash stats. Powered by tiny feet and pure confidence. Awarded for completing every map.',
+  S('redbuggy', { name: "LIL' RED BUGGY", maker: 'TYKE & CO', cls: 'TODDLER', price: 0, paint: '#d8202a', accent: '#f2c230', special: 'toddler', rarity: 'special', event: 'special',
+    desc: 'SPECIAL rarity. Trash stats. Powered by tiny feet and pure confidence. Not obtainable right now.',
     body: { L: 2.1, W: 1.3, clear: 0.1, WB: 1.3, wheelZ: 0, track: 0.56, wheelR: 0.2, wheelW: 0.15,
       top: [[0, 0.8], [0.06, 1.46], [0.68, 1.5], [0.76, 0.86], [1, 0.72]], belt: [0.86, 0.82], tumble: 0.9, plan: [0.1, 0.22], flare: 0.04, bumper: [0.24, 0.22], crown: 0.08, ws: [0.68, 0.76], rw: [0.06, 0.16], side: [0.18, 0.62], bPillar: 0 },
     parts: { head: 'round', tail: 'quadRound', exhaust: 'none', mirrors: false, rims: 'steel', caliper: '#f2c230', cozy: true, rimTint: '#f2c230' },
     stats: { topSpeed: 27, accel: 5, brake: 16, grip: 9, turn: 2.8, drift: 0.9, driftGrip: 1.5, driftAngle: 0.5, nitro: 2, nitroAccel: 5, mass: 380, drive: 'RWD', armor: 0.7 },
     sound: { cyl: 1, base: 1.8, rough: 0.3, whine: 0.3 } });
 
-  // GODLIKE sits above Legendary and is never rolled by price (only def.godlike cars are godlike)
-  G.RARITY.push({ id: 'godlike', name: 'Godlike', color: '#ff2a2a', max: -Infinity });
+  // MYTHIC sits above Legendary (only def.rarity === 'mythic' cars, only from Exotic and Mythic cases);
+  // SPECIAL is outside the ladder: never in cases, only given out (the Lil' Red Buggy, the Swanmobile)
+  G.RARITY.push({ id: 'mythic', name: 'Mythic', color: '#ff2a2a', max: -Infinity }, { id: 'special', name: 'Special', color: '#3ef0ff', max: -Infinity });
   const byPrice = G.rarityOf;
-  G.rarityOf = def => def && def.godlike ? G.RARITY[G.RARITY.length - 1] : byPrice(def || {});
+  G.rarityOf = def => def && def.rarity ? G.RARITY.find(r => r.id === def.rarity) : byPrice(def || {});
 })();
