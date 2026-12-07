@@ -1,6 +1,6 @@
 # Untitled Car Game
 
-A 3D arcade driving game in one file. Drive around a city, pull off stunts for cash, crash into things, and survive police, the army and stranger things as your wanted level climbs. There are two maps: sunny **Lakeside** and **Zone: Purple**, a packed neon megacity with an upside-down city overhead.
+A 3D arcade driving game in one file. Drive around a city, pull off stunts for cash, crash into things, and survive police, the army and stranger things as your wanted level climbs. There are two maps: sunny **Lakeside** and **Zone: Purple**, a neon city of super towers with an upside-down city overhead.
 
 No install, no account and no internet needed to play.
 
@@ -38,7 +38,7 @@ The release notes on the Releases page list what changed.
 | Drift (handbrake) | **Space** | X or RB |
 | Nitro | **Shift** | B or LB |
 | Jump / flip back over / get unstuck | **Q** | A |
-| Balloons (if fitted) | **E** | D-pad up |
+| Balloons (if fitted) / Swanmobile wings | **E** | D-pad up |
 | Change camera | **C** | Y |
 | Look back | **B** | |
 | Horn | **H** | |
@@ -54,7 +54,9 @@ The full list is also in the game under **Controls**, and the **tutorial** in th
 
 - **Earn cash** with drifts, jumps, near misses and tricks. Spend it in the **Garage** on cars, upgrades, paint and **cases**.
 - **Wanted level:** causing trouble brings police, then helicopters, the army, tanks and worse. Get out of sight to lose them.
-- **Zone: Purple** (hard map): drive up skyways and jump off the end to flip gravity onto the upside-down city. Hit any building at speed to drive up its walls.
+- **Zone: Purple** (hard map): flip gravity onto the upside-down city by riding a purple **gravity lift** or flying through the ring at the end of a **skyway**. Hit any building at speed to drive up its walls.
+- **Cases:** Mythic cars (the rarest) only drop from Exotic and Mythic cases.
+- **Promo codes:** Settings → **Promo code**.
 - **Start over:** Settings → **Reset progress** (click twice). This wipes your cash, cars and achievements but keeps your settings.
 
 ## 🛠 Problems?

@@ -1,4 +1,4 @@
-# Untitled Car Game v2.0: The Zone: Purple Update
+# Untitled Car Game v2.1: The Mythic Update
 ## ⬇ How to play
 
 Under **Assets** below, click **`Untitled-Car-Game.html`** to download it, then double-click the file. It opens in your browser (Chrome or Edge works best).
@@ -8,34 +8,38 @@ Already playing? Click **UPDATE** on the main menu, or download the file again a
 
 ## 🆕 What's new
 
-### Zone: Purple, a whole new map (hard)
-- A huge neon **megacity** packed so tight you can't see the sky. Every block has its own giant structure: monoliths, stepped towers, twin towers joined by sky bridges, twisted stacks and towers with slabs hanging over the street. Bridges cross the streets overhead.
-- An **upside-down city** hangs above you.
-- **Skyways:** three long ramps (The Ascent, Sidewinder and The Corkscrew) rise into the air. Fly off the end and **gravity flips**, dropping you onto the upside-down city.
-- **Drive on any surface:** hit a building at speed and you stick to it. Drive up walls, across ceilings and under bridges, wrap round corners, and jump off with a **Wall Jump**.
-- Its own enemies: purple police and army, drones, pop-up street turrets and gunships.
-- **UFOs** with tractor beams that lift your car into the air, from wanted level 6.
-- Pick the map from the main menu.
+### Mythic cars and new rarities
+- **Mythic** rarity (red): 7 new hypercars modelled on real ones, each with its signature details: **Toro Furioso**, **Chevron 16**, **Elfer RS**, **Papaya One**, **Godzirra**, **Jester Absolut** and **Stradale 90**.
+- Mythics only come from cases: **5%** in Exotic cases, **10%** in Mythic cases. Legendaries in Mythic cases are now **20%** (harder), and **8%** in Exotic cases (easier).
+- **Bigger gaps between rarities:** higher rarity cars are now clearly faster, with more acceleration and nitro. Mythics top out around 270–305 km/h.
+- The **Pocket Rocket** has been nerfed.
+- **Special** rarity (cyan) for cars that never appear in cases.
 
-### New features
-- **Special cars:** taxi, bus, armoured truck, saw car, turret car, tank, rocket car, pogo car and a red buggy. Reach wanted level 10 on a map to unlock the red buggy.
-- **Tutorial** and a guided garage tour (replay it any time from Controls).
-- **Achievements** with cash rewards.
-- **Mods:** **Balloons** (press E to float out of trouble) and the **Second Life** charm (once per run, a wreck fully repairs your car instead).
-- **Balloon gauge** on screen shows how long you can still float and counts down the recharge.
-- **Second Life** now has a big revive moment: slow motion, a gold pillar of light and 2 seconds of damage immunity.
-- **Reset progress** button in Settings (click twice) to start over. Your settings are kept.
-- **In-game updater:** an UPDATE button on the main menu when a new version is out.
+### New wraps
+- Case cars now come in **vinyl wraps** in the style of street-racing games: Shards, Speed Stripes, Halftone Fade, Race Livery, Tribal Swoosh and Hex Tech. Every one is shaped by a random pattern number and comes in a matched colour scheme.
+- Finishes: **Gloss**, **Pearl**, **Chameleon** (colour-shifting) and the very rare **Holo Gem** (rainbow), which are worth more when you sell.
+- Your existing case cars have been re-wrapped in the new style.
 
-### Driving and balance
-- **More responsive driving:** let go of W and the car slows to a stop in about 1.5 seconds instead of rolling on, and steering kicks in about 3× sooner.
-- **Easier:** all cars are 15% slower, and your car takes a third less damage per hit.
-- **Second Life** now costs $30,000.
-- **Traffic density** is no longer a setting, so everyone plays with the same amount of traffic.
-- New controls: **Space** drift, **Shift** nitro, **Q** jump / flip back over / get unstuck, **E** balloons.
-- Drifts only score real slides. There's some air control, plus one air dash per jump.
+### Promo codes
+- New **Promo code** box in **Settings**.
+- Try **`SWANWAY`** for the **Swanmobile**: a swan pedalo on wheels. It's always as fast as the best car you own (without its upgrades), and **E** spreads its wings so you can fly for 12 seconds. It can't use balloons.
 
-### Looks and fixes
-- **Better crashes:** the dark inside of a car now crushes along with the body instead of poking out through the dents, and a car stripped of panels shows a dark frame instead of looking hollow.
-- Redrawn pixel-art radio operator in the comic panels (police, army and purple versions).
-- Smarter traffic and pedestrians, heavier sound, a smoother crash camera, and a general visual polish pass.
+### Zone: Purple rebuilt
+- The packed streets are gone. Zone: Purple is now **spaced-out super towers** on open neon plazas, some with arms reaching across the streets, with the upside-down city hanging much higher above you.
+- A glowing **midline** shows where gravity flips.
+- **Gravity lifts:** purple beams in some plazas carry any car straight up through the midline.
+- **Gravity gates:** fly through the ring at the end of a skyway and gravity flips, even in a slow car.
+
+### Balance
+- **Easier early wanted levels:** you reach wanted 1–4 about 3× faster, even without hitting people.
+- **Everything hits harder later on:** from wanted 4 up, weapons do much more damage (the orbital strike now really hurts) and crashes hurt more from wanted 6.
+- **Second Life** now shows as a **gold winged mascot** on your bonnet. It disappears once the charm is used.
+
+### Fixes
+- Swapping cars in the garage mid-run no longer repairs you: your damage carries over.
+- Fixed a glitch where balloons at the gravity midline flipped you back and forth and paid out GRAVITY SHIFT cash over and over.
+- The main menu camera no longer flies through buildings.
+
+### Changes
+- The **Lil' Red Buggy** has been taken back from everyone. It's now a Special car nobody can get for now; it'll come back when there are more maps.
+- A one-time message from Albert appears on the main menu.

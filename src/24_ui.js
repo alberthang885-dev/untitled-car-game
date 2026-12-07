@@ -173,7 +173,7 @@ G.UI = (() => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
     const done = G.Save.data.mapsDone || {};
-    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach <b style="color:#fff">WANTED 10</b> in one run to complete a map. Complete every map to unlock a GODLIKE car.</div>';
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach <b style="color:#fff">WANTED 10</b> in one run to complete a map. Mythic cars drop from Exotic and Mythic cases.</div>';
     const row = document.createElement('div'); row.className = 'maps';
     const ART = { lakeside: 'linear-gradient(160deg,#f2a65a 0%,#e0645a 38%,#3a5a8a 70%,#1c2a3a 100%)', purple: 'linear-gradient(160deg,#1a0830 0%,#5a1a8a 40%,#ff3ad0 72%,#20e0ff 100%)' };
     Object.values(G.MAPS).forEach(m => {
