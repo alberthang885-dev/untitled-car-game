@@ -365,7 +365,7 @@ G.Materials = (() => {
   Mt.bulbs = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.8, 0.5) });
 
   // ======================================================== CAR PAINT + WRAPS
-  Mt.WRAPS = ['none', 'stripes', 'twotone', 'side', 'checker', 'flames', 'camo', 'carbon', 'tiger', 'digital', 'number', 'police', 'sheet'];
+  Mt.WRAPS = ['none', 'stripes', 'twotone', 'side', 'checker', 'flames', 'camo', 'carbon', 'tiger', 'digital', 'number', 'police', 'sheet', 'vinyl'];
   const paintCache = new Map();
   Mt.paint = function (hex, livery = 'none', accentHex = '#111111', opts = {}) {
     const key = [hex, livery, accentHex, opts.len || 0, opts.belt || 0, opts.sheet ? JSON.stringify(opts.sheet) : ''].join('|');
@@ -384,8 +384,10 @@ G.Materials = (() => {
     m.userData.uSheet = { value: G.Cases.tex };
     m.userData.uRegion = { value: new THREE.Vector4(sh0.u0, sh0.v0, sh0.su, sh0.sv) };
     m.userData.uSRot = { value: sh0.rot || 0 };
+    m.userData.uVinyl = { value: new THREE.Vector4() }; m.userData.uVA = { value: new THREE.Color() }; m.userData.uVC = { value: new THREE.Color() };
+    Mt.setVinyl(m, opts.sheet);
     m.onBeforeCompile = (sh) => {
-      for (const k of ['uAccent', 'uLivery', 'uBelt', 'uLen', 'uBurn', 'uSheet', 'uRegion', 'uSRot']) sh.uniforms[k] = m.userData[k];
+      for (const k of ['uAccent', 'uLivery', 'uBelt', 'uLen', 'uBurn', 'uSheet', 'uRegion', 'uSRot', 'uVinyl', 'uVA', 'uVC']) sh.uniforms[k] = m.userData[k];
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\n varying vec3 vOP; varying vec3 vON;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal;');
@@ -395,7 +397,68 @@ G.Materials = (() => {
           float lh(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
           float ln3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
             return mix(mix(mix(lh(i), lh(i + vec3(1,0,0)), f.x), mix(lh(i + vec3(0,1,0)), lh(i + vec3(1,1,0)), f.x), f.y),
-                       mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+                       mix(mix(lh(i + vec3(0,0,1)), lh(i + vec3(1,0,1)), f.x), mix(lh(i + vec3(0,1,1)), lh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+          uniform vec4 uVinyl; uniform vec3 uVA; uniform vec3 uVC;
+          // NFS-style vinyls: 6 designs, each shaped by a seed; colours come from the wrap's scheme, finish tints the accent
+          vec3 vinyl(vec3 c, vec3 P, vec3 N, float sideF, float topF) {
+            float st = uVinyl.x, sd = uVinyl.y, fin = uVinyl.z; vec3 A = uVA, B2 = uVC;
+            float r1 = lh(vec3(sd, 1.7, 3.1)), r2 = lh(vec3(sd, 5.3, 0.7)), r3 = lh(vec3(sd, 2.9, 8.3));
+            float zf = P.z / max(uLen, 1.0), body = max(sideF, topF);
+            vec2 S2 = sideF > 0.5 ? vec2(P.z, P.y) : vec2(P.z, P.x);
+            if (fin > 2.5) A = 0.55 + 0.45 * cos(6.2831 * (P.z * 0.35 + N.y * 0.5 + N.x * 0.3 + vec3(0.0, 0.33, 0.67)));
+            else if (fin > 1.5) A = mix(A, vec3(A.b, A.r, A.g), 0.5 + 0.5 * sin(N.x * 3.0 + N.y * 4.0 + P.z * 1.5));
+            else if (fin > 0.5) A = mix(A, vec3(1.0), 0.2 * (0.5 + 0.5 * sin(P.z * 4.0 + N.y * 3.0)));
+            if (st < 0.5) { // shards
+              float dir = r1 > 0.5 ? 1.0 : -1.0;
+              vec2 q = S2 * vec2(2.2 + r2 * 1.6, 3.2); q.x += q.y * (0.4 + r3 * 0.8);
+              vec2 cl = floor(q), f = fract(q); float tri = step(f.x, f.y);
+              float h = lh(vec3(cl + 11.0, tri + sd));
+              float cov = clamp(dir * zf * 1.6 + 0.35 + (r3 - 0.5) * 0.4, 0.0, 1.0);
+              float m = step(1.0 - cov, h) * body, e = min(min(f.x, 1.0 - f.y), abs(f.x - f.y));
+              c = mix(c, h > 1.0 - cov * 0.35 ? B2 : A, m);
+              c = mix(c, mix(B2, vec3(0.03), 0.5), m * (1.0 - step(0.05, e)));
+            } else if (st < 1.5) { // speed stripes
+              float ax = abs(P.x), w = 0.1 + r1 * 0.12, g = 0.04 + r2 * 0.08;
+              c = mix(c, A, topF * step(g, ax) * step(ax, g + w));
+              c = mix(c, B2, topF * step(g + w + 0.03, ax) * step(ax, g + w + 0.06));
+              float k = 0.3 + r3 * 0.6, d = zf - (r2 - 0.5) * 0.4 + (P.y - uBelt) * k * 0.5, sw = 0.035 + r1 * 0.04;
+              c = mix(c, A, sideF * max(step(abs(d), sw), step(abs(d + sw * 2.2), sw * 0.5)));
+              c = mix(c, B2, sideF * step(abs(d - sw - 0.02), 0.01));
+            } else if (st < 2.5) { // halftone fade
+              float dir = r1 > 0.5 ? 1.0 : -1.0;
+              float g = clamp(dir * zf * (1.6 + r2) + 0.45 + (r3 - 0.5) * 0.3, 0.0, 1.0);
+              vec2 f = fract(S2 * (8.0 + r3 * 4.0)) - 0.5;
+              c = mix(c, A, step(length(f), g * 0.78) * body);
+              c = mix(c, B2, sideF * step(abs(P.y - (uBelt - 0.1)), 0.015));
+            } else if (st < 3.5) { // race livery
+              float wv = uBelt - 0.2 + sin(zf * 6.2831 * (0.5 + r1 * 0.6) + r2 * 6.2831) * (0.08 + r3 * 0.08);
+              c = mix(c, A, sideF * step(P.y, wv));
+              c = mix(c, B2, sideF * step(abs(P.y - wv - 0.03), 0.018));
+              float ax = abs(P.x), w = 0.08 + r3 * 0.14;
+              c = mix(c, A, topF * step(ax, w)); c = mix(c, B2, topF * step(abs(ax - w - 0.04), 0.018));
+              vec2 dq = vec2(P.z - (r1 - 0.5) * uLen * 0.2, P.y - (uBelt - 0.28)); float dd = length(dq);
+              c = mix(c, vec3(0.96), sideF * (1.0 - step(0.2, dd)));
+              c = mix(c, B2, sideF * step(0.2, dd) * (1.0 - step(0.24, dd)));
+              c = mix(c, vec3(0.06), sideF * step(abs(dq.x + dq.y * 0.2), 0.03) * step(abs(dq.y), 0.12));
+            } else if (st < 4.5) { // tribal swoosh
+              float n = ln3(vec3(P.z * 1.3 + sd * 3.7, P.y * 1.3, 0.5));
+              float wv = uBelt - 0.18 + (n - 0.5) * 0.6 + sin(P.z * (2.0 + r1 * 3.0) + r2 * 6.2831) * 0.1;
+              float lo = wv - 0.18 - r3 * 0.2 + sin(P.z * 5.0 + r1 * 9.0) * 0.06;
+              c = mix(c, A, step(P.y, wv) * step(lo, P.y) * sideF);
+              c = mix(c, B2, sideF * max(step(abs(P.y - wv), 0.022), step(abs(P.y - lo), 0.014)));
+              c = mix(c, A, topF * step(0.62 - r3 * 0.1, ln3(vec3(P.z * 1.8 + sd, P.x * 2.5, 2.0))));
+            } else { // hex tech
+              vec2 q = S2 * (5.0 + r2 * 3.0), rr = vec2(1.0, 1.7320508), hh = rr * 0.5;
+              vec2 a = mod(q, rr) - hh, b = mod(q - hh, rr) - hh, gg = dot(a, a) < dot(b, b) ? a : b, id = q - gg;
+              vec2 ap = abs(gg); float hd = max(dot(ap, vec2(0.5, 0.8660254)), ap.x);
+              float dir = r1 > 0.5 ? 1.0 : -1.0;
+              float cov = clamp(dir * zf * 1.4 + 0.3 + (uBelt - P.y) * 0.4 * sideF, 0.0, 1.0);
+              float h = lh(vec3(floor(id * 4.0) + sd, 5.0));
+              c = mix(c, h < cov * 0.3 ? B2 : A, step(h, cov) * body * step(hd, 0.42));
+              c = mix(c, mix(A, vec3(0.04), 0.6), body * step(0.46, hd) * step(h, cov + 0.2));
+            }
+            return c;
+          }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           {
             float lv = floor(uLivery + 0.5); vec3 P = vOP; vec3 N = normalize(vON);
@@ -435,16 +498,24 @@ G.Materials = (() => {
               vec4 tx = texture2D(uSheet, uRegion.xy + clamp(suv, 0.0, 1.0) * uRegion.zw);
               c = mix(c, tx.rgb, tx.a);
             }
+            else if (lv == 13.0) c = vinyl(c, P, N, sideF, topF);
             c = mix(c, vec3(0.05, 0.045, 0.04), uBurn);
             diffuseColor.rgb = c;
           }`);
     };
-    m.customProgramCacheKey = () => 'paint3';
+    m.customProgramCacheKey = () => 'paint4';
     if (!opts.unique) paintCache.set(key, m);
     return m;
   };
+  // vinyl wraps (v2.1): design, seed and finish go to the shader; accent colours come from the wrap's scheme
+  Mt.setVinyl = function (m, s) {
+    if (!s || s.vy == null || !m.userData.uVinyl) return;
+    m.userData.uVinyl.value.set(s.vy, s.seed % 97 + 0.37, s.fin || 0, 0); m.userData.uVA.value.set(s.pa); m.userData.uVC.value.set(s.pc);
+    if (s.fin) { m.roughness = 0.45; m.clearcoat = 0.4; m.clearcoatRoughness = 0.3; }
+  };
   Mt.setPaint = function (m, hex, livery, accentHex, sheet) {
-    if (sheet) { m.userData.uRegion.value.set(sheet.u0, sheet.v0, sheet.su, sheet.sv); m.userData.uSRot.value = sheet.rot || 0; }
+    Mt.setVinyl(m, sheet);
+    if (sheet && sheet.u0 != null) { m.userData.uRegion.value.set(sheet.u0, sheet.v0, sheet.su, sheet.sv); m.userData.uSRot.value = sheet.rot || 0; }
     m.color.set(hex); m.userData.uAccent.value.set(accentHex || '#111111');
     m.userData.uLivery.value = Math.max(0, Mt.WRAPS.indexOf(livery || 'none'));
   };

@@ -11,8 +11,8 @@ G.Cases = (() => {
   K.LIST = [
     { id: 'street', name: 'Street Case', price: 2500, color: '#4f9dff', odds: { common: 0.62, uncommon: 0.28, rare: 0.08, epic: 0.018, legendary: 0.002 } },
     { id: 'sport', name: 'Sport Case', price: 7500, color: '#8c5cff', odds: { common: 0.25, uncommon: 0.45, rare: 0.22, epic: 0.07, legendary: 0.01 } },
-    { id: 'exotic', name: 'Exotic Case', price: 20000, color: '#ffb020', odds: { common: 0, uncommon: 0.3, rare: 0.4, epic: 0.24, legendary: 0.06 } },
-    { id: 'mythic', name: 'Mythic Case', price: 45000, color: '#ff4d64', odds: { common: 0, uncommon: 0, rare: 0.3, epic: 0.45, legendary: 0.25 } },
+    { id: 'exotic', name: 'Exotic Case', price: 20000, color: '#ffb020', odds: { common: 0, uncommon: 0.28, rare: 0.37, epic: 0.22, legendary: 0.08, mythic: 0.05 } },
+    { id: 'mythic', name: 'Mythic Case', price: 45000, color: '#ff4d64', odds: { common: 0, uncommon: 0, rare: 0.3, epic: 0.4, legendary: 0.2, mythic: 0.1 } },
   ];
 
   // ------------------------------------------------------------ sprite sheet
@@ -115,7 +115,7 @@ G.Cases = (() => {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     K.tex = t;
     const cars = G.Save.data.player.cars;
-    for (const uid in cars) { const c = cars[uid]; if ((c.sheet && !c.sheet.v5) || c.golden) { let h = 7; for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0; c.sheet = rollWrap(new G.RNG(h)); c.golden = false; } }
+    for (const uid in cars) { const c = cars[uid]; if ((c.sheet && !c.sheet.v6) || c.golden) { let h = 7; for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0; c.sheet = rollWrap(new G.RNG(h)); c.golden = false; c.paint = c.sheet.pb; c.accent = c.sheet.pa; } }
   };
   // share of the rare feature in a cut (0..1), sampled from the mask
   K.blueOf = function (s) {
@@ -128,6 +128,7 @@ G.Cases = (() => {
   };
   const MULT = { gem: 5, t1: 2, top: 1.25, plain: 1 };
   K.gradeOf = function (s) {
+    if (s && s.v6) { const F = K.FINISHES[s.fin || 0], V = K.VINYLS[s.vy] || K.VINYLS[0]; return { name: F.name, mult: F.mult * V.value, color: F.color }; }
     const V = K.VARIANTS[(s && s.var) || 0], b = (s && s.blue) || 0, th = V.th || { gem: 0.72, t1: 0.5, top: 0.3 };
     const k = b > 0 && b >= th.gem ? 'gem' : b > 0 && b >= th.t1 ? 't1' : b > 0 && b >= th.top ? 'top' : 'plain';
     const name = k === 'gem' ? V.rare + ' GEM' : k === 't1' ? 'TIER 1 ' + V.rare : k === 'top' ? V.rare + ' TOP' : V.plain;
@@ -140,7 +141,64 @@ G.Cases = (() => {
     const su = rng.range(0.06, 0.113), sv = su * rng.range(0.6, 1.0), col = q % 3, row = Math.floor(q / 3);
     return { v5: true, var: q, u0: col * third + pad + rng.range(0, third - pad * 2 - su), v0: 1 - (row + 1) * third + pad + rng.range(0, third - pad * 2 - sv), su, sv, rot: rng.pick([0, 0, Math.PI / 2, Math.PI]) };
   }
+  // ------------------------------------------------------------ vinyl wraps (v2.1)
+  // Need-for-Speed-style vinyls: a design, a matched colour scheme, a seed that reshapes the
+  // design, and a finish grade (Gloss / Pearl / Chameleon / Holo) that sets the value.
+  K.VINYLS = [
+    { name: 'Shards', w: 0.2, value: 1 }, { name: 'Speed Stripes', w: 0.22, value: 1 }, { name: 'Halftone Fade', w: 0.18, value: 1.1 },
+    { name: 'Race Livery', w: 0.16, value: 1.15 }, { name: 'Tribal Swoosh', w: 0.14, value: 1.2 }, { name: 'Hex Tech', w: 0.1, value: 1.3 },
+  ];
+  K.SCHEMES = [ // [base paint, accent, second accent]
+    { name: 'Midnight Volt', c: ['#101216', '#c6ff1a', '#ffffff'] }, { name: 'Sakura', c: ['#f2f0f2', '#ff4f8b', '#1a1a1e'] },
+    { name: 'Gulf', c: ['#8fc8e8', '#ff7a1a', '#14161a'] }, { name: 'Inferno', c: ['#16161a', '#ff3a1a', '#ffc21a'] },
+    { name: 'Ice', c: ['#e8f0f6', '#2a8aff', '#0e1a2e'] }, { name: 'Toxic', c: ['#1a1e18', '#7cff3a', '#b06aff'] },
+    { name: 'Royal', c: ['#1a2a6a', '#ffd04a', '#ffffff'] }, { name: 'Racing Red', c: ['#c8102e', '#ffffff', '#111111'] },
+    { name: 'Carbon Gold', c: ['#1c1d20', '#d8a840', '#6a6a70'] }, { name: 'Miami', c: ['#f4f4f4', '#ff4fd8', '#3ad8ff'] },
+    { name: 'Stealth', c: ['#3a3e44', '#121315', '#ff3a3a'] }, { name: 'Sunset', c: ['#ff7a3a', '#5a1aff', '#ffe04a'] },
+    { name: 'Mint', c: ['#d8f4e8', '#13b38a', '#16302a'] }, { name: 'Night Purple', c: ['#1a1024', '#b44aff', '#ff8af0'] },
+  ];
+  K.FINISHES = [
+    { name: 'GLOSS', w: 0.8, mult: 1, color: '#c9a24a' }, { name: 'PEARL', w: 0.13, mult: 1.25, color: '#e8e0ff' },
+    { name: 'CHAMELEON', w: 0.055, mult: 2, color: '#3ddc84' }, { name: 'HOLO GEM', w: 0.015, mult: 5, color: '#ff5fd8' },
+  ];
+  const wpick = (rng, L) => { let r = rng.next(), i = 0; for (; i < L.length - 1; i++) { if (r < L[i].w) break; r -= L[i].w; } return i; };
   function rollWrap(rng) {
+    const vy = wpick(rng, K.VINYLS), sc = rng.int(0, K.SCHEMES.length - 1), fin = wpick(rng, K.FINISHES), seed = rng.int(1, 999), S = K.SCHEMES[sc];
+    return { v6: true, vy, sc, fin, seed, pb: S.c[0], pa: S.c[1], pc: S.c[2], name: `${K.VINYLS[vy].name} · ${S.name} · #${seed}` };
+  }
+  K.rollWrap = rollWrap;
+  // CPU copy of the vinyl shader's side view, for 2D previews (reel cards, lists)
+  const fr = x => x - Math.floor(x), md = (x, y) => x - y * Math.floor(x / y), stp = (e, x) => x < e ? 0 : 1;
+  const lh = (x, y, z) => { x = fr(x * 0.3183099 + 0.1) * 17; y = fr(y * 0.3183099 + 0.1) * 17; z = fr(z * 0.3183099 + 0.1) * 17; return fr(x * y * z * (x + y + z)); };
+  const ln3 = (x, y, z) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z); let fx = x - ix, fy = y - iy, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+    const L = (a, b, c) => lh(ix + a, iy + b, iz + c), m = (a, b, k) => a + (b - a) * k;
+    return m(m(m(L(0, 0, 0), L(1, 0, 0), fx), m(L(0, 1, 0), L(1, 1, 0), fx), fy), m(m(L(0, 0, 1), L(1, 0, 1), fx), m(L(0, 1, 1), L(1, 1, 1), fx), fy), fz); };
+  const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+  K.vinylSide = function (s, z, y, len = 4.5, belt = 0.8) { // returns [r,g,b] 0..1
+    const sd = s.seed % 97 + 0.37, st = s.vy, B2 = hex(s.pc); let A = hex(s.pa), c = hex(s.pb);
+    const r1 = lh(sd, 1.7, 3.1), r2 = lh(sd, 5.3, 0.7), r3 = lh(sd, 2.9, 8.3), zf = z / len, mixc = (a, b, k) => k <= 0 ? a : k >= 1 ? b : a.map((v, i) => v + (b[i] - v) * k);
+    if (s.fin === 3) A = [0, 0.33, 0.67].map(o => 0.55 + 0.45 * Math.cos(6.2831 * (z * 0.35 + 0.3 + o)));
+    else if (s.fin === 2) A = mixc(A, [A[2], A[0], A[1]], 0.5 + 0.5 * Math.sin(3 + z * 1.5));
+    if (st === 0) { const dir = r1 > 0.5 ? 1 : -1; let qx = z * (2.2 + r2 * 1.6), qy = y * 3.2; qx += qy * (0.4 + r3 * 0.8);
+      const cx = Math.floor(qx), cy = Math.floor(qy), fx = qx - cx, fy = qy - cy, tri = stp(fx, fy), h = lh(cx + 11, cy + 11, tri + sd), cov = Math.min(1, Math.max(0, dir * zf * 1.6 + 0.35 + (r3 - 0.5) * 0.4));
+      const m = stp(1 - cov, h), e = Math.min(fx, 1 - fy, Math.abs(fx - fy)); c = mixc(c, h > 1 - cov * 0.35 ? B2 : A, m); c = mixc(c, B2.map(v => v * 0.5 + 0.015), m * (1 - stp(0.05, e))); }
+    else if (st === 1) { const k = 0.3 + r3 * 0.6, d = zf - (r2 - 0.5) * 0.4 + (y - belt) * k * 0.5, sw = 0.035 + r1 * 0.04;
+      c = mixc(c, A, Math.max(stp(Math.abs(d), sw), stp(Math.abs(d + sw * 2.2), sw * 0.5))); c = mixc(c, B2, Math.abs(d - sw - 0.02) <= 0.01 ? 1 : 0); }
+    else if (st === 2) { const dir = r1 > 0.5 ? 1 : -1, g = Math.min(1, Math.max(0, dir * zf * (1.6 + r2) + 0.45 + (r3 - 0.5) * 0.3)), sc = 8 + r3 * 4, fx = fr(z * sc) - 0.5, fy = fr(y * sc) - 0.5;
+      c = mixc(c, A, Math.hypot(fx, fy) <= g * 0.78 ? 1 : 0); c = mixc(c, B2, Math.abs(y - (belt - 0.1)) <= 0.015 ? 1 : 0); }
+    else if (st === 3) { const wv = belt - 0.2 + Math.sin(zf * 6.2831 * (0.5 + r1 * 0.6) + r2 * 6.2831) * (0.08 + r3 * 0.08);
+      c = mixc(c, A, y <= wv ? 1 : 0); c = mixc(c, B2, Math.abs(y - wv - 0.03) <= 0.018 ? 1 : 0);
+      const dx = z - (r1 - 0.5) * len * 0.2, dy = y - (belt - 0.28), dd = Math.hypot(dx, dy);
+      if (dd < 0.2) c = [0.96, 0.96, 0.96]; else if (dd < 0.24) c = B2; if (Math.abs(dx + dy * 0.2) <= 0.03 && Math.abs(dy) <= 0.12) c = [0.06, 0.06, 0.06]; }
+    else if (st === 4) { const n = ln3(z * 1.3 + sd * 3.7, y * 1.3, 0.5), wv = belt - 0.18 + (n - 0.5) * 0.6 + Math.sin(z * (2 + r1 * 3) + r2 * 6.2831) * 0.1, lo = wv - 0.18 - r3 * 0.2 + Math.sin(z * 5 + r1 * 9) * 0.06;
+      if (y <= wv && y >= lo) c = A; if (Math.abs(y - wv) <= 0.022 || Math.abs(y - lo) <= 0.014) c = B2; }
+    else { const s2 = 5 + r2 * 3, qx = z * s2, qy = y * s2, rx = 1, ry = 1.7320508; const ax = md(qx, rx) - 0.5, ay = md(qy, ry) - ry / 2, bx = md(qx - 0.5, rx) - 0.5, by = md(qy - ry / 2, ry) - ry / 2;
+      const useA = ax * ax + ay * ay < bx * bx + by * by, gx = useA ? ax : bx, gy = useA ? ay : by, idx = qx - gx, idy = qy - gy, hd = Math.max(Math.abs(gx) * 0.5 + Math.abs(gy) * 0.8660254, Math.abs(gx));
+      const dir = r1 > 0.5 ? 1 : -1, cov = Math.min(1, Math.max(0, dir * zf * 1.4 + 0.3 + (belt - y) * 0.4)), h = lh(Math.floor(idx * 4) + sd, Math.floor(idy * 4) + sd, 5 + sd);
+      if (h <= cov && hd <= 0.42) c = h < cov * 0.3 ? B2 : A; if (hd >= 0.46 && h <= cov + 0.2) c = mixc(A, [0.04, 0.04, 0.04], 0.6); }
+    return c;
+  };
+  function rollWrapOld(rng) {
     let r = rng.next(), q = 0; for (; q < K.VARIANTS.length - 1; q++) { if (r < K.VARIANTS[q].w) break; r -= K.VARIANTS[q].w; }
     const V = K.VARIANTS[q], s = cutIn(q, rng);
     s.blue = +K.blueOf(s).toFixed(3); s.seed = rng.int(1, 999);
@@ -189,15 +247,14 @@ G.Cases = (() => {
     }
     return {
       model: def.id, rarity: tier,
-      paint: caseDef.event ? def.paint : rng.pick(G.PAINTS), accent: rng.pick(G.PAINTS), golden: false,
-      sheet: rollWrap(rng),
+      ...(() => { const sh = rollWrap(rng); return { paint: caseDef.event ? def.paint : sh.pb, accent: caseDef.event ? rng.pick(G.PAINTS) : sh.pa, golden: false, sheet: sh }; })(),
     };
   };
   // add an unboxed (or bought) car to the garage as its own instance
   K.grant = function (item) {
     if (item.wrapOnly) { // wrap crates re-wrap the car you drive
       const P = G.Save.data.player, cfg = G.Save.carConfig(P.selectedCar);
-      cfg.sheet = item.sheet; cfg.golden = false; delete cfg.mods.wrap; G.Save.save(); return P.selectedCar;
+      cfg.sheet = item.sheet; cfg.golden = false; if (item.sheet.pb) { cfg.paint = item.sheet.pb; cfg.accent = item.sheet.pa; } delete cfg.mods.wrap; G.Save.save(); return P.selectedCar;
     }
     const uid = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
     const P = G.Save.data.player;
@@ -208,7 +265,7 @@ G.Cases = (() => {
   K.value = function (uid) {
     const cfg = G.Save.data.player.cars[uid]; const def = G.Save.defOf(uid);
     if (!def) return 0;
-    const RV = { common: 600, uncommon: 1500, rare: 4700, epic: 12000, legendary: 30000 }; // patterns multiply this (avg x1.5)
+    const RV = { common: 600, uncommon: 1500, rare: 4700, epic: 12000, legendary: 30000, mythic: 80000 }; // patterns multiply this (avg x1.5)
     const r = (cfg && cfg.rarity) || G.rarityOf(def).id;
     return Math.round((RV[r] || 900) * K.gradeOf(cfg && cfg.sheet).mult / 50) * 50; // blue patterns are worth more
   };
@@ -224,6 +281,11 @@ G.Cases = (() => {
   // small preview of a wrap region (for reel cards and lists)
   K.thumb = function (sheet, w = 96, h = 54) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    if (sheet && sheet.v6) { // side view of the vinyl, 2.2 m tall window over a 4.5 m car
+      const im = g.createImageData(w, h), d = im.data;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const col = K.vinylSide(sheet, (i / w - 0.5) * 4.5, (1 - j / h) * 1.25), k = (j * w + i) * 4; d[k] = col[0] * 255; d[k + 1] = col[1] * 255; d[k + 2] = col[2] * 255; d[k + 3] = 255; }
+      g.putImageData(im, 0, 0); return c.toDataURL();
+    }
     if (!sheet || !K.canvas) { g.fillStyle = '#d8a830'; g.fillRect(0, 0, w, h); return c.toDataURL(); }
     g.drawImage(K.canvas, sheet.u0 * S, (1 - sheet.v0 - sheet.sv) * S, sheet.su * S, sheet.sv * S, 0, 0, w, h);
     return c.toDataURL();

@@ -306,6 +306,8 @@ G.VehicleFactory = (() => {
         case 'bar': if (s > 0) box(chassis, headLight, front.hw * 1.7, 0.035, 0.05, 0, hy + 0.02, hz + 0.02); break;
         case 'quad': box(chassis, headLight, 0.2, 0.1, 0.05, x, hy, hz); box(chassis, headLight, 0.16, 0.08, 0.05, x - s * 0.24, hy, hz - 0.02); break;
         case 'square': box(chassis, trim, 0.38, 0.2, 0.05, x, hy, hz - 0.01); box(chassis, headLight, 0.32, 0.14, 0.06, x, hy, hz); break;
+        case 'yshape': box(chassis, trim, 0.5, 0.1, 0.06, x, hy, hz - 0.02, 0, -s * 0.3); box(chassis, headLight, 0.3, 0.025, 0.07, x - s * 0.06, hy + 0.02, hz, 0, -s * 0.3, s * 0.35); box(chassis, headLight, 0.3, 0.025, 0.07, x - s * 0.06, hy - 0.02, hz, 0, -s * 0.3, -s * 0.35); break;
+        case 'dots': box(chassis, trim, 0.3, 0.16, 0.05, x, hy, hz - 0.01, 0, -s * 0.2); for (const [dx, dy] of [[-0.06, 0.035], [0.06, 0.035], [-0.06, -0.035], [0.06, -0.035]]) box(chassis, headLight, 0.05, 0.04, 0.06, x + dx, hy + dy, hz, 0, -s * 0.2); break;
         default: box(chassis, trim, 0.56, 0.12, 0.06, x, hy, hz - 0.02, 0, -s * 0.22); box(chassis, headLight, 0.5, 0.05, 0.07, x, hy + 0.01, hz, 0, -s * 0.22);
       }
       lights.headPos.push([x, hy, hz + 0.05]);
@@ -352,6 +354,24 @@ G.VehicleFactory = (() => {
     if (p.roofScoop) { const rp = prof((b.ws[1] + b.rw[1]) / 2 + 0.06); box(chassis, paint, 0.32, 0.1, 0.4, 0, rp.ytop + 0.06, rp.z); box(chassis, trim, 0.26, 0.06, 0.02, 0, rp.ytop + 0.07, rp.z + 0.2); }
     if (p.sideIntake) for (const s of [-1, 1]) { const ip = prof(0.36); box(chassis, trim, 0.04, 0.16, 0.5, s * (ip.hw + 0.005), ip.ybot + (ip.ybelt - ip.ybot) * 0.55, ip.z); }
     // ---- performance mods, made visible
+    // ---- signature details of the Mythic lookalikes
+    if (p.horseshoe) { const r = Math.min(0.2, (hy - front.ybot) * 0.55); const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 6, 18, Math.PI * 1.25), chrome); ring.rotation.z = -Math.PI * 0.125 - Math.PI / 2 + Math.PI; ring.position.set(0, front.ybot + r + 0.05, zF + 0.02); chassis.add(ring); chassis.userData.parts.push(ring); box(chassis, trim, r * 1.5, r * 1.5, 0.03, 0, front.ybot + r + 0.05, zF + 0.005); }
+    if (p.cline) for (const s of [-1, 1]) { // the big chrome C sweeping round the door
+      const pts = [], cp = prof(0.5); for (let k = 0; k <= 10; k++) { const a = -Math.PI / 2 + (k / 10) * Math.PI; pts.push(new THREE.Vector3(s * (cp.hw + 0.015), cp.ybot + 0.12 + (cp.ybelt - cp.ybot) * 0.45 * (1 + Math.sin(a)), cp.z - 0.25 + Math.cos(a) * 0.6 * -1 + 0.6)); }
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.03, 5, false), chrome); chassis.add(tube); chassis.userData.parts.push(tube);
+    }
+    if (p.sharkFin) { const fp = prof(0.12), rp = prof(b.rw ? b.rw[0] + 0.03 : 0.3); const g = new THREE.Shape(); g.moveTo(0, 0); g.lineTo(rp.z - fp.z, 0); g.lineTo(0, Math.max(0.12, rp.ytop - fp.ytop) + 0.06); g.lineTo(0, 0); const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), paint); fin.rotation.y = -Math.PI / 2; fin.position.set(-0.015, fp.ytop - 0.01, fp.z); chassis.add(fin); chassis.userData.parts.push(fin); }
+    if (p.louvres) { const lp0 = prof(0.12), lp1 = prof(b.rw ? Math.max(0.15, b.rw[0] - 0.02) : 0.3); for (let k = 0; k < 6; k++) { const q = (k + 0.5) / 6, lp = prof(0.12 + (lp1.z - lp0.z) / b.L * q); box(chassis, trim, lp.hw * 1.2, 0.025, 0.05, 0, lp.ytop + 0.02, lp.z, -0.3); } }
+    if (p.secondLife) { // Second Life charm: a gold winged mascot on the bonnet, like a luxury car's hood ornament
+      const hp = prof(0.93), gold = VF.emblemMat || (VF.emblemMat = new THREE.MeshStandardMaterial({ color: 0xf6c94a, metalness: 0.85, roughness: 0.25, emissive: 0x5a3a00 }));
+      const g = new THREE.Group(); g.position.set(0, hp.ytop - 0.01, hp.z); g.scale.setScalar(1.5); chassis.add(g); chassis.userData.emblem = g;
+      const E = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, gold); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+      E(new THREE.CylinderGeometry(0.045, 0.055, 0.04, 10), 0, 0.02, 0);                              // plinth
+      E(new THREE.CylinderGeometry(0.018, 0.03, 0.15, 8), 0, 0.11, 0.02, 0.55);                       // body, leaning into the wind
+      E(new THREE.SphereGeometry(0.026, 10, 8), 0, 0.19, 0.07);                                       // head
+      for (const s of [-1, 1]) { const w = E(new THREE.BoxGeometry(0.17, 0.008, 0.07), s * 0.08, 0.16, -0.01, 0, s * 0.35, s * 0.55); w.geometry.translate(0, 0, 0); } // swept wings
+      for (const s of [-1, 1]) E(new THREE.BoxGeometry(0.1, 0.006, 0.05), s * 0.07, 0.13, -0.04, 0, s * 0.5, s * 0.3);
+    }
     if (p.hoodVents) { const hp = prof(0.74); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) box(chassis, trim, 0.26, 0.03, 0.05, s * hp.hw * 0.42, hp.ytop + 0.03, hp.z - 0.12 + k * 0.1); }
     if (p.blower) {
       const hp = prof(0.76), y = hp.ytop;

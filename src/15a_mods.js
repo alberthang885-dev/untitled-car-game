@@ -58,11 +58,17 @@ G.MOD_SLOTS = [
   for (const [c, n] of [['#ff6a9a', 'Pink'], ['#6ab8ff', 'Blue'], ['#7aff8a', 'Green'], ['#ffd04a', 'Yellow'], ['#b07aff', 'Purple'], ['#2a2a2a', 'Black']]) A('smoke_' + n.toLowerCase(), { slot: 'smoke', name: n + ' Smoke', price: 600, desc: 'Coloured tyre smoke', parts: { smoke: c } });
   for (const [c, n] of [['#ff8a2a', 'Backfire'], ['#4aa8ff', 'Blue Flame'], ['#6aff6a', 'Green Flame']]) A('fx_' + n.toLowerCase().replace(' ', ''), { slot: 'exhaustfx', name: n, price: 1100, desc: 'Flames from the exhaust at full throttle', parts: { flames: c } });
   G.Mods.equippedList = (cfg) => Object.values(cfg.mods || {}).map(id => G.Mods.get(id)).filter(Boolean);
+  // [topSpeed, accel, nitro capacity] multipliers per rarity
+  G.Mods.RARITY_MUL = { common: [0.88, 0.82, 0.9], uncommon: [0.95, 0.92, 0.95], rare: [1.02, 1.0, 1.0], epic: [1.1, 1.1, 1.08], legendary: [1.2, 1.22, 1.15], mythic: [1.32, 1.38, 1.25] };
   G.Mods.statsFor = function (def, cfg) {
     const s = Object.assign({}, def.stats);
     // calmer, easier cars: top speeds pulled together (fast cars lose most), more grip, gentler steering
     s.topSpeed = (30 + (s.topSpeed - 30) * 0.6) * 0.85; s.accel *= 0.85 * 0.9; s.nitroAccel *= 0.85 * 0.9; // 2026-12-05: every car 15% slower (user call: easier)
     // every car handles the same (user call): one grip/steer/brake/drift setup; only pace (speed, accel, nitro) differs
+    // rarity spread (v2.1, user call: bigger gaps between rarities): pace scales with the car's rarity
+    const rid = G.rarityOf ? (G.rarityOf(def) || {}).id : null, RM = G.Mods.RARITY_MUL[rid];
+    if (RM) { s.topSpeed *= RM[0]; s.accel *= RM[1]; s.nitroAccel *= RM[1]; s.nitro = (s.nitro || 1) * RM[2]; }
+    if (def.id === 'comet') { s.topSpeed *= 0.92; s.accel *= 0.88; s.nitroAccel *= 0.85; } // Pocket Rocket nerf (user call)
     Object.assign(s, { grip: 13 * 1.15, turn: 2.1 * 0.92, brake: 28, drift: 0.7, driftAngle: 0.45, driftGrip: 1.75, drive: 'AWD', offroad: false });
     if (cfg) { const cd = G.conditionOf(cfg); s.accel *= cd.mult; s.topSpeed *= Math.sqrt(cd.mult); s.grip *= Math.sqrt(cd.mult); }
     if (cfg) for (const sl of G.MOD_SLOTS) { const m = G.Mods.get((cfg.mods || {})[sl.id]); if (m && m.stats) m.stats(s); }
@@ -73,7 +79,7 @@ G.MOD_SLOTS = [
     if (cfg) for (const m of G.Mods.equippedList(cfg)) if (m.parts) Object.assign(p, m.parts);
     return p;
   };
-  G.Mods.liveryFor = function (cfg) { const m = cfg && G.Mods.get((cfg.mods || {}).wrap); return m ? m.livery : (cfg && cfg.sheet ? 'sheet' : 'none'); };
+  G.Mods.liveryFor = function (cfg) { const m = cfg && G.Mods.get((cfg.mods || {}).wrap); return m ? m.livery : (cfg && cfg.sheet ? (cfg.sheet.vy != null ? 'vinyl' : 'sheet') : 'none'); };
   G.Mods.buy = function (carId, modId) {
     const m = G.Mods.get(modId), cfg = G.Save.carConfig(carId);
     if (!m) return false;

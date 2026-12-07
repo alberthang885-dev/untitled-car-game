@@ -325,7 +325,7 @@ G.UI = (() => {
     const rarBar = (def) => { const r = G.rarityOf(def); return `<i class="rar" style="background:${r.color}"></i>`; };
     // the used lot: only four cars at a time, marked up, new stock every 10 minutes (cases are the real shop)
     const lotSlot = () => Math.floor(Date.now() / 600000);
-    const dealerList = () => { const all = G.Vehicles.all(d => !d.traffic && !d.event && d.price > 0).sort((a, b) => a.price - b.price), rng = new G.RNG(lotSlot() * 7919 + 13), out = []; while (out.length < Math.min(4, all.length)) { const d = rng.pick(all); if (!out.includes(d)) out.push(d); } return out.sort((a, b) => a.price - b.price); };
+    const dealerList = () => { const all = G.Vehicles.all(d => !d.traffic && !d.event && !d.rarity && d.price > 0).sort((a, b) => a.price - b.price), rng = new G.RNG(lotSlot() * 7919 + 13), out = []; while (out.length < Math.min(4, all.length)) { const d = rng.pick(all); if (!out.includes(d)) out.push(d); } return out.sort((a, b) => a.price - b.price); };
     const lotPrice = def => Math.round(def.price * 1.6 / 50) * 50;
     const stats = (def, cfg) => {
       const st = G.Mods.statsFor(def, cfg), r = G.vehicleRatings(def, st), base = G.vehicleRatings(def), kmh = G.Save.settings.units !== 'mph';
@@ -409,7 +409,7 @@ G.UI = (() => {
       const ex = []; for (let k = 0; k < 4; k++) ex.push(G.Cases.roll(c, 9000 + sel * 31 + k));
       right.innerHTML = `<div class="maker">${c.event ? 'EVENT CASE · ENDS IN ' + fmtLeft(c.ends - Date.now()) : 'CAR CASE'}</div><h3>${c.name.toUpperCase()}</h3><div class="desc">${c.event ? 'Event exclusive cars you cannot get anywhere else: ' + c.event.ids.map(id => G.Vehicles.get(id).name).join(', ') + '. Gone when the event ends.' : 'A random car, wrapped in a random cut of the sticker sheet. Sell duplicates for cash.'}</div>
         <div class="sectionT">YOU MIGHT GET</div><div class="peek">${ex.map(it => `<img src="${G.Cases.thumb(it.sheet)}" style="--rc:${(G.RARITY.find(r => r.id === it.rarity) || {}).color}">`).join('')}</div>
-        <div class="sectionT">ODDS</div>${G.RARITY.map(r => `<div class="odds"><i style="background:${r.color}"></i>${r.name}<b>${((c.odds[r.id] || 0) * 100).toFixed(1)}%</b></div>`).join('')}
+        <div class="sectionT">ODDS</div>${G.RARITY.filter(r => r.id !== 'special' && (r.id !== 'mythic' || c.odds.mythic)).map(r => `<div class="odds"><i style="background:${r.color}"></i>${r.name}<b>${((c.odds[r.id] || 0) * 100).toFixed(1)}%</b></div>`).join('')}
         `;
       const b = btn('Open $' + c.price.toLocaleString(), () => openCase(c), { small: true, primary: true, icon: 'play' });
       if (G.Economy.money < c.price || spinning) b.setAttribute('disabled', '');

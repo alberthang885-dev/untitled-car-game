@@ -207,6 +207,7 @@ G.Damage = (() => {
     // SECOND LIFE charm (set by G.Player.setCar): once per run a would-be wreck restores the car instead
     tryRevive() {
       if (!this.secondLife || this.secondUsed || this.wrecked) return false;
+      { const em = this.v.chassis && this.v.chassis.userData.emblem; if (em) em.visible = false; } // the mascot is spent
       this.secondUsed = true; this.health = 1; this.burning = false; this.burnT = 0; this.cut = 0; this.pull = 0; this.glassBroken = 0;
       for (const pn of this.panels) {
         pn.dmg = 0;
