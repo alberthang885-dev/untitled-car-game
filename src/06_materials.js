@@ -20,7 +20,7 @@ G.Materials = (() => {
       SC._matte = 1;
     } }
   const Mt = {};
-  const common = { uNight: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uLights: { value: 0 } };
+  const common = { uNight: { value: 0 }, uTime: { value: 0 }, uNoise: { value: null }, uLights: { value: 0 }, uGrey: { value: 0 } };
   Mt.common = common;
 
   const HASH = /* glsl */`

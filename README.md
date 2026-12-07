@@ -1,6 +1,6 @@
 # Untitled Car Game
 
-A 3D arcade driving game in one file. Drive around a city, pull off stunts for cash, crash into things, and survive police, the army and stranger things as your wanted level climbs. There are two maps: sunny **Lakeside** and **Zone: Purple**, a neon city of super towers with an upside-down city overhead.
+A 3D arcade driving game in one file. Drive around a city, pull off stunts for cash, crash into things, and survive police, the army and stranger things as your wanted level climbs. There are four maps: sunny **Lakeside**, **Zone: Purple** (a neon city of super towers with an upside-down city overhead), and two story maps you unlock by playing: **M.O.O.N.** and the **Domain of Nubthong**.
 
 No install, no account and no internet needed to play.
 
@@ -55,6 +55,8 @@ The full list is also in the game under **Controls**, and the **tutorial** in th
 - **Earn cash** with drifts, jumps, near misses and tricks. Spend it in the **Garage** on cars, upgrades, paint and **cases**.
 - **Wanted level:** causing trouble brings police, then helicopters, the army, tanks and worse. Get out of sight to lose them.
 - **Zone: Purple** (hard map): flip gravity onto the upside-down city by riding a purple **gravity lift** or flying through the ring at the end of a **skyway**. Hit any building at speed to drive up its walls.
+- **M.O.O.N.** (story map): get wrecked on Lakeside at wanted 10+ to be abducted to the moon. Low gravity, craters, alien hover cars.
+- **Domain of Nubthong** (story map): reach wanted 15 anywhere, then buy the $100,000 plane ticket in Map Select.
 - **Cases:** Mythic cars (the rarest) only drop from Exotic and Mythic cases.
 - **Promo codes:** Settings → **Promo code**.
 - **Start over:** Settings → **Reset progress** (click twice). This wipes your cash, cars and achievements but keeps your settings.
@@ -75,4 +77,5 @@ The full list is also in the game under **Controls**, and the **tutorial** in th
 - Source: `src/*.js`, joined in filename order into `template.html`. three.js r169 is in `vendor/`.
 - Build: `node build.js`. This writes `dist/Untitled Car Game.html` (and a copy next to the repo folder) plus `dist/version.json`, which the in-game updater checks.
 - Music: the first `.mp3` or `.ogg` in `music/` is embedded by the build.
+- Website: `deploy-cloudflare.ps1` publishes the game to Cloudflare Pages (run `npx wrangler login` once first).
 - Every push to `main` rebuilds the game and republishes the **latest** release automatically, using `RELEASE_NOTES.md` for the title and notes.

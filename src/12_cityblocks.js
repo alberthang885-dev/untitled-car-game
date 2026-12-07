@@ -32,6 +32,8 @@ G.CityBlocks = (() => {
   };
 
   function fillNormal(b, rng) {
+    if (G.MAP === 'moon' && G.Moon) { G.Moon.fill(ctxFor(b.cx, b.cz), b, rng); return; } // M.O.O.N.: craters and a few base modules, no rows or trees
+    if (G.MAP === 'thai' && G.Thai && G.Thai.fill(ctxFor(b.cx, b.cz), b, rng)) { treesAlongCurb(b, rng, 0.7, true); return; } // Domain of Nubthong: the odd temple block
     const ctx = ctxFor(b.cx, b.cz);
     const key = Object.keys(C.DIST).find(k => C.DIST[k] === b.district) || 'MIDTOWN';
     const PU = G.MAP === 'purple' && G.Mega && G.Mega.on; // Zone: Purple: taller canyon rows + a megastructure per block (24f_megacity.js)
@@ -60,7 +62,7 @@ G.CityBlocks = (() => {
   }
 
   // stunt park: an open lot with two mega kickers, long landing slopes and a container wall in between
-  function fillPark(b, rng) {
+  function fillPark(b, rng) { if (G.MAP === 'moon') return fillNormal(b, rng);
     b.park = true; // open lot: no enclosed courtyard
     const ctx = ctxFor(b.cx, b.cz), cx = b.cx, cz = b.cz;
     CB.addRamp(cx - 48, cz - 14, Math.PI / 2, 24, 8, C.CURB, 6.5, 1.5, '#e07a3a');
@@ -74,7 +76,7 @@ G.CityBlocks = (() => {
     CB.parks = (CB.parks || 0) + 1;
   }
 
-  function treesAlongCurb(b, rng, p, palms) {
+  function treesAlongCurb(b, rng, p, palms) { if (G.MAP === 'moon') return; if (G.MAP === 'thai') palms = true;
     for (const [nx, nz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const half = nz ? C.HXI : C.HZI, O = (nz ? C.HZI : C.HXI) - 1.8;
       for (let t = -half + 13; t < half - 8; t += 26) {
@@ -99,7 +101,7 @@ G.CityBlocks = (() => {
   }
   CB.containerRow = containerRow;
 
-  function fillYard(b, rng) {
+  function fillYard(b, rng) { if (G.MAP === 'moon') return fillNormal(b, rng);
     const ctx = ctxFor(b.cx, b.cz);
     Bd.warehouse(ctx, { cx: b.cx - 30, cz: b.cz - 8, w: 52, d: 30 }, rng);
     for (let r = 0; r < 2; r++) containerRow(ctx, b.cx + 12, b.cz - 18 + r * 7, rng, 4, 0);

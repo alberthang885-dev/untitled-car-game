@@ -356,6 +356,10 @@ G.VehicleFactory = (() => {
     if (p.roofScoop) { const rp = prof((b.ws[1] + b.rw[1]) / 2 + 0.06); box(chassis, paint, 0.32, 0.1, 0.4, 0, rp.ytop + 0.06, rp.z); box(chassis, trim, 0.26, 0.06, 0.02, 0, rp.ytop + 0.07, rp.z + 0.2); }
     if (p.sideIntake) for (const s of [-1, 1]) { const ip = prof(0.36); box(chassis, trim, 0.04, 0.16, 0.5, s * (ip.hw + 0.005), ip.ybot + (ip.ybelt - ip.ybot) * 0.55, ip.z); }
     // ---- performance mods, made visible
+    // ---- hover cars (M.O.O.N. aliens): glowing pads underneath, side thruster pods (wheels are hidden after they're built)
+    if (p.hover) { const gm = VF.hoverMat || (VF.hoverMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.4, 0.9) })); const mp = prof(0.5);
+      for (const z of [b.WB / 2 - 0.2, -b.WB / 2 + 0.2]) { const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.08, 14), gm); pad.position.set(0, mp.ybot - 0.02, z + b.wheelZ); chassis.add(pad); }
+      for (const s of [-1, 1]) { const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.4, 4, 8).rotateX(Math.PI / 2), Mt.chrome); pod.position.set(s * (mp.hw + 0.12), mp.ybot + 0.25, -0.3); chassis.add(pod); chassis.userData.parts.push(pod); const fl = new THREE.Mesh(new THREE.CircleGeometry(0.17, 10), gm); fl.position.set(s * (mp.hw + 0.12), mp.ybot + 0.25, -1.06); fl.rotation.y = Math.PI; chassis.add(fl); } }
     // ---- signature details of the Mythic lookalikes
     if (p.horseshoe) { const r = Math.min(0.2, (hy - front.ybot) * 0.55); const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 6, 18, Math.PI * 1.25), chrome); ring.rotation.z = -Math.PI * 0.125 - Math.PI / 2 + Math.PI; ring.position.set(0, front.ybot + r + 0.05, zF + 0.02); chassis.add(ring); chassis.userData.parts.push(ring); box(chassis, trim, r * 1.5, r * 1.5, 0.03, 0, front.ybot + r + 0.05, zF + 0.005); }
     if (p.cline) for (const s of [-1, 1]) { // the big chrome C sweeping round the door
@@ -648,6 +652,7 @@ G.VehicleFactory = (() => {
       root.add(pivot);
       wheels.push({ pivot, spin, front, side: s, z: zw, baseY: b.wheelR });
     }
+    if (p.hover) for (const w of wheels) w.pivot.visible = false; // hover cars float on their pads
     // underglow
     let glow = null;
     if (p.underglow) {

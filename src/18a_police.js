@@ -51,12 +51,13 @@ G.Police = (() => {
     v.chassis.add(g); return turret;
   }
   function spawnUnit(x, z, heading, speed, type = 'police') {
-    const def = type === 'army' ? P.armyDef : type === 'tank' ? P.tankDef : P.def;
+    const MO = G.MAP === 'moon', def = MO ? G.Vehicles.get(type === 'police' ? 'alienhover' : 'alienheavy') : type === 'army' ? P.armyDef : type === 'tank' ? P.tankDef : P.def;
     const st = Object.assign({}, def.stats); if (type === 'tank') { st.mass = 26000; st.armor = 6; }
+    if (MO) { const k = 1 + 0.045 * P.level; st.topSpeed *= k; st.accel *= k; st.armor = (st.armor || 1) * (1 + 0.06 * P.level); } // aliens get stronger with every wanted level
     const vc = new G.VehicleController(def); vc.setDef(def, st);
     vc.reset(x, G.World.groundHeight(x, z, 30, 60), z, heading);
     vc.vel.set(Math.sin(heading) * speed, 0, Math.cos(heading) * speed);
-    const look = G.MAP === 'purple' ? (type === 'police' ? { paint: '#2a0f3e', livery: 'police', accent: '#e04dff' } : { paint: '#3a2a52', livery: 'camo', accent: '#1a1026' }) : type === 'police' ? { paint: '#f2f2f2', livery: 'police', accent: '#111111' } : { paint: '#56613f', livery: 'camo', accent: '#2e3524' };
+    const look = MO ? { paint: type === 'police' ? '#cfd6dc' : '#7a8288', livery: 'none', accent: '#3dff8a' } : G.MAP === 'purple' ? (type === 'police' ? { paint: '#2a0f3e', livery: 'police', accent: '#e04dff' } : { paint: '#3a2a52', livery: 'camo', accent: '#1a1026' }) : type === 'police' ? { paint: '#f2f2f2', livery: 'police', accent: '#111111' } : { paint: '#56613f', livery: 'camo', accent: '#2e3524' };
     const v = G.VehicleFactory.build(def, look, { detail: 0.6, interior: false, uniqueLights: true });
     v.root.remove(v.blob); P.scene.add(v.root);
     const turret = type === 'tank' ? tankBody(v) : null;
@@ -161,7 +162,7 @@ G.Police = (() => {
     // spawn / despawn
     const alive = P.units.filter(u => !u.dmg.wrecked);
     P.spawnT = (P.spawnT || 0) - dt; P.immuneT = Math.max(0, P.immuneT - dt);
-    const PU = G.MAP === 'purple';
+    const PU = G.MAP === 'purple' || G.MAP === 'moon'; // the moon is as relentless as Zone: Purple
     if (W > 0 && !P.calm && alive.length < (PU ? Math.min(12, W + 3) : Math.min(9, W + 1)) && P.spawnT <= 0) {
       P.spawnT = PU ? 0.8 : 1.2;
       const nArmy = alive.filter(u => u.type === 'army').length, nTank = alive.filter(u => u.type === 'tank').length;

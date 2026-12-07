@@ -49,7 +49,7 @@ G.Achievements = (() => {
       if (e.model === G.Player.dmg) A.unlock('wreck');
       else if (e.model && e.model.police) { const c = D().cnt; c.cops = (c.cops || 0) + 1; G.Save.save(); if (c.cops >= 10) A.unlock('cops10'); }
     });
-    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (e.level >= 5) A.unlock('wanted5'); if (e.level >= 10) A.completeMap(G.MAP); });
+    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (e.level >= 5) A.unlock('wanted5'); if (e.level >= ((G.MAPS[G.MAP] || {}).done || 10)) A.completeMap(G.MAP); if (e.level >= 15 && !D().reached15) { D().reached15 = true; G.Save.save(); if (!(D().unlocked || {}).thai) G.HUD && G.HUD.comic && G.HUD.comic('PLANE TICKET!', 'A RANDOM LOCATION AWAITS · MAP SELECT', '#ffd166', 4200, 'cop'); } });
     on('land', e => { if (live() && e.self === G.Player.vc && e.airTime >= 5) A.unlock('air5'); });
     on('driftEnd', e => { if (live() && e.self === G.Player.vc && e.time >= 8 && !e.spun) A.unlock('drift8'); });
     setInterval(() => { if (D().player.owned.length >= 10) A.unlock('collector'); }, 3000);

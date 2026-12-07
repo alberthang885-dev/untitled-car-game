@@ -16,7 +16,7 @@ G.Game = (() => {
       await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
       G.Tex.init(); G.Materials.init(); G.Cases.init();
       const scene = Gm.scene = new THREE.Scene();
-      G.Sky.init(scene);
+      G.Sky.init(scene); G.Moon && G.Moon.init && G.Moon.on && G.Moon.init(scene); G.Thai && G.Thai.init && G.Thai.on && G.Thai.init(scene);
       L.set(0.12, 'Paving the streets'); await nextFrame();
       G.Ground.build(scene);
       L.set(0.3, 'Raising the skyline'); await nextFrame();
@@ -117,7 +117,7 @@ G.Game = (() => {
       P.enabled = true; Gm.state = 'play';
       Gm.run = { earned: 0, top: 0, bestAir: 0, tricks: 0, maxW: 0, t0: performance.now() }; Gm.runLive = true; G.Score.combo = 0; G.Style.reset();
       G.HUD.started = false; G.HUD.district = null;
-      setTimeout(() => { G.HUD.banner(G.MAP === 'purple' ? 'ZONE: PURPLE' : 'LAKESIDE CITY', G.MAP === 'purple' ? '#e04dff' : '#36e6ff'); G.HUD.started = true; }, 600);
+      setTimeout(() => { G.HUD.banner(({ purple: 'ZONE: PURPLE', moon: 'M.O.O.N.', thai: 'DOMAIN OF NUBTHONG' })[G.MAP] || 'LAKESIDE CITY', ({ purple: '#e04dff', moon: '#6aff8a', thai: '#ffcc33' })[G.MAP] || '#36e6ff'); G.HUD.started = true; }, 600);
       G.Audio.unlock();
     });
   };
@@ -133,7 +133,8 @@ G.Game = (() => {
     if (o.shake) G.CameraRig.shake(o.shake);
   };
   // the car is destroyed: pay out any running tally, then back to the menu with the run's earnings
-  Gm.gameOver = function () {
+  Gm.gameOver = function (noStory) {
+    if (!noStory && Gm.state === 'play' && G.Moon && Gm.run && G.Moon.intercept(Gm.run)) { G.Score.flush(); Gm.runLive = false; G.Player.enabled = false; Gm.state = 'cine'; return; } // story: the UFO takes you (24h_moon.js)
     G.Score.flush(); Gm.runLive = false;
     const run = Gm.run || { earned: 0, top: 0, bestAir: 0, tricks: 0, maxW: 0, t0: performance.now() }; run.time = (performance.now() - run.t0) / 1000;
     G.Player.enabled = false;
@@ -178,6 +179,12 @@ G.Game = (() => {
         Gm.playTick(sdt);
         worldTick(sdt, P.vc.pos);
         if (Gm.run) Gm.run.top = Math.max(Gm.run.top, P.vc.speed);
+        renderWorld(dt);
+      } else if (st === 'cine') { // scripted cutscene: G.Cine drives the car and the camera
+        G.time += dt;
+        if (G.Cine) G.Cine(dt);
+        G.FX.update(dt); G.Audio.update(P.vc, dt, false);
+        worldTick(dt, P.vc.pos);
         renderWorld(dt);
       } else if (st === 'pause') {
         if (In.pressed('pause') && G.UI.cur === 'pause') G.Game.resume();

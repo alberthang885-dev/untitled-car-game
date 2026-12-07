@@ -173,13 +173,33 @@ G.UI = (() => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
     const done = G.Save.data.mapsDone || {};
-    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach <b style="color:#fff">WANTED 10</b> in one run to complete a map. Mythic cars drop from Exotic and Mythic cases.</div>';
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach each map&#39;s target <b style="color:#fff">WANTED</b> level in one run to complete it. Mythic cars drop from Exotic and Mythic cases.</div>';
     const row = document.createElement('div'); row.className = 'maps';
-    const ART = { lakeside: 'linear-gradient(160deg,#f2a65a 0%,#e0645a 38%,#3a5a8a 70%,#1c2a3a 100%)', purple: 'linear-gradient(160deg,#1a0830 0%,#5a1a8a 40%,#ff3ad0 72%,#20e0ff 100%)' };
+    const ART = { lakeside: 'linear-gradient(160deg,#f2a65a 0%,#e0645a 38%,#3a5a8a 70%,#1c2a3a 100%)', purple: 'linear-gradient(160deg,#1a0830 0%,#5a1a8a 40%,#ff3ad0 72%,#20e0ff 100%)',
+      moon: 'radial-gradient(circle at 78% 22%,#3a7ad8 0 9%,transparent 10%),linear-gradient(170deg,#000 0%,#0b0d14 55%,#5a5a60 56%,#8a8a90 100%)', thai: 'linear-gradient(160deg,#ffb347 0%,#ff7a3a 35%,#c8302a 62%,#2a6a3a 100%)' };
+    const SHOT = G.MAP_SHOTS || {}, sv = G.Save.data, money = () => sv.player.money;
     Object.values(G.MAPS).forEach(m => {
-      const c = document.createElement('div'); c.className = 'mapc' + (G.MAP === m.id ? ' on' : ''); c.dataset.nav = '1'; c.style.background = ART[m.id] || '#333';
-      c.innerHTML = '<span class="diff ' + m.diff.toLowerCase() + '">' + m.diff + '</span><b>' + m.name.toUpperCase() + '</b>' + (done[m.id] ? '<i class="done">✓ COMPLETED</i>' : '<i>NOT COMPLETED</i>') + (G.MAP === m.id ? '<em>CURRENT</em>' : '');
-      c.addEventListener('click', () => { G.Audio.ui('ok'); if (m.id === G.MAP) { U.show(o.back || 'main'); return; } c.querySelector('i').textContent = 'LOADING...'; setTimeout(() => G.setMap(m.id), 150); });
+      const open = G.mapOpen(m.id), c = document.createElement('div');
+      c.className = 'mapc' + (G.MAP === m.id ? ' on' : '') + (open ? '' : ' locked'); c.dataset.nav = '1';
+      c.style.background = (SHOT[m.id] && open ? 'url(' + SHOT[m.id] + ') center/cover no-repeat,' : '') + (ART[m.id] || '#333');
+      const ticket = m.id === 'thai' && !open && sv.reached15;
+      if (ticket) { // wanted 15 somewhere: a one-way ticket to a "Random Location"
+        c.classList.add('ticket'); c.classList.remove('locked'); c.style.background = 'repeating-linear-gradient(90deg,#f4ecd8 0 12px,#ece2c8 12px 24px)';
+        c.innerHTML = '<span class="diff">✈ PLANE TICKET</span><b style="color:#1a1a1a;text-shadow:none">RANDOM LOCATION</b><i style="color:#5a4a2a">ONE WAY · ECONOMY</i><i class="price" style="color:#1a7a2a;font-size:15px">$100,000</i>';
+      } else if (!open) {
+        c.innerHTML = '<span class="diff">LOCKED</span><b>' + (m.id === 'thai' ? '???' : m.name.toUpperCase()) + '</b><i>🔒 ' + (m.id === 'thai' ? 'Reach WANTED 15 on any map' : m.lock) + '</i>';
+      } else {
+        c.innerHTML = '<span class="diff ' + m.diff.toLowerCase() + '">' + m.diff + '</span><b>' + m.name.toUpperCase() + '</b>' + (m.sub ? '<i>' + m.sub.toUpperCase() + '</i>' : '') + (done[m.id] ? '<i class="done">✓ COMPLETED</i>' : '<i>COMPLETE AT WANTED ' + m.done + '</i>') + (G.MAP === m.id ? '<em>CURRENT</em>' : '');
+      }
+      c.addEventListener('click', () => {
+        if (ticket) {
+          if (money() < 100000) { G.Audio.ui('back'); c.querySelector('.price').textContent = 'NEED $100,000'; return; }
+          G.Economy.spend(100000); sv.unlocked = sv.unlocked || {}; sv.unlocked.thai = Date.now(); G.Save.saveNow(); G.Audio.ui('ok');
+          c.querySelector('.price').textContent = 'BOARDING...'; setTimeout(() => G.setMap('thai'), 400); return;
+        }
+        if (!open) { G.Audio.ui('back'); return; }
+        G.Audio.ui('ok'); if (m.id === G.MAP) { U.show(o.back || 'main'); return; } c.querySelector('i').textContent = 'LOADING...'; setTimeout(() => G.setMap(m.id), 150);
+      });
       row.appendChild(c);
     });
     d.appendChild(row); ptitle(d);

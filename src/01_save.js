@@ -42,6 +42,8 @@ G.Save = {
       mapsDone: {},               // mapId -> true once wanted 10 was reached on it
       ach: {},                    // achievementId -> unlock time
       notices: {},                // one-time messages already shown (id -> time)
+      unlocked: {},               // story maps unlocked (moon, thai)
+      reached15: false,           // hit wanted 15 somewhere: the plane ticket to a "Random Location" is on sale
       cnt: {},                    // achievement counters (cops wrecked, ...)
       stats: { distance: 0, topSpeed: 0, bestDrift: 0, longestAir: 0, nearMisses: 0, playTime: 0, wrecks: 0, kills: 0, earned: 0 },
     };

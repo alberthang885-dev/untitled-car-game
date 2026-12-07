@@ -1,4 +1,4 @@
-# Untitled Car Game v2.1: The Mythic Update
+# Untitled Car Game v2.2: The Story Update
 ## ⬇ How to play
 
 Under **Assets** below, click **`Untitled-Car-Game.html`** to download it, then double-click the file. It opens in your browser (Chrome or Edge works best).
@@ -7,6 +7,24 @@ Ignore the two "Source code" files; they're for developers.
 Already playing? Click **UPDATE** on the main menu, or download the file again and replace your old one. Your progress is kept.
 
 ## 🆕 What's new
+
+### Story map: M.O.O.N. (Motor Overdrive Orbital Nightmare)
+- Get wrecked on **Lakeside at wanted 10 or higher** and something comes back for you... a UFO beams your car up, and the game asks if you'd like to continue on the moon.
+- **Low gravity:** long floaty jumps. Launch over the rims of **craters** all over the surface.
+- A black, starry sky with the Earth hanging in it, grey regolith, and a few white **moon-base** domes and towers. Colonists wear spacesuits.
+- **Aliens chase you** in smooth, bullet-shaped **hover cars**, and they get stronger every wanted level. It's a bit harder than Lakeside.
+- **1.5× money** on the moon. Complete it at **wanted 15**.
+
+### Story map: Domain of Nubthong
+- Reach **wanted 15** on any map and a **plane ticket to a "Random Location"** goes on sale in Map Select for **$100,000**.
+- A Thailand-themed city at golden hour: palm-lined streets, gold-roofed **temples** and golden **chedis**.
+- **Nubthong** is on the radio instead of the army operator.
+- Reach **wanted 15** here and Nubthong gives you **Nubthong's Car**, a Mythic and the fastest car in the game (about 334 km/h).
+
+### Map Select
+- Every map now shows a **screenshot**. Locked maps say how to unlock them.
+
+## Earlier: v2.1
 
 ### Mythic cars and new rarities
 - **Mythic** rarity (red): 7 new hypercars modelled on real ones, each with its signature details: **Toro Furioso**, **Chevron 16**, **Elfer RS**, **Papaya One**, **Godzirra**, **Jester Absolut** and **Stradale 90**.

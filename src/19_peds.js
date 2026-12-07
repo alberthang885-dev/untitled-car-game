@@ -238,6 +238,10 @@ G.Peds = (() => {
     };
     { const q = rng.next(), L = p.look; if (!L.coat && q < 0.2) L.extra = 1; else if (!L.cap && q > 0.2 && q < 0.31) L.extra = 2; else if (q > 0.84) L.extra = 3; }
     p.build = rng.range(0.9, 1.13);
+    if (G.MAP === 'moon') { // M.O.O.N.: colonists in white spacesuits (dark visor, white helmet, backpack), and the odd alien
+      if (rng.chance(0.22)) { p.look = Object.assign({}, ALIEN, { shoe: 0, extra: 0, var: p.look.var }); p.alien = true; }
+      else Object.assign(p.look, { shirt: '#eceef0', pants: '#dfe2e6', jacket: '#f4f5f6', skin: '#24303c', hair: '#f2f2f2', coat: 1, long: 0, bun: 0, cap: 0, skirt: 0, bag: 1, extra: 0, shoe: 0 });
+    }
     writeLook(p);
   }
   // CODE GREEN: aliens in silver suits walk among the crowd; tractor beams abduct people

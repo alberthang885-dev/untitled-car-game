@@ -160,6 +160,7 @@ G.Threats = (() => {
     const core = new THREE.Mesh(T.coneGeo, T.beamCore); core.rotation.x = Math.PI / 2; core.position.y = -1.3; core.visible = false; g.add(core);
     return { g, ring, lights, beam, core };
   }
+  T.ufoMesh = () => ufoMesh();
   function addUfo(player) {
     const u = ufoMesh(), a = G.rand.range(0, TAU);
     u.g.position.set(player.pos.x + Math.cos(a) * 260, 120, player.pos.z + Math.sin(a) * 260);
@@ -263,13 +264,13 @@ G.Threats = (() => {
     updateRockets(dt); updateStrikes(dt);
     const chase = W > 0 && !calm;
     announce(W);
-    const PU = G.MAP === 'purple', wantH = chase ? (PU ? (W >= 4 ? 2 : W >= 2 ? 1 : 0) : W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = chase ? (PU ? (W >= 9 ? 2 : W >= 6 ? 1 : 0) : W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10 (Zone: Purple: saucers from 6, no mothership)
+    const MO = G.MAP === 'moon', PU = G.MAP === 'purple', wantH = MO ? 0 : chase ? (PU ? (W >= 4 ? 2 : W >= 2 ? 1 : 0) : W >= 6 ? 2 : W >= 3 ? 1 : 0) : 0, wantU = MO ? (chase ? (W >= 12 ? 3 : W >= 7 ? 2 : W >= 3 ? 1 : 0) : 0) : chase ? (PU ? (W >= 9 ? 2 : W >= 6 ? 1 : 0) : W >= 14 ? 3 : W >= 10 ? 2 : 0) : 0; // aliens from wanted 10 (Zone: Purple: saucers from 6, no mothership)
     const activeH = T.helis.filter(h => !h.leaving), activeU = T.ufos.filter(u => !u.leaving);
     if (activeH.length < wantH) addHeli(activeH.length >= 1, player);
     if (activeU.length < wantU) addUfo(player);
     while (activeH.length > wantH) activeH.pop().leaving = true;
     while (activeU.length > wantU) activeU.pop().leaving = true;
-    codeGreen(wantU > 0 && !PU, player);
+    codeGreen(wantU > 0 && G.MAP === 'lakeside', player);
     if (T.codeGreen && T.mother) { T.strikeT -= dt; if (T.strikeT <= 0) { if (player.pos.y - G.World.groundHeight(player.pos.x, player.pos.z, player.pos.y + 1) > 9) T.strikeT = 1.2; else { T.strikeT = W >= 14 ? G.rand.range(6, 9.5) : G.rand.range(8, 12.5); alienAttack(player, W); } } } else T.strikeT = 4;
     const fx = G.Render.fx; fx.green = M.damp(fx.green || 0, T.codeGreen ? 0.4 : 0, 1.5, dt);
     T.seen = false;
@@ -359,7 +360,7 @@ G.Threats = (() => {
   T.annW = 0;
   function announce(W) {
     if (W <= T.annW) return;
-    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 && G.MAP !== 'purple' ? null : (G.MAP === 'purple' ? G.Purple.MILESTONES : MILESTONES).filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
+    const crossed10 = T.annW < 10 && W >= 10, hit = crossed10 && G.MAP === 'lakeside' ? null : (G.MAP === 'purple' ? G.Purple.MILESTONES : G.MAP === 'moon' ? G.Moon.MILESTONES : G.MAP === 'thai' ? G.Thai.MILESTONES : MILESTONES).filter(m => m.lv > T.annW && m.lv <= W).pop(); T.annW = W; // crossing 10 belongs to the Code Green panel
     if (hit && G.HUD && G.HUD.comic) G.HUD.comic(hit.line, hit.sub, hit.color, 3400, hit.who);
   }
   T.reset = function () {
