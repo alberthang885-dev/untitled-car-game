@@ -105,11 +105,34 @@ G.CameraRig = (() => {
     { a: [-146, 2.5, -200], b: [-146, 4, 100], la: [-146, 6, 300], lb: [-146, 10, 400], dur: 8 },
     { a: [860, 35, 150], b: [820, 28, -120], la: [700, 18, 0], lb: [700, 24, 0], dur: 9 },
   ];
-  R.startCinematic = function () { R.cine = { i: Math.floor(Math.random() * SHOTS.length), t: 0 }; };
+  // a camera point is bad if it sits inside (or skims) a solid, or above the ceiling of the map (Zone: Purple's upside-down city)
+  const inSolid = (x, y, z) => {
+    for (const s of G.World.query(x, z, 2)) if (!s.noCamera && y > s.y0 - 1.5 && y < G.World.topAt(s, x, z) + 2 && G.World.contains(s, x, z, 2)) return true;
+    return false;
+  };
+  const bad = (x, y, z) => y > (G.MAP === 'purple' ? 33 : Infinity) || inSolid(x, y, z); // Zone: Purple: stay under the upside-down city
+  const shotPos = (s, t) => { if (s.orbit) { const a = t * 0.12 + 1.2; return [s.orbit[0] + Math.cos(a) * s.r, s.h + Math.sin(t * 0.3) * 10, s.orbit[1] + Math.sin(a) * s.r]; } const u = M.clamp01(t / s.dur), e = u * u * (3 - 2 * u) * 0.6 + u * 0.4; return [M.lerp(s.a[0], s.b[0], e), M.lerp(s.a[1], s.b[1], e), M.lerp(s.a[2], s.b[2], e)]; };
+  const clear = s => { for (let k = 0; k <= 16; k++) { const p = shotPos(s, s.dur * k / 16); if (bad(p[0], p[1], p[2])) return false; } return true; };
+  // street-level fallback: glide down a real lane, looking along it
+  function laneShot() {
+    for (let tries = 0; tries < 30; tries++) {
+      const n = G.City.nearestLane(G.rand.range(-600, 600), G.rand.range(-600, 600)), fx = Math.sin(n.heading), fz = Math.cos(n.heading), h0 = G.rand.range(3, 6);
+      const gy = G.World.groundHeight(n.x, n.z, 1);
+      const s = { a: [n.x, gy + h0, n.z], b: [n.x + fx * 70, gy + h0 + 3, n.z + fz * 70], la: [n.x + fx * 120, gy + h0 + 2, n.z + fz * 120], lb: [n.x + fx * 190, gy + h0 + 6, n.z + fz * 190], dur: 8 };
+      if (clear(s)) return s;
+    }
+    return null;
+  }
+  function pickShot() {
+    const pool = (G.MAP === 'lakeside' ? SHOTS : []).filter(clear); // the hand-placed shots were framed for Lakeside
+    if (pool.length && Math.random() < 0.6) return pool[Math.floor(Math.random() * pool.length)];
+    return laneShot() || pool[0] || SHOTS[0];
+  }
+  R.startCinematic = function () { R.cine = { s: pickShot(), t: 0 }; };
   R.stopCinematic = function () { R.cine = null; G.Render.fx.fade = 0; G.Render.fx.letterbox = 0; };
   R.cinematic = function (dt) {
     const c = R.cine; if (!c) return;
-    const s = SHOTS[c.i];
+    const s = c.s;
     c.t += dt;
     const u = M.clamp01(c.t / s.dur), e = u * u * (3 - 2 * u) * 0.6 + u * 0.4;
     if (s.orbit) {
@@ -124,7 +147,9 @@ G.CameraRig = (() => {
     const fade = Math.max(M.smoothstep(0.7, 0, c.t), M.smoothstep(s.dur - 0.7, s.dur, c.t));
     G.Render.fx.fade = fade;
     G.Render.fx.speed = 0; G.Render.fx.streaks = 0; G.Render.fx.ca = 0.12;
-    if (c.t >= s.dur) { c.i = (c.i + 1) % SHOTS.length; c.t = 0; }
+    // never inside a building, even if the world changed under the shot (streamed blocks): rise above whatever is there
+    for (let k = 0; k < 8 && inSolid(R.pos.x, R.pos.y, R.pos.z); k++) R.pos.y += 4;
+    if (c.t >= s.dur) { c.s = pickShot(); c.t = 0; }
     R.apply(dt, 0);
   };
   return R;

@@ -149,7 +149,10 @@ G.Game = (() => {
   Gm.closeGarage = function (from, selected) {
     fadeThen(() => {
       const P = G.Player;
-      P.setCar(G.Save.data.player.selectedCar); P.visual.root.visible = from === 'pause'; P.visual.blob.visible = from === 'pause';
+      // mid-run (from pause) the damage carries over: swapping cars in the garage is not a free repair
+      const keep = from === 'pause' && P.dmg ? { hp: P.dmg.health, used: P.dmg.secondUsed } : null;
+      P.setCar(G.Save.data.player.selectedCar); P.visual.root.visible = from === 'pause';
+      if (keep) { P.dmg.health = Math.min(P.dmg.health, keep.hp); P.dmg.secondUsed = keep.used; } P.visual.blob.visible = from === 'pause';
       if (from === 'pause') { Gm.state = 'pause'; G.UI.show('pause'); G.CameraRig.snap(P.vc); }
       else if (from === 'freeroam') { Gm.state = 'menu'; G.UI.show('freeroam'); }
       else { Gm.state = 'menu'; G.UI.show('main'); }
