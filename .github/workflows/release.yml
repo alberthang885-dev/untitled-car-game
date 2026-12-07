@@ -1,11 +1,9 @@
-# Rebuilds the game on every push to main and publishes it as the "latest" release,
-# so the Releases page (and `Update Untitled Car Game.cmd`) always has the newest build.
+# FROZEN at v2.3 (2026-12-07): the game moved to https://untitled-car-game.pages.dev and new versions ship there
+# (deploy-cloudflare.ps1). This only runs if started by hand from the Actions tab; pushes no longer republish the release.
 # Title and notes come from RELEASE_NOTES.md: its first line ("# ...") is the title, the rest is the notes.
 # The download is named Untitled-Car-Game.html (GitHub would turn spaces into dots).
 name: build-release
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write

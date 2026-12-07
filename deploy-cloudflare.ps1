@@ -12,6 +12,9 @@ if (Test-Path $site) { Remove-Item -Recurse -Force $site }
 New-Item -ItemType Directory $site | Out-Null
 Copy-Item "dist\Untitled Car Game.html" (Join-Path $site "index.html")
 Copy-Item "dist\version.json" (Join-Path $site "version.json")
-# create the Pages project the first time (harmless if it already exists)
-npx --yes wrangler pages project create $Project --production-branch main 2>$null
-npx --yes wrangler pages deploy $site --project-name $Project --branch main --commit-dirty=true
+$ErrorActionPreference = "Continue" # wrangler writes progress to stderr; Windows PowerShell would treat that as fatal
+# create the Pages project the first time (fails harmlessly once it exists)
+cmd /c "npx.cmd --yes wrangler pages project create $Project --production-branch main >nul 2>&1"
+npx.cmd --yes wrangler pages deploy $site --project-name $Project --branch main --commit-dirty=true
+if ($LASTEXITCODE -ne 0) { Write-Host "Deploy failed - if it says you're not logged in, run: npx.cmd wrangler login" -ForegroundColor Red; exit 1 }
+Write-Host "Live at https://$Project.pages.dev" -ForegroundColor Green
