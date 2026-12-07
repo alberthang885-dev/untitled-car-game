@@ -9,13 +9,18 @@ G.Police = (() => {
   // The level never drops back by itself: escaping only ends the current wave of pursuit.
   const P = { units: [], level: 0, crimePts: 0, immuneT: 0, calm: false, coolT: 0, bustT: 0, seen: false };
   const C = G.City;
-  P.need = n => n <= 0 ? 0 : n * (n + 4);
+  // the first levels come quickly, even without running anyone over (2, 6, 12, 22 points); from level 5 the old curve
+  P.need = n => n <= 0 ? 0 : n * (n + 4) * (n <= 4 ? [0, 0.4, 0.5, 0.57, 0.69][n] : 1);
+  // late in a chase everything hurts more: weapons and crashes scale with the wanted level
+  P.dmgMul = () => P.level <= 3 ? 1 : 1 + (P.level - 3) * 0.25; // wanted 6: x1.75, 10: x2.75, 15: x4
+  P.crashMul = () => 1 + Math.max(0, P.level - 5) * 0.08;       // wanted 10: x1.4, 15: x1.8
   P.wanted = () => P.level;
   P.crime = function (pts) {
     if (G.Game.state !== 'play' || !(pts > 0) || (G.Tutorial && G.Tutorial.active)) return;
+    if (P.level < 4 && pts < 3) pts *= 1.8; // early on, reckless driving alone gets you noticed
     const cap = P.immuneT > 0 ? P.need(P.level + 1) - 0.01 : Infinity;
     P.crimePts = Math.min(cap, P.crimePts + pts);
-    if (P.crimePts >= P.need(P.level + 1)) { P.level++; P.crimePts = P.need(P.level); P.immuneT = 10; P.coolT = 0; P.calm = false; G.events.emit('wanted', { level: P.level }); }
+    if (P.crimePts >= P.need(P.level + 1)) { P.level++; P.crimePts = P.need(P.level); P.immuneT = P.level < 4 ? 4 : 10; P.coolT = 0; P.calm = false; G.events.emit('wanted', { level: P.level }); }
     if (pts >= 0.5) P.calm = false; // a real crime brings a new wave; trickle offences (speeding) do not
   };
   P.addHeat = h => P.crime(h * 5);

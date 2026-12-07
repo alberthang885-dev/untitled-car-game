@@ -270,6 +270,17 @@ G.UI = (() => {
       ['Master volume', '', slider(0, 1, 0.05, 'volume', pct)],
       ['Show FPS', '', onoff('showFps')],
     ]) { row(label, help, c); ctrls.push(c); }
+    { // promo codes
+      const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
+      const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'ENTER CODE'; inp.maxLength = 24; inp.spellcheck = false;
+      inp.style.cssText = 'width:150px;padding:8px 10px;background:#0b0d12;border:2px solid #2c303a;border-radius:7px;color:#f2efe6;font:700 13px var(--hfont),sans-serif;letter-spacing:.12em;text-transform:uppercase';
+      const go = document.createElement('button'); go.className = 'btn small'; go.textContent = 'Redeem';
+      const msg = document.createElement('div'); msg.style.cssText = 'width:100%;text-align:right;font-size:12px;min-height:15px';
+      const redeem = () => { const r = G.Promo.redeem(inp.value); msg.textContent = r.msg; msg.style.color = r.ok ? '#5cffab' : '#ff8a8a'; G.Audio.ui(r.ok ? 'ok' : 'back'); if (r.ok) inp.value = ''; };
+      go.addEventListener('click', redeem); inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') redeem(); });
+      w.append(inp, go, msg);
+      row('Promo code', 'Got a code? Type it here for a reward. Each code works once.', w);
+    }
     { // reset progress: two clicks, the second within 4 s
       const rb = document.createElement('button'); rb.className = 'btn small'; rb.textContent = 'Reset progress'; let armT = 0, tm = 0;
       rb.addEventListener('click', () => {

@@ -133,7 +133,8 @@ G.Damage = (() => {
         }
       });
       this.pull = (this.bent[0] - this.bent[1]) * 0.6 + (this.missing[0] ? 0.25 : 0) - (this.missing[1] ? 0.25 : 0);
-      this.health = Math.max(0, this.health - (G.time < (this.graceT || 0) ? 0 : e * 0.0075 / this.dur)); // 2 s of grace after a Second Life
+      const late = G.Player && this === G.Player.dmg && G.Police && G.Police.crashMul ? G.Police.crashMul() : 1; // crashes hurt more late in a chase
+      this.health = Math.max(0, this.health - (G.time < (this.graceT || 0) ? 0 : e * 0.0075 / this.dur * late)); // 2 s of grace after a Second Life
       if (e > 6) { G.Audio && G.Audio.crunch(Math.min(1, e / 30)); }
       if (this.health <= 0 && !this.burning && !this.tryRevive()) { this.burning = true; this.burnT = 4; }
       G.events.emit('damage', { model: this, energy: e, health: this.health });
@@ -195,6 +196,13 @@ G.Damage = (() => {
       D.spawn(w.pivot, v, new THREE.Vector3(), { radius: this.v.def.body.wheelR, wheel: true });
       G.Audio && G.Audio.pop(); G.Audio && G.Audio.clank();
       G.events.emit('wheelLost', { model: this, i });
+    }
+    // straight health loss (weapons): respects the Second Life grace and can wreck you
+    hurt(amount) {
+      if (this.wrecked || !(amount > 0) || G.time < (this.graceT || 0)) return;
+      this.health = Math.max(0, this.health - amount);
+      G.events.emit('damage', { model: this, energy: amount * 100, health: this.health });
+      if (this.health <= 0 && !this.burning && !this.tryRevive()) { this.burning = true; this.burnT = 4; }
     }
     // SECOND LIFE charm (set by G.Player.setCar): once per run a would-be wreck restores the car instead
     tryRevive() {

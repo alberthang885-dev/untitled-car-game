@@ -84,6 +84,9 @@ G.Threats = (() => {
     // alien weapons actually hurt (they used to land under the damage threshold and did nothing)
     const en = e.kind === 'orbital' ? 7 + 7 * k : e.kind === 'well' ? 7 : e.kind === 'plasma' ? 5.5 + 3 * k : 2.5 + 4 * k;
     vc.dmgModel && vc.dmgModel.hit(new THREE.Vector3(e.x, vc.pos.y + 0.3, e.z).lerp(vc.pos, 0.8), new THREE.Vector3(dx / d, 0.4, dz / d).normalize(), en * (free ? 1 : 0.4));
+    // and a real bite out of your health, bigger the higher your wanted level (an orbital hit at wanted 12 takes ~40%)
+    const base = { orbital: 0.12, well: 0.08, shell: 0.06, plasma: 0.05, rocket: 0.04 }[e.kind] || 0.04;
+    vc.dmgModel && vc.dmgModel.hurt && vc.dmgModel.hurt(base * (0.35 + 0.65 * k) * (G.Police.dmgMul ? G.Police.dmgMul() : 1) * (free ? 1 : 0.5));
     return true;
   };
 
