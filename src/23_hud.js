@@ -252,7 +252,7 @@ G.HUD = (() => {
     army:   { hel: ['#5d6e34', '#46542a', '#2e381b'], uni: ['#617140', '#4a5730', '#323c20'], visor: null, badge: '#e8c84a', eye: '#1a1c20', skin: ['#e2ae84', '#c48f66', '#9c6c4a'], phone: '#2a2d33', light: '#7dff9a' },
     cop:    { hel: ['#2a3c62', '#1d2b48', '#111a2e'], uni: ['#2c4070', '#203054', '#142038'], visor: null, badge: '#ffd24a', eye: '#1a1c20', skin: ['#d9a37a', '#b8835c', '#8f6040'], phone: '#1a1d24', light: '#7ab8ff', cap: true },
     alien:  { hel: ['#86e070', '#62bd52', '#3e8a34'], uni: ['#b8c0c8', '#8a929a', '#5c636a'], visor: null, alien: true, badge: '#3dff8a', eye: '#0a0c0a', skin: ['#86e070', '#62bd52', '#3e8a34'], phone: '#20262a', light: '#3dff8a' },
-    nubthong: { hel: ['#8c5d38', '#72492a', '#56361e'], uni: ['#26345e', '#1b2747', '#121a33'], visor: null, hair: true, glasses: true, slim: true, badge: '#f2f2f2', eye: '#1a1c20', skin: ['#dcaa80', '#c48f66', '#a3714c'], phone: '#1a1d24', light: '#ffd166' },
+    nubthong: { hel: ['#4a2614', '#361a0e', '#1f0e07'], hairHi: ['#7a4222', '#9a5430'], uni: ['#1e2a40', '#151e30', '#0d1320'], visor: null, hair: true, glasses: true, frame: '#cbb9a4', stache: '#6e4030', lip: '#a2553e', polo: true, slim: true, badge: '#f2f2f2', eye: '#24140c', skin: ['#d0925f', '#b5744a', '#8d5434'], phone: '#1a1d24', light: '#ffd166' }, // matched to his photo: reddish-brown curls, warm tan skin, thin round wire glasses, navy polo
     purple: { hel: ['#3a2350', '#26163a', '#150b22'], uni: ['#2a1a3c', '#1d1129', '#110a18'], visor: ['#ff4ad8', '#c21aa8', '#ffd0f4'], badge: '#4af0ff', eye: '#ff4ad8', skin: ['#cf9c78', '#ad7c5a', '#865c40'], phone: '#0e0a14', light: '#ff4ad8' },
   };
   function drawOp(cv, open, who, t = 0) {
@@ -260,7 +260,7 @@ G.HUD = (() => {
     const r = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
     const bob = Math.round(Math.sin(t * 0.9) * 0.6 + (open ? 0.4 : 0)), blink = (t % 38) < 2;
     // shoulders + uniform (3 tones), collar, chest patch, shoulder patches
-    const U = P.uni; if (P.slim) { r(4, 26, 24, 9, U[1]); r(5, 25, 22, 2, U[0]); r(13, 25, 6, 4, U[0]); r(15, 25, 2, 3, '#f2f2f2'); r(16, 28, 1, 2, '#f2f2f2'); } else { r(1, 26, 30, 9, U[1]); r(3, 25, 26, 2, U[0]); r(1, 28, 3, 7, U[2]); r(28, 28, 3, 7, U[2]); r(4, 26, 5, 3, U[0]); r(23, 26, 5, 3, U[0]);
+    const U = P.uni; if (P.slim) { r(4, 26, 24, 9, U[1]); r(5, 25, 22, 2, U[0]); r(13, 25, 6, 4, U[0]); if (P.polo) { r(12, 25, 3, 2, U[2]); r(17, 25, 3, 2, U[2]); r(15, 26, 2, 3, P.skin[1]); r(15, 28, 2, 1, U[2]); } else { r(15, 25, 2, 3, '#f2f2f2'); r(16, 28, 1, 2, '#f2f2f2'); } } else { r(1, 26, 30, 9, U[1]); r(3, 25, 26, 2, U[0]); r(1, 28, 3, 7, U[2]); r(28, 28, 3, 7, U[2]); r(4, 26, 5, 3, U[0]); r(23, 26, 5, 3, U[0]);
     r(12, 25, 8, 3, U[2]); r(13, 25, 6, 1, P.skin[2]); // collar + neck shadow
     r(5, 29, 3, 3, P.badge); r(6, 30, 1, 1, U[2]); r(22, 30, 5, 2, U[2]); r(23, 30, 3, 1, P.light); } // badge + name tag light (polo for the slim look)
     // neck + head (bobs)
@@ -270,10 +270,12 @@ G.HUD = (() => {
     r(8, y0 + 11, 1, 4, S[1]); r(23, y0 + 11, 1, 4, S[2]); // ears
     // helmet / cap with rim shadow and insignia
     const Hc = P.hel;
-    if (P.hair) { // loose brown curls: a big uneven mop over the top, down past the ears
-      const Hh2 = P.hel; r(8, y0 + 1, 16, 6, Hh2[0]); r(7, y0 + 3, 2, 9, Hh2[0]); r(23, y0 + 3, 2, 9, Hh2[0]);
-      for (const [x, y] of [[7, 0], [10, -1], [13, 0], [16, -1], [19, 0], [22, 1], [6, 2], [24, 3], [6, 6], [25, 7], [7, 10], [24, 11], [9, 5], [21, 5]]) r(x, y0 + y, 3, 3, Hh2[(x + y) % 2]);
-      for (const [x, y] of [[9, 1], [14, 1], [18, 2], [11, 3], [20, 3], [8, 7]]) r(x, y0 + y, 1, 1, Hh2[2]);
+    if (P.hair) { // big loose reddish-brown curls: a full mop, a fringe down to the glasses, sides past the ears
+      const Hh2 = P.hel, Hi = P.hairHi || [Hh2[0], Hh2[0]]; r(7, y0, 18, 7, Hh2[0]); r(5, y0 + 2, 4, 12, Hh2[1]); r(23, y0 + 2, 4, 12, Hh2[1]); r(6, y0 + 12, 3, 3, Hh2[2]); r(24, y0 + 12, 3, 3, Hh2[2]);
+      for (const [x, y] of [[6, -1], [9, -2], [12, -1], [15, -2], [18, -1], [21, -2], [24, 0], [4, 2], [26, 3], [4, 6], [26, 7], [5, 10], [25, 10], [8, 1], [20, 2]]) r(x, y0 + y, 3, 3, Hh2[(x + y) & 1]);
+      for (const [x, y] of [[9, 6], [12, 7], [15, 6], [18, 7], [20, 6], [8, 7]]) { r(x, y0 + y, 3, 2, Hh2[0]); r(x + 1, y0 + y + 2, 1, 1, Hh2[1]); } // fringe
+      for (const [x, y] of [[10, 0], [14, -1], [19, 0], [8, 3], [22, 4], [12, 3], [17, 2], [25, 6], [6, 5]]) { r(x, y0 + y, 2, 1, Hi[0]); r(x + 1, y0 + y - 1, 1, 1, Hi[1]); } // sunlit curl tips
+      for (const [x, y] of [[9, 2], [13, 4], [18, 4], [21, 3], [7, 9], [24, 8], [11, 6], [16, 5]]) r(x, y0 + y, 1, 1, Hh2[2]);
     } else if (P.alien) { r(8, y0 + 1, 16, 9, S[0]); r(10, y0 - 1, 12, 2, S[0]); r(19, y0 + 1, 5, 9, S[1]); r(10, y0, 3, 1, '#ffffff33'); }
     else if (P.cap) { r(8, y0 + 2, 16, 6, Hc[0]); r(9, y0 + 1, 14, 1, Hc[0]); r(7, y0 + 7, 19, 2, Hc[2]); r(8, y0 + 3, 16, 1, Hc[1]); r(14, y0 + 3, 4, 3, P.badge); r(15, y0 + 4, 2, 1, Hc[1]); }
     else { r(8, y0 + 1, 16, 8, Hc[0]); r(10, y0, 12, 1, Hc[0]); r(7, y0 + 3, 1, 6, Hc[1]); r(24, y0 + 3, 1, 6, Hc[2]); r(19, y0 + 1, 5, 7, Hc[1]); r(7, y0 + 8, 18, 2, Hc[2]); r(10, y0 + 2, 3, 1, '#ffffff22'); r(13, y0 + 3, 3, 3, P.badge); r(14, y0 + 4, 1, 1, Hc[2]); }
@@ -281,16 +283,18 @@ G.HUD = (() => {
     if (P.alien) { r(9, y0 + 10, 5, 3, P.eye); r(18, y0 + 10, 5, 3, P.eye); r(10, y0 + 13, 3, 1, P.eye); r(19, y0 + 13, 3, 1, P.eye); r(10, y0 + 10, 1, 1, '#ffffff'); r(19, y0 + 10, 1, 1, '#ffffff'); }
     else if (P.visor) { r(9, y0 + 10, 14, 4, P.visor[1]); r(10, y0 + 11, 12, 2, P.visor[0]); r(11, y0 + 11, 3, 1, P.visor[2]); if (blink) r(10, y0 + 12, 12, 1, P.visor[1]); }
     else {
-      r(10, y0 + 10, 4, 1, Hc[2]); r(18, y0 + 10, 4, 1, Hc[2]); // brows (angled: shouting)
-      r(11, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[2]); r(18, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[2]);
+      if (!P.hair) { r(10, y0 + 10, 4, 1, Hc[2]); r(18, y0 + 10, 4, 1, Hc[2]); } // brows (angled: shouting)
+      r(11, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[P.hair ? 1 : 2]); r(18, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[P.hair ? 1 : 2]);
       if (blink) { r(11, y0 + 12, 3, 1, S[2]); r(18, y0 + 12, 3, 1, S[2]); }
       else { r(11, y0 + 11, 3, 2, '#f4f0e8'); r(18, y0 + 11, 3, 2, '#f4f0e8'); r(12, y0 + 11, 2, 2, P.eye); r(19, y0 + 11, 2, 2, P.eye); }
     }
-    if (P.glasses) { const fr = '#2a2420'; for (const x of [10, 17]) { r(x, y0 + 10, 5, 1, fr); r(x, y0 + 14, 5, 1, fr); r(x - 1, y0 + 11, 1, 3, fr); r(x + 5, y0 + 11, 1, 3, fr); r(x, y0 + 11, 1, 1, '#ffffff55'); } r(15, y0 + 11, 2, 1, fr); } // round glasses
+    if (P.glasses) { const fr = P.frame || '#2a2420'; for (const x of [10, 17]) { r(x, y0 + 10, 5, 1, fr); r(x, y0 + 14, 5, 1, fr); r(x - 1, y0 + 11, 1, 3, fr); r(x + 5, y0 + 11, 1, 3, fr); r(x, y0 + 11, 1, 1, '#ffffff55'); } r(15, y0 + 11, 2, 1, fr); r(8, y0 + 11, 1, 1, fr); r(23, y0 + 11, 1, 1, fr); } // round glasses + arms to the ears
     if (!P.alien) { r(15, y0 + 13, 2, 3, S[1]); r(16, y0 + 15, 1, 1, S[2]); } // nose
     // mouth: shouting open / closed
-    if (open) { r(13, y0 + 16, 6, 3, '#3a0e12'); r(14, y0 + 16, 4, 1, '#f4f0e8'); r(14, y0 + 18, 4, 1, '#b83040'); }
-    else { r(13, y0 + 17, 6, 1, S[2]); }
+    if (open && P.stache) { r(14, y0 + 16, 4, 2, '#4a1a14'); r(14, y0 + 17, 4, 1, P.lip); } // calm talker
+    else if (open) { r(13, y0 + 16, 6, 3, '#3a0e12'); r(14, y0 + 16, 4, 1, '#f4f0e8'); r(14, y0 + 18, 4, 1, '#b83040'); }
+    else { r(13, y0 + 17, 6, 1, P.lip || S[2]); }
+    if (P.stache) { r(13, y0 + 15, 2, 1, P.stache); r(17, y0 + 15, 2, 1, P.stache); } // faint moustache
     // headset: band, ear cup, boom mic to the mouth
     if (!P.hair) { r(7, y0 + 9, 2, 6, '#22252b'); r(6, y0 + 10, 2, 4, '#33373f'); r(8, y0 + 14, 1, 1, '#33373f');
     r(8, y0 + 15, 1, 2, '#22252b'); r(9, y0 + 17, 3, 1, '#22252b'); r(11, y0 + 16, 2, 2, '#44484f'); r(12, y0 + 16, 1, 1, P.light); }

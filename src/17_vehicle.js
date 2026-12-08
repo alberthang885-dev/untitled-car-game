@@ -79,7 +79,7 @@ G.VehicleController = class VehicleController {
     let h = this.heading;
     const fx = Math.sin(h), fz = Math.cos(h), rx = -Math.cos(h), rz = Math.sin(h);
     let vF = this.vel.x * fx + this.vel.z * fz, vR = this.vel.x * rx + this.vel.z * rz;
-    const surfGrip = { grass: 0.72, dirt: 0.8, sand: 0.66, wood: 0.95 }[this.surface] || 1;
+    const surfGrip = { grass: 0.72, dirt: 0.8, sand: 0.66, wood: 0.95, snow: 0.8, ice: 0.42 }[this.surface] || 1;
     const offroad = s.offroad ? 0.15 : 0;
     const gripMul = Math.min(1, surfGrip + (surfGrip < 1 ? offroad : 0));
     const prevVF = vF;
@@ -568,7 +568,7 @@ G.Player = (() => {
     if (P.enabled && !P.dmg.wrecked) {
       vc.input.throttle = inp.throttle; vc.input.brake = inp.brake; vc.input.steer = inp.steer; vc.input.handbrake = inp.handbrake;
       vc.input.nitro = inp.nitro; vc.input.airRoll = inp.airRoll;
-    } else { vc.input.throttle = 0; vc.input.brake = 0.3; vc.input.steer = 0; vc.input.handbrake = 0; vc.input.nitro = 0; }
+    } else { const fwd = vc.vel.x * Math.sin(vc.heading) + vc.vel.z * Math.cos(vc.heading); vc.input.throttle = 0; vc.input.brake = fwd > 1 ? 0.3 : 0; vc.input.steer = 0; vc.input.handbrake = fwd > 1 ? 0 : 1; vc.input.nitro = 0; } // locked (countdowns, menus): slow down, but never creep into reverse
     if (G.AntiGrav.step(dt)) return; // Zone: Purple gravity shift
     P.balloonStep(dt);
     vc.step(dt);

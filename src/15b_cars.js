@@ -66,8 +66,8 @@
 
   G.RARITY = [
     { id: 'common', name: 'Common', color: '#9fb2c6', max: 12000 }, // v2.6: Uncommon is gone; its cheaper half became Common, the rest Rare
-    { id: 'rare', name: 'Rare', color: '#8c5cff', max: 30000 },
-    { id: 'epic', name: 'Epic', color: '#ff4fd8', max: 50000 },
+    { id: 'rare', name: 'Rare', color: '#3d8bff', max: 30000 },
+    { id: 'epic', name: 'Epic', color: '#a24dff', max: 50000 },
     { id: 'legendary', name: 'Legendary', color: '#ffb020', max: Infinity },
   ];
   G.rarityOf = def => G.RARITY.find(r => (def.price || 0) < r.max);

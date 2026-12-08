@@ -80,8 +80,8 @@ G.Props = (() => {
       r: 0.15, mass: 20, h: 0.9, knock: true,
       build: () => [{ geo: geo(g => { g.color('#2b2f35'); g.cyl(0, 0, 0, 0.11, 0.85, 8, true, 0.09); g.color('#e8c020'); g.cyl(0, 0.62, 0, 0.1, 0.08, 8, true); }), mat: M_.flat }],
     });
-    P.define('shelter', {
-      r: 0, static: true, h: 2.6,
+    P.define('shelter', { // knockable like everything else on the pavement (heavy: it slows you down)
+      r: 1.3, mass: 260, h: 2.6, knock: true,
       build: () => [
         { geo: geo(g => { g.color('#30353c'); for (const x of [-2, 2]) for (const z of [-0.7, 0.7]) g.beam([x, 0, z], [x, 2.5, z], 0.1); g.color('#cfd6de'); g.cube(0, 2.55, 0, 4.4, 0.12, 1.8); g.color('#2a2d31'); g.cube(0, 0.45, -0.5, 3.4, 0.08, 0.4); }), mat: M_.flatMetal },
         { geo: geo(g => { g.color('#9fb8c8'); g.cube(0, 1.35, -0.72, 3.9, 2.0, 0.04); }), mat: M_.glass },
@@ -98,7 +98,7 @@ G.Props = (() => {
     if (!T.static) {
       const k = Math.floor(x / P.CELL) + ',' + Math.floor(z / P.CELL);
       let a = P.grid.get(k); if (!a) P.grid.set(k, (a = [])); a.push(p);
-    } else if (type === 'shelter') G.World.add({ kind: 'box', cx: x, cz: z, hx: 2.2, hz: 0.9, rot, y0: 0, y1: 2.7, surf: 'metal' });
+    }
     if (T.pool) {
       const c = Math.cos(rot), s = Math.sin(rot), [ox, , oz, sz] = T.pool;
       p.pool = P.poolsSrc.length; P.poolsSrc.push([x + ox * c + oz * s, y + 0.03, z - ox * s + oz * c, sz]);
@@ -281,7 +281,6 @@ G.Props = (() => {
     const place = (type, x, z, rot) => {
       const T = P.types[type]; if (!T) return;
       const p = { type: T, x, z, y: G.World.groundHeight(x, z, 1, 0.6), rot, alive: true, i: -1, idx: -1, pool: -1, stream: true };
-      if (type === 'shelter') G.World.add({ kind: 'box', cx: x, cz: z, hx: 2.2, hz: 0.9, rot, y0: 0, y1: 2.7, surf: 'metal' });
       props.push(p);
     };
     blockFurniture(b, rng, place);
@@ -289,8 +288,7 @@ G.Props = (() => {
     for (const e of edges) {
       if (e.b.island) continue;
       const po = C.HR + 1.3, px = e.b.x - e.ux * po + e.rx * po, pz = e.b.z - e.uz * po + e.rz * po;
-      poles.push({ x: px, z: pz, rot: Math.atan2(e.ux, e.uz), node: e.b, axis: e.axis, slot: -1 });
-      G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true });
+      poles.push({ x: px, z: pz, rot: Math.atan2(e.ux, e.uz), node: e.b, axis: e.axis, slot: -1, solid: G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true }) });
     }
     b.sp = { props, poles, on: false };
   };
@@ -304,11 +302,15 @@ G.Props = (() => {
       if (!T.static) { const k = Math.floor(p.x / P.CELL) + ',' + Math.floor(p.z / P.CELL); let a = P.grid.get(k); if (!a) P.grid.set(k, (a = [])); a.push(p); }
     }
     for (const p of sp.poles) {
+      if (p.brk && p.brk.dead) continue; // smashed earlier on this visit: stays down
       const i = slotAlloc(SP.sig.pool); if (i < 0) continue; p.slot = i;
       Q.setFromAxisAngle(V.set(0, 1, 0), p.rot); S.setScalar(1); Mm.compose(V.set(p.x, C.CURB, p.z), Q, S); SP.sig.pm.setMatrixAt(i, Mm); SP.sig.pm.instanceMatrix.needsUpdate = true;
       const c = Math.cos(p.rot), s = Math.sin(p.rot);
       for (let k = 0; k < 3; k++) { Mm.makeTranslation(p.x + 6.5 * c - 0.24 * s, C.CURB + 6.6 - k * 0.45, p.z - 6.5 * s - 0.24 * c); SP.sig.lm.setMatrixAt(i * 3 + k, Mm); }
       SP.sig.lm.instanceMatrix.needsUpdate = true; SP.sig.on.add(p);
+      const lms = []; for (let k = 0; k < 3; k++) { const mk = new THREE.Matrix4(); SP.sig.lm.getMatrixAt(i * 3 + k, mk); lms.push(mk); }
+      p.brk = { kind: 'signal', x: p.x, y: C.CURB, z: p.z, rot: p.rot, scale: 1, r: 0.45, solid: p.solid, ims: [SP.sig.pm], idx: i, m: (() => { const mk = new THREE.Matrix4(); SP.sig.pm.getMatrixAt(i, mk); return mk; })(), solids: b.solids, lamps: SP.sig.lm, lms, li: i * 3, parts: [{ geo: sigGeo(), mat: G.Materials.flatMetal }], tid: 'signal', owner: p };
+      addBreak(p.brk);
     }
     SP.sig.lm.count = SP.sig.pm.count * 3; sigTimer = 0;
   }
@@ -319,6 +321,7 @@ G.Props = (() => {
       if (p.pool >= 0) { slotFree(SP.pool, p.pool); p.pool = -1; p.poolMesh = null; }
       if (!p.type.static) { const a = P.grid.get(Math.floor(p.x / P.CELL) + ',' + Math.floor(p.z / P.CELL)), i = a ? a.indexOf(p) : -1; if (i >= 0) a.splice(i, 1); }
     }
+    for (const p of sp.poles) if (p.brk) { const dead = p.brk.dead; P.dropBreaks([p.brk]); if (!dead) p.brk = null; }
     for (const p of sp.poles) if (p.slot >= 0) { SP.sig.on.delete(p); slotFree(SP.sig.pool, p.slot); for (let k = 0; k < 3; k++) SP.sig.lm.setMatrixAt(p.slot * 3 + k, ZERO); SP.sig.lm.instanceMatrix.needsUpdate = true; p.slot = -1; }
     if (!SP.sig.pool.used) SP.sig.lm.count = 0; else SP.sig.lm.count = SP.sig.pm.count * 3;
   }
@@ -372,7 +375,10 @@ G.Props = (() => {
   // ------------------------------------------------------------ breakables (street trees, signal poles)
   // Solid until hit fast enough; then the solid is pulled, the instance hidden, and a debris copy topples over.
   P.breaks = new Map();
-  function addBreak(b) { b.dead = false; const k = Math.floor(b.x / P.CELL) + ',' + Math.floor(b.z / P.CELL); let a = P.breaks.get(k); if (!a) P.breaks.set(k, (a = [])); a.push(b); }
+  P.addBreak = b => addBreak(b);
+  // forget breakables whose meshes are going away (streamed blocks unloading / switching off)
+  P.dropBreaks = function (list) { for (const o of list) { o.gone = true; const a = P.breaks.get(Math.floor(o.x / P.CELL) + ',' + Math.floor(o.z / P.CELL)), i = a ? a.indexOf(o) : -1; if (i >= 0) a.splice(i, 1); } };
+  function addBreak(b) { b.dead = false; b.gone = false; const k = Math.floor(b.x / P.CELL) + ',' + Math.floor(b.z / P.CELL); let a = P.breaks.get(k); if (!a) P.breaks.set(k, (a = [])); a.push(b); }
   function showBreak(b, on) {
     for (const im of b.ims) { im.setMatrixAt(b.idx, on ? b.m : ZERO); im.instanceMatrix.needsUpdate = true; }
     if (b.lamps) { for (let k = 0; k < 3; k++) b.lamps.setMatrixAt(b.li + k, on ? b.lms[k] : ZERO); b.lamps.instanceMatrix.needsUpdate = true; }
@@ -400,7 +406,7 @@ G.Props = (() => {
     o.dead = true; showBreak(o, false); G.World.removeMany([o.solid]);
     const sp = Math.hypot(vx, vz) || 1;
     const fake = { type: { id: o.tid, parts: o.parts }, x: o.x, y: o.y, z: o.z, rot: o.rot, alive: false,
-      restore() { o.dead = false; showBreak(o, true); o.solid = G.World.add(o.solid); } };
+      restore() { if (o.gone) return; o.dead = false; showBreak(o, true); o.solid = G.World.add(o.solid); if (o.solids) o.solids.push(o.solid); } };
     const d = spawnDebris(fake);
     if (d) {
       if (o.kind === 'tree') d.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(o.m));

@@ -234,7 +234,7 @@ G.UI = (() => {
       } else {
         c.innerHTML = '<span class="diff ' + m.diff.toLowerCase() + '">' + m.diff + '</span><b>' + m.name.toUpperCase() + '</b>' + (m.sub ? '<i>' + m.sub.toUpperCase() + '</i>' : '') + (done[m.id] ? '<i class="done">✓ COMPLETED</i>' : '<i>COMPLETE AT WANTED ' + m.done + '</i>') + (G.MAP === m.id ? '<em>CURRENT</em>' : '');
       }
-      if (open && m.id === 'nswitch') { const n = ['kart', 'ball', 'sumo', 'coin'].filter(G.NSwitch.beaten).length; c.innerHTML = '<span class="diff hard">BOSS</span><b>NUBTHONG&#39;S SWITCH</b><i>4 GAMES · BEAT THEM ALL FOR HIS CAR</i><i class="done">' + n + ' / 4 BEATEN</i>'; }
+      if (open && m.id === 'nswitch') { const NG = G.NSwitch.GAMES.length, n = G.NSwitch.GAMES.map(x => x.id).filter(G.NSwitch.beaten).length; c.innerHTML = '<span class="diff hard">BOSS</span><b>NUBTHONG&#39;S SWITCH</b><i>' + NG + ' GAMES · BEAT THEM ALL FOR HIS CAR</i><i class="done">' + n + ' / ' + NG + ' BEATEN</i>'; }
       c.addEventListener('click', () => {
         if (ticket) {
           if (money() < 100000) { G.Audio.ui('back'); c.querySelector('.price').textContent = 'NEED $100,000'; return; }
@@ -421,8 +421,8 @@ G.UI = (() => {
     // ---- my cars
     function drawMine() {
       const rk = u => G.RARITY.findIndex(r => r.id === ((P.cars[u] && P.cars[u].rarity) || G.rarityOf(G.Save.defOf(u)).id));
-      const ids = P.owned.slice(); if (sortBy === 'rarity') ids.sort((a, b) => rk(b) - rk(a) || G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'value') ids.sort((a, b) => G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'name') ids.sort((a, b) => G.Save.defOf(a).name.localeCompare(G.Save.defOf(b).name)); if (sel >= ids.length) sel = 0;
-      if (ids.length > 3) { const sr = document.createElement('div'); sr.className = 'sortrow'; sr.innerHTML = 'SORT ' + ['recent', 'rarity', 'value', 'name'].map(k => `<button data-s="${k}" class="${k === sortBy ? 'on' : ''}">${k}</button>`).join(''); sr.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sortBy = b.dataset.s; sel = 0; G.Audio.ui('ok'); draw(); })); left.appendChild(sr); }
+      const ids = P.owned.slice(); if (sortBy === 'rarity') ids.sort((a, b) => rk(b) - rk(a) || G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'value') ids.sort((a, b) => G.Cases.value(b) - G.Cases.value(a)); else if (sortBy === 'id') ids.sort((a, b) => (G.carNum(G.Save.defOf(a)) || 1e9) - (G.carNum(G.Save.defOf(b)) || 1e9)); else if (sortBy === 'name') ids.sort((a, b) => G.Save.defOf(a).name.localeCompare(G.Save.defOf(b).name)); if (sel >= ids.length) sel = 0;
+      if (ids.length > 3) { const sr = document.createElement('div'); sr.className = 'sortrow'; sr.innerHTML = 'SORT ' + ['recent', 'rarity', 'value', 'name', 'id'].map(k => `<button data-s="${k}" class="${k === sortBy ? 'on' : ''}">${k}</button>`).join(''); sr.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sortBy = b.dataset.s; sel = 0; G.Audio.ui('ok'); draw(); })); left.appendChild(sr); }
       ids.forEach((uid, i) => {
         const def = G.Save.defOf(uid), cfg = G.Save.carConfig(uid); if (!def) return;
         const it = document.createElement('div'); it.className = 'carItem' + (i === sel ? ' on' : '');
@@ -433,7 +433,7 @@ G.UI = (() => {
       });
       const uid = ids[sel], def = G.Save.defOf(uid), cfg = G.Save.carConfig(uid);
       right.innerHTML = `<div class="maker">${def.maker} · ${def.cls}</div><h3>${def.name}</h3>
-        <div class="desc">${cfg.sheet ? `<b style="color:${G.Cases.gradeOf(cfg.sheet).color}">${G.Cases.gradeOf(cfg.sheet).name}</b> · ${cfg.sheet.name}` : 'Factory paint'}${def.event ? ' · EVENT EXCLUSIVE' : ''}</div>${stats(def, cfg)}
+        <div class="desc">${cfg.sheet ? `<b style="color:${G.Cases.gradeOf(cfg.sheet).color}">${G.Cases.gradeOf(cfg.sheet).name}</b> · ${cfg.sheet.name}` : 'Factory paint'} · <b style="color:${G.rarityOf(def).color}">${G.rarityOf(def).name.toUpperCase()}</b>${def.event ? ' · EVENT EXCLUSIVE' : ''}</div>${stats(def, cfg)}
         <div class="tabs"><button data-t="perf">Performance</button><button data-t="style">Style</button><button data-t="paint">Paint</button></div><div class="mods"></div>`;
       right.querySelectorAll('.tabs button').forEach(b => { U.pixify(b, 2); b.classList.toggle('on', b.dataset.t === modTab); b.addEventListener('click', () => { modTab = b.dataset.t; G.Audio.ui('ok'); draw(); }); });
       const box = right.querySelector('.mods');

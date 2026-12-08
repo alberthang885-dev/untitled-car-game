@@ -84,7 +84,7 @@
 
   // MYTHIC sits above Legendary (only def.rarity === 'mythic' cars, only from Exotic and Mythic cases);
   // UNIQUE is outside the ladder (can't be sold): never in cases, only given out (the Lil' Red Buggy, the Swanmobile)
-  G.RARITY.push({ id: 'mythic', name: 'Mythic', color: '#ff2a2a', max: -Infinity }, { id: 'unique', name: 'Unique', color: '#3ef0ff', max: -Infinity });
+  G.RARITY.push({ id: 'mythic', name: 'Mythic', color: '#ff2a2a', max: -Infinity }, { id: 'unique', name: 'Unique', color: '#ff5fc8', max: -Infinity });
   const byPrice = G.rarityOf;
   // collection numbers: every collectible car gets a fixed #1, #2... in the order it was added to the game
   let nums = null;

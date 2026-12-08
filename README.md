@@ -6,8 +6,58 @@ Download the file, then double-click it to play. It runs in your browser and nee
 
 ---
 
-## Patch notes (v2.6.1)
+## Patch notes (v2.6.2)
 
+### Frostbite, Midnight and Dust Bowl rebuilt
+They're no longer Lakeside with different weather. Each map now has its own ground and buildings.
+- **Frostbite:** a snowy mountain village.
+  - Snow drifts and big snow mounds to launch off.
+  - Frozen ponds with slippery ice.
+  - Chalets with snowy roofs you can land on.
+  - Churches with steeples, ski jumps, pine woods and snowmen.
+- **Midnight:** neon decks in the middle of every block.
+  - Drive up the ramps onto rooftop car parks.
+  - Jump the gap between the two decks.
+  - Glass towers rise out of the decks.
+- **Dust Bowl:** a desert ghost town.
+  - Rolling sand dunes.
+  - Red-rock mesas, some with a wooden ramp up to the top.
+  - A wild-west main street of wooden storefronts with porches.
+  - Adobe houses, water towers, windmills and cacti.
+
+### Smash the pavement
+- **Almost everything on the pavement breaks now.** Trees, traffic-light poles and bus shelters used to stop you dead in most of the city. Now you smash through them at speed.
+
+### Tougher cars
+- **Cars are tougher overall.** Crashing into walls, props and the ground now does much less damage, and it stays low even at high wanted levels.
+- **The police still hit hard late in a chase.** Rams and explosions start softer than before, but at wanted 15 and up they do as much damage as they used to.
+
+### Nubthong's Switch: ten games now
+- **Ten games instead of four.** You need to beat all ten to win Nubthong's Car. The six new ones:
+  - **Bomb Tag:** pass the bomb by touching him. Whoever holds it when the 30-second fuse runs out loses the round. Best of 3.
+  - **Hill Hold:** stay on top of the hill alone. First to 20 seconds wins.
+  - **Gate Dash:** race him through the same 10 gates, in order.
+  - **Bullseye:** hit the kicker ramp, land, and stop as close to the target as you can. Best of 3.
+  - **Crumble:** every tile you drive on drops away a moment later. The last car still standing wins the round, and after 20 seconds the floor starts falling by itself. Best of 3.
+  - **Wreck It:** ram him. Harder hits score more points, and the first to 100 wins.
+- **Bigger arenas and a harder Nubthong.** The race track, pitch, sumo ring and coin arena are all larger, and he drives better than before.
+- **You can't fall out of the arenas by accident any more.** Invisible walls box in every arena, and a glowing line marks the edge. The sumo ring and Crumble stay open, because falling off is how you lose.
+- **Fixed:** Nubthong's car stayed wrecked between games, so he sometimes couldn't drive at all.
+- **Fixed:** your car no longer rolls backwards during the countdown.
+
+### Meet Nubthong
+- **He looks like himself now.** His portrait has been redrawn: big reddish-brown curls, round wire glasses and a navy polo.
+- **Wanted 15** in Nubthong's Sanctuary: he invites you to his home, and Nubthong's Switch unlocks in Map Select.
+- **When you arrive at his home,** he tells you to reach **wanted 20** in his Sanctuary before you can play him.
+- **Wanted 20:** his games open.
+- If you had already unlocked his Switch, you can keep playing straight away.
+
+### Garage
+- **Rarity is shown next to the paint** on every car.
+- **New "ID" sort** puts your cars in car-number order.
+- **New rarity colours:** Rare is blue, Epic is purple and Unique is pink.
+
+## Earlier: v2.6.1
 ### M.O.O.N. remade
 - **It looks like a small planet now:** the ground curves away towards the horizon, so from up high you can see the edge of the world.
 - **Real craters:** bowls with raised rims, from 8 to 24 m across. Drive up a rim and launch across.

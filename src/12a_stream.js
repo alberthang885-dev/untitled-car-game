@@ -49,11 +49,14 @@ G.Stream = (() => {
     const es = [C.addEdge(a, b), C.addEdge(b, a)]; S.edgeKeys.set(k, es); return es;
   }
 
-  function trees(list) {
+  function trees(list, brk) {
     if (!list.length) return null;
     const g = new THREE.Group(), n = list.length;
     const tm = new THREE.InstancedMesh(trunkGeo, trunkMat, n), cm = new THREE.InstancedMesh(canopyGeo, canopyMat, n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    list.forEach((t, k) => { G.World.add({ kind: 'cyl', cx: t[0], cz: t[2], r: 0.35 * (t[3] || 1), y0: 0, y1: 6, surf: 'wood', noCamera: true }); v.set(t[0], t[1], t[2]); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * 1.7); sc.setScalar(t[3] || 1); m.compose(v, q, sc); tm.setMatrixAt(k, m); cm.setMatrixAt(k, m); });
+    list.forEach((t, k) => { const solid = G.World.add({ kind: 'cyl', cx: t[0], cz: t[2], r: 0.35 * (t[3] || 1), y0: 0, y1: 6, surf: 'wood', noCamera: true }); v.set(t[0], t[1], t[2]); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), k * 1.7); sc.setScalar(t[3] || 1); m.compose(v, q, sc); tm.setMatrixAt(k, m); cm.setMatrixAt(k, m);
+      // breakable like the core city's trees: smash through at speed
+      const o = { kind: 'tree', x: t[0], y: t[1], z: t[2], rot: 0, scale: t[3] || 1, r: 0.35 * (t[3] || 1) + 0.15, solid, ims: [tm, cm], idx: k, m: m.clone(), parts: [{ geo: trunkGeo, mat: trunkMat }, { geo: canopyGeo, mat: canopyMat }], tid: 'streamtree' };
+      brk.push(o); G.Props.addBreak(o); });
     tm.castShadow = cm.castShadow = true; tm.userData.shared = cm.userData.shared = true;
     g.add(tm, cm); return g;
   }
@@ -91,7 +94,7 @@ G.Stream = (() => {
       if (got.signs.length) grp.add(CB.signMesh(got.signs));
       if (got.billboards.length) grp.add(CB.billboardMesh(got.billboards));
       if (got.ramps.length) grp.add(CB.rampMesh(got.ramps, rampMat));
-      const tr = trees(got.trees); if (tr) grp.add(tr);   // (trees get collision cylinders here, so this must run inside the solid capture)
+      b.brk = []; const tr = trees(got.trees, b.brk); if (tr) grp.add(tr);   // (trees get collision cylinders here, so this must run inside the solid capture)
       if (got.beacons.length) { const bm = new THREE.InstancedMesh(beaconGeo, G.Materials.redBeacon, got.beacons.length), mm = new THREE.Matrix4(); got.beacons.forEach((p, i) => { mm.makeTranslation(p[0], p[1], p[2]); bm.setMatrixAt(i, mm); }); bm.userData.shared = true; grp.add(bm); }
       if (b.pond) { const w = new THREE.Mesh(new THREE.PlaneGeometry(b.pond.hx * 2, b.pond.hz * 2).rotateX(-Math.PI / 2), pondMat); w.position.set(b.cx, -0.45, b.cz); w.receiveShadow = true; grp.add(w); }
       S.scene.add(grp);
@@ -101,13 +104,13 @@ G.Stream = (() => {
       if (G.Peds.blocks) G.Peds.blocks.push(b);
       b.grp = grp;
     } finally { W.add = add0; Gd.capture = null; }
-    b.solids = solids;
+    b.solids = solids; for (const o of b.brk || []) o.solids = solids;
     S.blocks.set(key(bi, bj), b);
     return b;
   }
 
   function unload(b) {
-    G.Props.streamDrop(b);
+    G.Props.streamDrop(b); if (b.brk) G.Props.dropBreaks(b.brk);
     S.scene.remove(b.grp);
     b.grp.traverse(o => { if (o.isMesh && !o.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     G.World.removeMany(b.solids);

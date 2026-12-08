@@ -10,7 +10,7 @@ G.Cases = (() => {
   const S = 2048;
   K.LIST = [
     { id: 'street', name: 'Street Case', price: 2500, color: '#4f9dff', odds: { common: 0.82, rare: 0.152, epic: 0.025, legendary: 0.003 } },
-    { id: 'sport', name: 'Sport Case', price: 7500, color: '#8c5cff', odds: { common: 0.45, rare: 0.43, epic: 0.11, legendary: 0.01 } },
+    { id: 'sport', name: 'Sport Case', price: 7500, color: '#3d8bff', odds: { common: 0.45, rare: 0.43, epic: 0.11, legendary: 0.01 } },
     { id: 'exotic', name: 'Exotic Case', price: 20000, color: '#ffb020', odds: { common: 0, rare: 0.55, epic: 0.32, legendary: 0.08, mythic: 0.05 } },
     { id: 'mythic', name: 'Mythic Case', price: 45000, color: '#ff4d64', odds: { common: 0, rare: 0.3, epic: 0.4, legendary: 0.2, mythic: 0.1 } },
   ];

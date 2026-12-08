@@ -40,9 +40,9 @@ G.Game = (() => {
       G.Police.init(scene);
       G.Economy.init();
       const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-      G.events.on('impact', e => { if (e.self && e.self.dmgModel) e.self.dmgModel.hit(V3(e.x, e.y, e.z), V3(e.nx, 0, e.nz), e.strength * (e.self === G.Player.vc && (e.car || e.veh) ? (G.Player.def.ram || 1) : 1)); });
-      G.events.on('land', e => { if (e.self && e.self.dmgModel && e.impact > (e.self === G.Player.vc && G.Player.def.special === 'bouncy' ? 40 : 15)) { const p = e.self.pos; e.self.dmgModel.hit(V3(p.x, p.y + 0.15, p.z), V3(0, 1, 0), (e.impact - 12) * 1.2); } });
-      G.events.on('propHit', e => { if (e.source === 'player' && ['lamp', 'hydrant', 'planter', 'mailbox', 'newsbox', 'bench', 'tree', 'signal'].includes(e.type)) { const vc = G.Player.vc, f = V3(Math.sin(vc.heading), 0, Math.cos(vc.heading)); vc.dmgModel.hit(V3(vc.pos.x + f.x * vc.hl, vc.pos.y + 0.5, vc.pos.z + f.z * vc.hl), f.clone().negate(), e.speed * (e.type === 'lamp' ? 0.45 : 0.3)); } });
+      G.events.on('impact', e => { if (e.self && e.self.dmgModel) e.self.dmgModel.hit(V3(e.x, e.y, e.z), V3(e.nx, 0, e.nz), e.strength * (e.self === G.Player.vc && (e.car || e.veh) ? (G.Player.def.ram || 1) : 1), e.veh ? 'hostile' : 'crash'); });
+      G.events.on('land', e => { if (e.self && e.self.dmgModel && e.impact > (e.self === G.Player.vc && G.Player.def.special === 'bouncy' ? 40 : 15)) { const p = e.self.pos; e.self.dmgModel.hit(V3(p.x, p.y + 0.15, p.z), V3(0, 1, 0), (e.impact - 12) * 1.2, 'crash'); } });
+      G.events.on('propHit', e => { if (e.source === 'player' && ['lamp', 'hydrant', 'planter', 'mailbox', 'newsbox', 'bench', 'tree', 'signal'].includes(e.type)) { const vc = G.Player.vc, f = V3(Math.sin(vc.heading), 0, Math.cos(vc.heading)); vc.dmgModel.hit(V3(vc.pos.x + f.x * vc.hl, vc.pos.y + 0.5, vc.pos.z + f.z * vc.hl), f.clone().negate(), e.speed * (e.type === 'lamp' ? 0.45 : 0.3), 'crash'); } });
       G.events.on('explosion', e => {
         const vc = G.Player.vc; if (!vc) return;
         if (e.kind === 'player' || G.Threats.blast(e)) return; // bazooka / shell / plasma: little damage, lots of air

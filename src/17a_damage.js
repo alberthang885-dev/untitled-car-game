@@ -133,7 +133,7 @@ G.Damage = (() => {
         }
       });
       this.pull = (this.bent[0] - this.bent[1]) * 0.6 + (this.missing[0] ? 0.25 : 0) - (this.missing[1] ? 0.25 : 0);
-      const late = G.Player && this === G.Player.dmg && G.Police && G.Police.crashMul ? G.Police.crashMul() : 1; // crashes hurt more late in a chase
+      const late = G.Player && this === G.Player.dmg && G.Police && G.Police.crashMul ? G.Police.crashMul(src) : 1; // player: tougher overall; walls stay soft, police hits grow with wanted
       this.health = Math.max(0, this.health - (G.time < (this.graceT || 0) ? 0 : e * 0.0075 / this.dur * late)); // 2 s of grace after a Second Life
       if (e > 6) { G.Audio && G.Audio.crunch(Math.min(1, e / 30)); }
       if (this.health <= 0 && !this.burning && !this.tryRevive()) { this.burning = true; this.burnT = 4; }

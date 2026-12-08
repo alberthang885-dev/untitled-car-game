@@ -13,7 +13,9 @@ G.Police = (() => {
   P.need = n => n <= 0 ? 0 : n * (n + 4) * (n <= 4 ? [0, 0.4, 0.5, 0.57, 0.69][n] : 1);
   // late in a chase everything hurts more: weapons and crashes scale with the wanted level
   P.dmgMul = () => P.level <= 3 ? 1 : 1 + (P.level - 3) * 0.25; // wanted 6: x1.75, 10: x2.75, 15: x4
-  P.crashMul = () => 1 + Math.max(0, P.level - 5) * 0.08;       // wanted 10: x1.4, 15: x1.8
+  // player damage multiplier. 'crash' (walls, props, landings, civilian cars): tough at every level (x0.6 -> x0.8 at wanted 15).
+  // anything hostile (police rams, explosions, threats): x0.6 at low wanted, rising to about the old values late (10: x1.3, 15: x1.7, 20: x2.2)
+  P.crashMul = src => src === 'crash' ? 0.6 * (1 + Math.max(0, P.level - 5) * 0.03) : 0.6 * (1 + Math.max(0, P.level - 2) * 0.15);
   P.wanted = () => P.level;
   P.crime = function (pts) {
     if (G.Game.state !== 'play' || !(pts > 0) || (G.Tutorial && G.Tutorial.active)) return;

@@ -4,8 +4,9 @@
 //    a "Random Location" in Map Select (24_ui.js).
 //  * A golden-hour city with palm-lined streets, gold-roofed temples (wat) and
 //    chedi stupas. Nubthong is on the radio instead of the army operator.
-//  * Reach wanted 20 and Nubthong challenges you to his Switch (24m_switch.js);
-//    beat all four games there for Nubthong's Car (a Unique).
+//  * Nubthong: wanted 15 invites you to his home (24m_switch.js);
+//    wanted 20 opens his ten games there;
+//    beat all ten for Nubthong's Car (a Unique).
 // ---------------------------------------------------------------------------
 G.Thai = (() => {
   const TH = { on: G.MAP === 'thai' };
@@ -16,7 +17,7 @@ G.Thai = (() => {
     { lv: 7, line: 'TANKS!', sub: 'OKAY THIS IS GETTING SERIOUS', color: '#ff5a64', who: 'nubthong' },
     { lv: 10, line: 'STILL GOING?!', sub: 'FIVE MORE AND I\'LL BE IMPRESSED', color: '#ffa53c', who: 'nubthong' },
     { lv: 12, line: 'ORBITAL BARRAGE!', sub: 'I CALLED IN A FAVOUR', color: '#6aff8a', who: 'nubthong' },
-    { lv: 15, line: 'FIFTEEN?!', sub: 'FINE. BUT MY CAR NEEDS TWENTY.', color: '#c77dff', who: 'nubthong' },
+    { lv: 15, line: 'FIFTEEN?!', sub: 'OKAY. COME TO MY HOUSE.', color: '#c77dff', who: 'nubthong' },
     { lv: 19, line: 'ONE MORE LEVEL!', sub: 'NOBODY HAS EVER HIT TWENTY.', color: '#ff3d8b', who: 'nubthong' },
   ];
 
@@ -31,34 +32,49 @@ G.Thai = (() => {
       stats: { topSpeed: 118, accel: 18.5, brake: 33, grip: 15, turn: 2.1, drift: 0.62, driftGrip: 1.7, driftAngle: 0.5, nitro: 6.5, nitroAccel: 14.5, mass: 1380, drive: 'AWD' },
       sound: { cyl: 10, base: 1.0, rough: 0.28, whine: 0.1 } }); }
 
-  // ------------------------------------------------------------ wanted 15: Nubthong hands over the keys
-  TH.gift = function () {
-    const P = G.Save.data.player, sv = G.Save.data; sv.unlocked = sv.unlocked || {}; if (sv.unlocked.nswitch) return;
-    const Gm = G.Game; Gm.state = 'cine'; G.Player.enabled = false;
+  // ------------------------------------------------------------ Nubthong talks to you: a pixel portrait + his line
+  // o = { text, car (show his car card), btn, done }. Pauses the game while it is up when a run is live.
+  TH.say = function (o) {
+    const Gm = G.Game, live = Gm.state === 'play'; if (live) { Gm.state = 'cine'; G.Player.enabled = false; }
     const el = document.createElement('div'); el.id = 'nubGift';
-    el.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(60,36,10,.9),rgba(8,6,4,.96))';
+    el.style.cssText = 'position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(30,40,64,.92),rgba(6,8,12,.96))';
     el.innerHTML = `<div style="display:flex;gap:28px;align-items:center;max-width:860px;padding:28px;color:#f6ecd8">
-      <canvas width="32" height="35" style="width:224px;height:245px;image-rendering:pixelated;background:#2a1c0e;border:3px solid #e8b020"></canvas>
+      <canvas width="32" height="35" style="width:224px;height:245px;image-rendering:pixelated;background:#e9e4d6;border:3px solid #2f5fc0"></canvas>
       <div style="flex:1"><div class="nt" style="margin-bottom:12px"></div>
-        <div style="font-size:19px;line-height:1.5">"Wanted TWENTY? In MY sanctuary? Okay. You can drive.<br>But my car only goes to someone who beats me at my games. All four of them. On my Switch."</div>
-        <div style="display:flex;align-items:center;gap:16px;margin:18px 0"><img class="ci" style="width:220px;height:124px;object-fit:contain;background:#1a140c;border:2px solid #5a4020"><div><div style="color:#3ef0ff;font-size:12px;letter-spacing:.16em">UNIQUE</div><div style="font-size:22px;font-weight:800">NUBTHONG'S CAR</div><div style="color:#c8b898;font-size:13px">Top speed beats every other car in the game.</div></div></div>
-        <button class="btn primary">CHALLENGE ACCEPTED</button></div></div>`;
-    const cv = el.querySelector('canvas'); let k = 0; G.HUD.drawOp(cv, true, 'nubthong', 0);
-    const talk = setInterval(() => { k++; G.HUD.drawOp(cv, k < 30 && (k % 3) !== 2, 'nubthong', k); }, 105);
+        <div style="font-size:19px;line-height:1.5">${o.text}</div>
+        ${o.car ? `<div style="display:flex;align-items:center;gap:16px;margin:18px 0"><img class="ci" style="width:220px;height:124px;object-fit:contain;background:#141822;border:2px solid #2f3a58"><div><div style="color:#ff5fc8;font-size:12px;letter-spacing:.16em">UNIQUE</div><div style="font-size:22px;font-weight:800">NUBTHONG'S CAR</div><div style="color:#c8b898;font-size:13px">Top speed beats every other car in the game.</div></div></div>` : '<div style="height:18px"></div>'}
+        <button class="btn primary">${o.btn || 'OKAY'}</button></div></div>`;
+    const cv = el.querySelector('canvas'); let k = 0, words = (o.text.match(/\S+/g) || []).length; G.HUD.drawOp(cv, true, 'nubthong', 0);
+    const talk = setInterval(() => { k++; G.HUD.drawOp(cv, k < words * 2.2 && (k % 3) !== 2, 'nubthong', k); }, 105);
     el.querySelector('.nt').appendChild(G.Pix.canvas(null, 'NUBTHONG', 5, '#ffcc33', '#0b0d12'));
-    try { el.querySelector('.ci').src = G.CarThumb('nubthong'); } catch (e) {}
+    if (o.car) try { el.querySelector('.ci').src = G.CarThumb('nubthong'); } catch (e) {}
     document.body.appendChild(el);
     const done = () => {
-      clearInterval(talk); document.removeEventListener('keydown', key, true); el.remove();
-      sv.unlocked.nswitch = Date.now();
-      G.Save.saveNow(); G.Audio && G.Audio.ui && G.Audio.ui('ok'); G.HUD.toast && G.HUD.toast("NUBTHONG'S SWITCH unlocked in Map Select");
-      Gm.state = 'play'; G.Player.enabled = true; Gm.last = performance.now();
+      clearInterval(talk); document.removeEventListener('keydown', key, true); el.remove(); G.Audio && G.Audio.ui && G.Audio.ui('ok');
+      if (live) { Gm.state = 'play'; G.Player.enabled = true; Gm.last = performance.now(); }
+      o.done && o.done();
     };
     const key = e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } };
     setTimeout(() => document.addEventListener('keydown', key, true), 700); // don't let a held key skip it
     el.querySelector('button').addEventListener('click', done);
   };
-  G.events.on('wanted', e => { if (TH.on && e.level >= 20 && G.Game.state === 'play' && !(G.Tutorial && G.Tutorial.active)) setTimeout(() => TH.gift(), 1800); });
+  // the Switch games open at wanted 20; saves from before the wanted-15 invite (unlocked at 20) count as ready
+  TH.ready = () => { const sv = G.Save.data; return !!(sv.nub20 || (sv.unlocked && sv.unlocked.nswitch && !sv.nubInvite)); };
+  // wanted 15: he invites you to his home
+  TH.invite = function () {
+    const sv = G.Save.data; sv.unlocked = sv.unlocked || {}; if (sv.unlocked.nswitch) return;
+    sv.unlocked.nswitch = Date.now(); sv.nubInvite = Date.now(); G.Save.saveNow();
+    TH.say({ text: '"Wanted FIFTEEN? In MY sanctuary? Okay, you can drive.<br>Come and meet me at my home. Beat me in my games and my car is yours."', car: true, btn: "I'M COMING",
+      done: () => G.HUD.toast && G.HUD.toast("NUBTHONG'S SWITCH unlocked in Map Select") });
+  };
+  // wanted 20: his games open
+  TH.gift = function () {
+    const sv = G.Save.data; if (sv.nub20) return; sv.unlocked = sv.unlocked || {}; sv.unlocked.nswitch = sv.unlocked.nswitch || Date.now(); sv.nub20 = Date.now(); G.Save.saveNow();
+    TH.say({ text: '"TWENTY?! Nobody has ever hit twenty.<br>Fine. Come to my home: you can play against me in my games now. All ten of them."', car: true, btn: 'CHALLENGE ACCEPTED',
+      done: () => G.HUD.toast && G.HUD.toast("NUBTHONG'S GAMES are open in his Switch map") });
+  };
+  G.events.on('wanted', e => { if (!TH.on || G.Game.state !== 'play' || (G.Tutorial && G.Tutorial.active)) return;
+    if (e.level >= 20) setTimeout(() => TH.gift(), 1800); else if (e.level >= 15) setTimeout(() => TH.invite(), 1800); });
   // ------------------------------------------------------------ Bangkok: tuk-tuks, pink taxis, packed streets
   { const V = G.Vehicles, base = V.get('t_sedan').stats;
     V.add('t_tuktuk', { name: 'Tuk-tuk', traffic: true, body: { L: 3.0, W: 1.42, clear: 0.2, WB: 1.95, wheelZ: 0, track: 0.58, wheelR: 0.25, wheelW: 0.15,
