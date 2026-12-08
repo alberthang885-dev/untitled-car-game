@@ -28,7 +28,7 @@ G.Style = (() => {
       if (!me(e)) return;
       if (e.grade === 'crash') { S.add('WIPEOUT', -35); return; }
       if (e.airTime > 1.5) S.add('AIR ' + e.airTime.toFixed(1) + 'S', Math.min(60, e.airTime * 14));
-      const flips = Math.floor(e.flips / (TAU * 0.92)); if (flips) S.add(flips > 1 ? flips + 'X FLIP' : 'FLIP', 30 * flips);
+      const flips = Math.floor(e.flips / (TAU * 0.92)); if (flips) S.add(flips > 1 ? flips + 'X FLIP' : 'FLIP', Math.round(30 * (1 - Math.pow(0.55, flips)) / 0.45));
       if (e.airTime > 0.8 && e.grade === 'clean' && e.mis < 0.3) S.add('PERFECT LANDING', 20);
     });
     on('pedKilled', () => S.add('ROADKILL', 8));

@@ -16,7 +16,7 @@ G.Game = (() => {
       await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
       G.Tex.init(); G.Materials.init(); G.Cases.init();
       const scene = Gm.scene = new THREE.Scene();
-      G.Sky.init(scene); G.Moon && G.Moon.init && G.Moon.on && G.Moon.init(scene); G.Thai && G.Thai.init && G.Thai.on && G.Thai.init(scene);
+      G.Sky.init(scene); G.Moon && G.Moon.init && G.Moon.on && G.Moon.init(scene); G.Thai && G.Thai.init && G.Thai.on && G.Thai.init(scene); G.Extra && G.Extra.on && G.Extra.init(scene); G.NSwitch && G.NSwitch.on && G.NSwitch.init(scene);
       L.set(0.12, 'Paving the streets'); await nextFrame();
       G.Ground.build(scene);
       L.set(0.3, 'Raising the skyline'); await nextFrame();
@@ -42,7 +42,7 @@ G.Game = (() => {
       const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
       G.events.on('impact', e => { if (e.self && e.self.dmgModel) e.self.dmgModel.hit(V3(e.x, e.y, e.z), V3(e.nx, 0, e.nz), e.strength * (e.self === G.Player.vc && (e.car || e.veh) ? (G.Player.def.ram || 1) : 1)); });
       G.events.on('land', e => { if (e.self && e.self.dmgModel && e.impact > (e.self === G.Player.vc && G.Player.def.special === 'bouncy' ? 40 : 15)) { const p = e.self.pos; e.self.dmgModel.hit(V3(p.x, p.y + 0.15, p.z), V3(0, 1, 0), (e.impact - 12) * 1.2); } });
-      G.events.on('propHit', e => { if (e.source === 'player' && ['lamp', 'hydrant', 'planter', 'mailbox', 'newsbox', 'bench'].includes(e.type)) { const vc = G.Player.vc, f = V3(Math.sin(vc.heading), 0, Math.cos(vc.heading)); vc.dmgModel.hit(V3(vc.pos.x + f.x * vc.hl, vc.pos.y + 0.5, vc.pos.z + f.z * vc.hl), f.clone().negate(), e.speed * (e.type === 'lamp' ? 0.45 : 0.3)); } });
+      G.events.on('propHit', e => { if (e.source === 'player' && ['lamp', 'hydrant', 'planter', 'mailbox', 'newsbox', 'bench', 'tree', 'signal'].includes(e.type)) { const vc = G.Player.vc, f = V3(Math.sin(vc.heading), 0, Math.cos(vc.heading)); vc.dmgModel.hit(V3(vc.pos.x + f.x * vc.hl, vc.pos.y + 0.5, vc.pos.z + f.z * vc.hl), f.clone().negate(), e.speed * (e.type === 'lamp' ? 0.45 : 0.3)); } });
       G.events.on('explosion', e => {
         const vc = G.Player.vc; if (!vc) return;
         if (e.kind === 'player' || G.Threats.blast(e)) return; // bazooka / shell / plasma: little damage, lots of air
@@ -115,9 +115,10 @@ G.Game = (() => {
       G.CameraRig.snap(P.vc); G.CameraRig.follow(P.vc, 0.016);
       G.UI.show(null); G.HUD.show(true); G.HUD.hints(true); setTimeout(() => G.HUD.hints(false), 9000);
       P.enabled = true; Gm.state = 'play';
+      if (G.NSwitch.on) G.NSwitch.enter();
       Gm.run = { earned: 0, top: 0, bestAir: 0, tricks: 0, maxW: 0, t0: performance.now() }; Gm.runLive = true; G.Score.combo = 0; G.Style.reset();
       G.HUD.started = false; G.HUD.district = null;
-      setTimeout(() => { G.HUD.banner(({ purple: 'ZONE: PURPLE', moon: 'M.O.O.N.', thai: 'DOMAIN OF NUBTHONG' })[G.MAP] || 'LAKESIDE CITY', ({ purple: '#e04dff', moon: '#6aff8a', thai: '#ffcc33' })[G.MAP] || '#36e6ff'); G.HUD.started = true; }, 600);
+      setTimeout(() => { G.HUD.banner(({ purple: 'ZONE: PURPLE', moon: 'M.O.O.N.', thai: "NUBTHONG'S SANCTUARY", winter: 'FROSTBITE', midnight: 'MIDNIGHT', dust: 'DUST BOWL', nswitch: "NUBTHONG'S SWITCH" })[G.MAP] || 'LAKESIDE CITY', ({ purple: '#e04dff', moon: '#6aff8a', thai: '#ffcc33', winter: '#bfe6ff', midnight: '#9a7dff', dust: '#ffc46a' })[G.MAP] || '#36e6ff'); G.HUD.started = true; }, 600);
       G.Audio.unlock();
     });
   };
@@ -141,6 +142,7 @@ G.Game = (() => {
     fadeThen(() => { G.Police.reset(); Gm.state = 'menu'; G.Player.visual.root.visible = false; G.Player.visual.blob.visible = false; G.HUD.show(false); G.CameraRig.startCinematic(); G.UI.show('gameover', { run }); G.Save.saveNow(); });
   };
   Gm.quitToMenu = function () {
+    G.NSwitch.on && G.NSwitch.exitRun();
     G.Score.flush(); Gm.runLive = false;
     fadeThen(() => { G.Police.reset(); Gm.state = 'menu'; G.Player.enabled = false; G.Player.visual.root.visible = false; G.Player.visual.blob.visible = false; G.HUD.show(false); G.CameraRig.startCinematic(); G.UI.show('main'); G.Save.saveNow(); });
   };
@@ -218,11 +220,12 @@ G.Game = (() => {
     G.time += dt;
     G.Tutorial && G.Tutorial.update(dt);
     Gm.acc += dt; let n = 0;
-    while (Gm.acc >= Gm.STEP && n < 10) { P.fixedStep(Gm.STEP); G.Police.fixedStep(Gm.STEP, P.vc); Gm.acc -= Gm.STEP; n++; }
+    while (Gm.acc >= Gm.STEP && n < 10) { P.fixedStep(Gm.STEP); G.Police.fixedStep(Gm.STEP, P.vc); G.NSwitch.on && G.NSwitch.fixedStep(Gm.STEP); Gm.acc -= Gm.STEP; n++; }
     if (n >= 10) Gm.acc = 0;
     P.update(dt);
     G.Traffic.update(dt, P.vc);
     G.Police.update(dt, P.vc);
+    G.NSwitch.on && G.NSwitch.update(dt);
     G.Damage.update(dt);
     G.Peds.update(dt, P.vc);
     G.Ragdoll.update(dt, P.vc);

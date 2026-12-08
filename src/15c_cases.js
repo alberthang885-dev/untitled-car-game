@@ -9,10 +9,10 @@ G.Cases = (() => {
   const K = {};
   const S = 2048;
   K.LIST = [
-    { id: 'street', name: 'Street Case', price: 2500, color: '#4f9dff', odds: { common: 0.62, uncommon: 0.28, rare: 0.08, epic: 0.018, legendary: 0.002 } },
-    { id: 'sport', name: 'Sport Case', price: 7500, color: '#8c5cff', odds: { common: 0.25, uncommon: 0.45, rare: 0.22, epic: 0.07, legendary: 0.01 } },
-    { id: 'exotic', name: 'Exotic Case', price: 20000, color: '#ffb020', odds: { common: 0, uncommon: 0.28, rare: 0.37, epic: 0.22, legendary: 0.08, mythic: 0.05 } },
-    { id: 'mythic', name: 'Mythic Case', price: 45000, color: '#ff4d64', odds: { common: 0, uncommon: 0, rare: 0.3, epic: 0.4, legendary: 0.2, mythic: 0.1 } },
+    { id: 'street', name: 'Street Case', price: 2500, color: '#4f9dff', odds: { common: 0.82, rare: 0.152, epic: 0.025, legendary: 0.003 } },
+    { id: 'sport', name: 'Sport Case', price: 7500, color: '#8c5cff', odds: { common: 0.45, rare: 0.43, epic: 0.11, legendary: 0.01 } },
+    { id: 'exotic', name: 'Exotic Case', price: 20000, color: '#ffb020', odds: { common: 0, rare: 0.55, epic: 0.32, legendary: 0.08, mythic: 0.05 } },
+    { id: 'mythic', name: 'Mythic Case', price: 45000, color: '#ff4d64', odds: { common: 0, rare: 0.3, epic: 0.4, legendary: 0.2, mythic: 0.1 } },
   ];
 
   // ------------------------------------------------------------ sprite sheet
@@ -265,11 +265,12 @@ G.Cases = (() => {
   K.value = function (uid) {
     const cfg = G.Save.data.player.cars[uid]; const def = G.Save.defOf(uid);
     if (!def) return 0;
-    const RV = { common: 600, uncommon: 1500, rare: 4700, epic: 12000, legendary: 30000, mythic: 80000 }; // patterns multiply this (avg x1.5)
+    const RV = { common: 800, rare: 4700, epic: 12000, legendary: 30000, mythic: 80000 }; // patterns multiply this (avg x1.5)
     const r = (cfg && cfg.rarity) || G.rarityOf(def).id;
     return Math.round((RV[r] || 900) * K.gradeOf(cfg && cfg.sheet).mult / 50) * 50; // blue patterns are worth more
   };
   K.sell = function (uid) {
+    { const d0 = G.Save.defOf(uid); if (d0 && G.rarityOf(d0).id === 'unique') return false; } // Unique cars can't be sold
     const P = G.Save.data.player, i = P.owned.indexOf(uid);
     if (i < 0 || P.owned.length <= 1) return false;
     const v = K.value(uid);

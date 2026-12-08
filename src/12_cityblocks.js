@@ -33,7 +33,7 @@ G.CityBlocks = (() => {
 
   function fillNormal(b, rng) {
     if (G.MAP === 'moon' && G.Moon) { G.Moon.fill(ctxFor(b.cx, b.cz), b, rng); return; } // M.O.O.N.: craters and a few base modules, no rows or trees
-    if (G.MAP === 'thai' && G.Thai && G.Thai.fill(ctxFor(b.cx, b.cz), b, rng)) { treesAlongCurb(b, rng, 0.7, true); return; } // Domain of Nubthong: the odd temple block
+    if (G.MAP === 'thai' && G.Thai && G.Thai.fill(ctxFor(b.cx, b.cz), b, rng)) { treesAlongCurb(b, rng, 0.7, true); return; } // Nubthong's Sanctuary: the odd temple block
     const ctx = ctxFor(b.cx, b.cz);
     const key = Object.keys(C.DIST).find(k => C.DIST[k] === b.district) || 'MIDTOWN';
     const PU = G.MAP === 'purple' && G.Mega && G.Mega.on; // Zone: Purple: taller canyon rows + a megastructure per block (24f_megacity.js)

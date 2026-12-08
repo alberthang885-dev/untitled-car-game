@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 (() => {
   G.Vehicles.add('swan', { name: 'SWANMOBILE', maker: 'LAKESIDE PEDALOS', cls: 'PEDALO', price: 0, paint: '#f6f6f2', accent: '#ff8a1a',
-    special: 'swan', rarity: 'special', event: 'special', copyBest: true, noBalloons: true,
+    special: 'swan', rarity: 'unique', event: 'special', copyBest: true, noBalloons: true,
     desc: 'SPECIAL rarity. A swan pedalo someone bolted wheels to. Always as quick as the best car you own (without its upgrades). Press E to spread its wings and fly.',
     body: { L: 3.4, W: 1.8, clear: 0.16, WB: 2.2, wheelZ: 0, track: 0.72, wheelR: 0.3, wheelW: 0.22,
       top: [[0, 1.3], [0.06, 1.24], [0.14, 1.0], [0.3, 0.95], [0.7, 0.95], [0.86, 0.92], [1, 0.72]], belt: [0.95, 0.9], tumble: 0.9, plan: [0.26, 0.34], flare: 0, bumper: [0.36, 0.36], crown: 0.1,

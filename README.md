@@ -1,85 +1,57 @@
 # Untitled Car Game
 
-A 3D arcade driving game in one file. Drive around a city, pull off stunts for cash, crash into things, and survive police, the army and stranger things as your wanted level climbs. There are four maps: sunny **Lakeside**, **Zone: Purple** (a neon city of super towers with an upside-down city overhead), and two story maps you unlock by playing: **M.O.O.N.** and the **Domain of Nubthong**.
+## [⬇️ Download Untitled-Car-Game.html](https://github.com/alberthang885-dev/untitled-car-game/releases/latest/download/Untitled-Car-Game.html)
 
-No install, no account and no internet needed to play.
-
----
-
-## ▶ Play it: https://untitled-car-game.pages.dev
-
-The game now lives on that website: no download, always the newest version. **All new versions are released there only.** Coming from the downloaded copy? Click **PLAY ON THE WEBSITE** on its main menu to bring your progress.
-
-## Old downloaded copy (no longer updated)
-
-1. Go to the **[Releases page](https://github.com/alberthang885-dev/untitled-car-game/releases/latest)**.
-2. Under **Assets**, click **`Untitled-Car-Game.html`** to download it.
-   (Ignore the two "Source code" files. Those are for developers.)
-3. Double-click the downloaded file. It opens in your web browser and the game starts.
-
-That's it. Your progress is saved in that browser on that computer.
-
-**Works best in:** Chrome or Edge on a Windows or Mac computer. Firefox works too. It needs a keyboard or a gamepad, so it isn't made for phones.
+Download the file, then double-click it to play. It runs in your browser and needs no install.
 
 ---
 
-## 🔄 Updating
+## Patch notes (v2.6)
 
-- **Easiest:** when a new version is out, the main menu shows an **UPDATE** button. Click it. In Chrome or Edge it replaces your game file in place; in other browsers it downloads the new file for you.
-- **By hand:** download `Untitled-Car-Game.html` again from the [Releases page](https://github.com/alberthang885-dev/untitled-car-game/releases/latest), put it where the old one was (replace it), and open it in the same browser. Your progress stays.
+### Nubthong's Switch
+- **Nubthong's Car is now much harder to get.** Reach **wanted 20** in Nubthong's Sanctuary and he challenges you to the games on his Switch.
+- **Nubthong's Switch** is a new map. It stays hidden in Map Select until you unlock it. Its four arenas float high above the city, and you play every game in your own car against Nubthong in his:
+  - **Temple Circuit:** a 3-lap race on one walled track. **?** boxes refill your nitro.
+  - **Rocket Ball:** car football with a giant ball. First to 3 goals wins.
+  - **Bump Ring:** car sumo on a shrinking platform. Best of 3.
+  - **Coin Rush:** grab more coins than him in 45 seconds.
+- Beat him at all four to win **Nubthong's Car**.
+- Any copies of Nubthong's Car you already had have been removed, so everyone has to earn it.
 
-The release notes on the Releases page list what changed.
+### Maps
+- **Domain of Nubthong is now Nubthong's Sanctuary**, and it looks a lot more like Bangkok:
+  - a skytrain running above the main avenue
+  - tangled overhead cables and neon shop signs
+  - tuk-tuks and pink taxis
+  - about 50% more traffic and people
+- **Nubthong's portrait** now has lighter brown skin and hair.
+- **3 new extra maps** that aren't part of the story: **Frostbite** (snowy), **Midnight** (the city at 1am) and **Dust Bowl** (a sandy ghost town).
+- **Plane ticket:** buying it now plays a take-off cutscene. The ticket only unlocks from reaching **wanted 15 on Lakeside**; other maps don't count.
 
----
+### Cars
+- **Rarities:**
+  - **Uncommon is gone.** Its cars are now Common or Rare.
+  - **Special is now Unique.** Unique cars can't be sold.
+  - Nubthong's Car is a Unique.
+- **9 new Mythicals** based on real-life hypercars and supercars, plus many more cars in general. There are now 184 cars.
+- **4 Unique cars** you can only get from achievements.
+- **Every car has a number**, starting from #1. Settings shows your collection completion as a percentage.
+- **The Swanmobile:**
+  - Its neck no longer snaps off and leaves a floating head.
+  - It's tougher.
+  - It can now take upgrades.
+  - It copies your fastest car's stock stats, without that car's upgrades.
 
-## 🎮 Controls
+### Driving
+- **Breakable trees and traffic lights:** hit them fast enough and they topple over.
+- **Moon gravity is stronger,** so you can't float forever.
+- **Air spins pay less** the more you chain together.
+- **Wall-climbing no longer pays,** so it can't be farmed.
+- **Letting go of Space in the air** now stops the car flipping.
+- **Landing from a big jump** cuts your speed, so you have control straight away.
 
-| Action | Keyboard | Gamepad |
-|---|---|---|
-| Accelerate | **W** or ↑ | RT |
-| Brake / reverse | **S** or ↓ | LT |
-| Steer | **A** / **D** | Left stick |
-| Drift (handbrake) | **Space** | X or RB |
-| Nitro | **Shift** | B or LB |
-| Jump / flip back over / get unstuck | **Q** | A |
-| Balloons (if fitted) / Swanmobile wings | **E** | D-pad up |
-| Change camera | **C** | Y |
-| Look back | **B** | |
-| Horn | **H** | |
-| Pause | **Esc** | Start |
-
-In the air: hold **Space** and use **W/S** to tip forwards or back, **A/D** to spin.
-
-The full list is also in the game under **Controls**, and the **tutorial** in the main menu walks you through it.
-
----
-
-## 💡 Good to know
-
-- **Earn cash** with drifts, jumps, near misses and tricks. Spend it in the **Garage** on cars, upgrades, paint and **cases**.
-- **Wanted level:** causing trouble brings police, then helicopters, the army, tanks and worse. Get out of sight to lose them.
-- **Zone: Purple** (hard map): flip gravity onto the upside-down city by riding a purple **gravity lift** or flying through the ring at the end of a **skyway**. Hit any building at speed to drive up its walls.
-- **M.O.O.N.** (story map): get wrecked on Lakeside at wanted 10+ to be abducted to the moon. Low gravity, craters, alien hover cars.
-- **Domain of Nubthong** (story map): reach wanted 15 anywhere, then buy the $100,000 plane ticket in Map Select.
-- **Cases:** Mythic cars (the rarest) only drop from Exotic and Mythic cases.
-- **Promo codes:** Settings → **Promo code**.
-- **Start over:** Settings → **Reset progress** (click twice). This wipes your cash, cars and achievements but keeps your settings.
-
-## 🛠 Problems?
-
-| Problem | Fix |
-|---|---|
-| The file opens as text or code | Right-click it → **Open with** → Chrome or Edge. |
-| Black or blank screen | Update your browser and turn on hardware acceleration (Chrome: Settings → System). |
-| Runs slowly | Settings → lower **Graphics quality**, or choose **Lite** style or a lower resolution. |
-| No sound | Click anywhere in the game once; browsers block sound until you do. |
-
----
-
-## For developers
-
-- Source: `src/*.js`, joined in filename order into `template.html`. three.js r169 is in `vendor/`.
-- Build: `node build.js`. This writes `dist/Untitled Car Game.html` (and a copy next to the repo folder) plus `dist/version.json`, which the in-game updater checks.
-- Music: the first `.mp3` or `.ogg` in `music/` is embedded by the build.
-- Website: `deploy-cloudflare.ps1` publishes the game to Cloudflare Pages (run `npx wrangler login` once first).
-- Every push to `main` rebuilds the game and republishes the **latest** release automatically, using `RELEASE_NOTES.md` for the title and notes.
+### Other
+- **No more BUSTED:** getting boxed in by the cops no longer ends your run.
+- **The Second Life charm** is now a gold extra-life token with a heart, instead of a winged bonnet mascot.
+- **18 new achievements.**
+- **The website version has been retired.** Updates are on GitHub only. Your old save codes still work: Settings → Save code.

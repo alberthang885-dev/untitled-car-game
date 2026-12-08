@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// WEBSITE + SAVE TRANSFER. The game now lives at untitled-car-game.pages.dev.
+// SAVE CODES + PATCH NOTES (the website version was retired in v2.6; the file is the game again). The game now lives at untitled-car-game.pages.dev.
 //  * Hosted (the website): always the newest build, so no updater; instead the
 //    patch notes for each new version pop up once (window.UCG_NOTES, from the
 //    build's RELEASE_NOTES.md).
@@ -11,7 +11,7 @@
 G.Web = (() => {
   const SITE = 'https://untitled-car-game.pages.dev/';
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const W = { SITE, hosted: (/^https?:$/.test(location.protocol) && !local) || /[?&]web\b/.test(location.search), pending: null, pendingErr: null };
+  const W = { SITE, hosted: false, pending: null, pendingErr: null };
   W.notes = window.UCG_NOTES || null;
 
   const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

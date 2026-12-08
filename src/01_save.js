@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 G.Save = {
   KEY: 'lakesideRush.save.v1',
-  VERSION: 8,
+  VERSION: 9,
   data: null,
   _timer: 0,
 
@@ -65,6 +65,14 @@ G.Save = {
       const P = d.player || {}, isBuggy = id => id === 'redbuggy' || (P.cars && P.cars[id] && P.cars[id].model === 'redbuggy');
       if (Array.isArray(P.owned)) { const gone = new Set(P.owned.filter(isBuggy)); if (isBuggy(P.selectedCar)) gone.add(P.selectedCar); for (const id of gone) { if (P.cars) delete P.cars[id]; } P.owned = P.owned.filter(id => !gone.has(id)); if (gone.has(P.selectedCar)) P.selectedCar = null; if (!P.owned.length) P.owned = ['comet', 'cab']; if (isBuggy(P.selectedCar) || !P.owned.includes(P.selectedCar)) P.selectedCar = P.owned[0]; }
       d.notices = d.notices || {}; d.version = 8;
+    },
+    // v2.6: Nubthong's Car is now won on Nubthong's Switch, so every copy given out before is taken back;
+    // the plane ticket must now be earned at wanted 15 on Lakeside (unless Thailand is already unlocked)
+    8: (d) => {
+      const P = d.player || {}, isNub = id => id === 'nubthong' || (P.cars && P.cars[id] && P.cars[id].model === 'nubthong');
+      if (Array.isArray(P.owned)) { const gone = P.owned.filter(isNub); for (const id of gone) if (P.cars) delete P.cars[id]; P.owned = P.owned.filter(id => !isNub(id)); if (!P.owned.length) P.owned = ['comet', 'cab']; if (!P.owned.includes(P.selectedCar)) P.selectedCar = P.owned[0]; }
+      if (!(d.unlocked || {}).thai) d.reached15 = false;
+      d.version = 9;
     },
     4: (d) => { if (d.settings && (d.settings.musicVolume ?? 0.6) <= 0.6) d.settings.musicVolume = 1.0; d.version = 5; },
   },

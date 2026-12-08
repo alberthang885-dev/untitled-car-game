@@ -100,8 +100,7 @@ G.UI = (() => {
     let next = null;
     if (Wb && Wb.pending) next = ['transfer', { data: Wb.pending }];
     else if (Wb && Wb.pendingErr) { next = ['transfer', { err: Wb.pendingErr }]; Wb.pendingErr = null; Wb.clearHash(); }
-    else if (Wb && Wb.hosted && N && !seen['notes-' + N.ver]) { if ((sv.stats.playTime || 0) < 60) { seen['notes-' + N.ver] = Date.now(); G.Save.save(); } else next = ['patchnotes', {}]; } // brand-new players skip "what's new"
-    else if (Wb && !Wb.hosted && !seen['moved-1']) next = ['notice', U.MOVED];
+    else if (Wb && N && N.ver !== 'dev' && !seen['notes-' + N.ver]) { if ((sv.stats.playTime || 0) < 60) { seen['notes-' + N.ver] = Date.now(); G.Save.save(); } else next = ['patchnotes', {}]; } // brand-new players skip "what's new"
     if (!next) { const nt = U.NOTICES.find(n => !seen[n.id]); if (nt) next = ['notice', nt]; }
     if (next) setTimeout(() => { if (U.cur === 'main') U.show(next[0], next[1]); }, 500);
   };
@@ -219,9 +218,10 @@ G.UI = (() => {
     d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>MAP SELECT</h2><div class="sub">Reach each map&#39;s target <b style="color:#fff">WANTED</b> level in one run to complete it. Mythic cars drop from Exotic and Mythic cases.</div>';
     const row = document.createElement('div'); row.className = 'maps';
     const ART = { lakeside: 'linear-gradient(160deg,#f2a65a 0%,#e0645a 38%,#3a5a8a 70%,#1c2a3a 100%)', purple: 'linear-gradient(160deg,#1a0830 0%,#5a1a8a 40%,#ff3ad0 72%,#20e0ff 100%)',
-      moon: 'radial-gradient(circle at 78% 22%,#3a7ad8 0 9%,transparent 10%),linear-gradient(170deg,#000 0%,#0b0d14 55%,#5a5a60 56%,#8a8a90 100%)', thai: 'linear-gradient(160deg,#ffb347 0%,#ff7a3a 35%,#c8302a 62%,#2a6a3a 100%)' };
+      moon: 'radial-gradient(circle at 78% 22%,#3a7ad8 0 9%,transparent 10%),linear-gradient(170deg,#000 0%,#0b0d14 55%,#5a5a60 56%,#8a8a90 100%)', thai: 'linear-gradient(160deg,#ffb347 0%,#ff7a3a 35%,#c8302a 62%,#2a6a3a 100%)',
+      winter: 'linear-gradient(170deg,#8e9aa8 0%,#d6dde4 50%,#f4f8fb 51%,#c9d3dc 100%)', midnight: 'radial-gradient(circle at 75% 25%,#f4f0d8 0 5%,transparent 6%),linear-gradient(170deg,#05060f 0%,#1a1440 55%,#ff3d8b 56%,#2a1a4a 100%)', dust: 'linear-gradient(170deg,#c79a62 0%,#ecc994 52%,#b98a58 53%,#8a6440 100%)', nswitch: 'linear-gradient(90deg,#eef0f3 0 16%,#1a1c22 16% 84%,#eef0f3 84% 100%)' };
     const SHOT = G.MAP_SHOTS || {}, sv = G.Save.data, money = () => sv.player.money;
-    Object.values(G.MAPS).forEach(m => {
+    Object.values(G.MAPS).filter(m => m.id !== 'nswitch' || G.mapOpen('nswitch')).forEach(m => {
       const open = G.mapOpen(m.id), c = document.createElement('div');
       c.className = 'mapc' + (G.MAP === m.id ? ' on' : '') + (open ? '' : ' locked'); c.dataset.nav = '1';
       c.style.background = (SHOT[m.id] && open ? 'url(' + SHOT[m.id] + ') center/cover no-repeat,' : '') + (ART[m.id] || '#333');
@@ -230,15 +230,16 @@ G.UI = (() => {
         c.classList.add('ticket'); c.classList.remove('locked'); c.style.background = 'repeating-linear-gradient(90deg,#f4ecd8 0 12px,#ece2c8 12px 24px)';
         c.innerHTML = '<span class="diff">✈ PLANE TICKET</span><b style="color:#1a1a1a;text-shadow:none">RANDOM LOCATION</b><i style="color:#5a4a2a">ONE WAY · ECONOMY</i><i class="price" style="color:#1a7a2a;font-size:15px">$100,000</i>';
       } else if (!open) {
-        c.innerHTML = '<span class="diff">LOCKED</span><b>' + (m.id === 'thai' ? '???' : m.name.toUpperCase()) + '</b><i>🔒 ' + (m.id === 'thai' ? 'Reach WANTED 15 on any map' : m.lock) + '</i>';
+        c.innerHTML = '<span class="diff">LOCKED</span><b>' + (m.id === 'thai' ? '???' : m.name.toUpperCase()) + '</b><i>🔒 ' + (m.id === 'thai' ? 'Reach WANTED 15 on Lakeside' : m.lock) + '</i>';
       } else {
         c.innerHTML = '<span class="diff ' + m.diff.toLowerCase() + '">' + m.diff + '</span><b>' + m.name.toUpperCase() + '</b>' + (m.sub ? '<i>' + m.sub.toUpperCase() + '</i>' : '') + (done[m.id] ? '<i class="done">✓ COMPLETED</i>' : '<i>COMPLETE AT WANTED ' + m.done + '</i>') + (G.MAP === m.id ? '<em>CURRENT</em>' : '');
       }
+      if (open && m.id === 'nswitch') { const n = ['kart', 'ball', 'sumo', 'coin'].filter(G.NSwitch.beaten).length; c.innerHTML = '<span class="diff hard">BOSS</span><b>NUBTHONG&#39;S SWITCH</b><i>4 GAMES · BEAT THEM ALL FOR HIS CAR</i><i class="done">' + n + ' / 4 BEATEN</i>'; }
       c.addEventListener('click', () => {
         if (ticket) {
           if (money() < 100000) { G.Audio.ui('back'); c.querySelector('.price').textContent = 'NEED $100,000'; return; }
           G.Economy.spend(100000); sv.unlocked = sv.unlocked || {}; sv.unlocked.thai = Date.now(); G.Save.saveNow(); G.Audio.ui('ok');
-          c.querySelector('.price').textContent = 'BOARDING...'; setTimeout(() => G.setMap('thai'), 400); return;
+          c.querySelector('.price').textContent = 'BOARDING...'; const go = () => G.setMap('thai'); if (G.PlaneFX) G.PlaneFX.play(go); else setTimeout(go, 400); return;
         }
         if (!open) { G.Audio.ui('back'); return; }
         G.Audio.ui('ok'); if (m.id === G.MAP) { U.show(o.back || 'main'); return; } c.querySelector('i').textContent = 'LOADING...'; setTimeout(() => G.setMap(m.id), 150);
@@ -333,15 +334,20 @@ G.UI = (() => {
       ['Master volume', '', slider(0, 1, 0.05, 'volume', pct)],
       ['Show FPS', '', onoff('showFps')],
     ]) { row(label, help, c); ctrls.push(c); }
+    { // collection progress
+      const c = G.completion(), w = document.createElement('div'); w.style.cssText = 'text-align:right;font:800 16px var(--hfont);color:#ffcf4a';
+      w.textContent = c.pct + '%  ·  ' + c.got + ' / ' + c.total + ' cars';
+      row('Collection', 'Every car in the game has a number; collect them all', w);
+    }
     { // save transfer between the website and a downloaded copy
       const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
       const msg = document.createElement('div'); msg.style.cssText = 'width:100%;text-align:right;font-size:12px;min-height:15px;color:#5cffab';
       const mk = (t, fn) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = t; b.addEventListener('click', fn); w.appendChild(b); };
-      if (!G.Web.hosted) mk('Move to website', async () => { G.Audio.ui('ok'); msg.textContent = (await G.Web.move()) ? 'Opened the website. Click Import it there.' : 'Pop-up blocked: use Copy save code instead.'; });
+      if (false) mk('Move to website', async () => { G.Audio.ui('ok'); msg.textContent = (await G.Web.move()) ? 'Opened the website. Click Import it there.' : 'Pop-up blocked: use Copy save code instead.'; });
       mk('Copy save code', async () => { G.Audio.ui('ok'); const code = await G.Web.exportCode(); try { await navigator.clipboard.writeText(code); msg.textContent = 'Copied! Paste it with Paste save code in the other copy.'; } catch (e) { U.show('transfer', { back: 'settings' }); const ta = document.querySelector('.scode'); if (ta) { ta.value = code; ta.select(); } msg.textContent = ''; } });
       mk('Paste save code', () => { G.Audio.ui('ok'); U.show('transfer', { back: 'settings' }); });
       w.appendChild(msg);
-      row('Save transfer', G.Web.hosted ? 'Bring progress from a downloaded copy, or back it up as a code' : 'Take your progress to the website (' + G.Web.SITE.replace('https://', '').replace(/\/$/, '') + ')', w);
+      row('Save code', 'Back up your progress as a code, or bring it in from another copy of the game', w);
     }
     { // promo codes
       const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
@@ -448,7 +454,7 @@ G.UI = (() => {
           box.appendChild(row);
         }
       }
-      if (P.owned.length > 1) { const sb = btn(armed === uid ? 'Confirm sell $' + G.Cases.value(uid).toLocaleString() : 'Sell $' + G.Cases.value(uid).toLocaleString(), () => { if (armed !== uid) { armed = uid; G.Audio.ui('ok'); draw(); setTimeout(() => { if (armed === uid) { armed = null; if (el.isConnected) draw(); } }, 3000); return; } armed = null; if (G.Cases.sell(uid)) { G.Audio.ui('ok'); G.Save.saveNow(); sel = 0; draw(); } }, { small: true }); bottom.appendChild(sb); }
+      if (P.owned.length > 1 && G.rarityOf(def).id !== 'unique') { const sb = btn(armed === uid ? 'Confirm sell $' + G.Cases.value(uid).toLocaleString() : 'Sell $' + G.Cases.value(uid).toLocaleString(), () => { if (armed !== uid) { armed = uid; G.Audio.ui('ok'); draw(); setTimeout(() => { if (armed === uid) { armed = null; if (el.isConnected) draw(); } }, 3000); return; } armed = null; if (G.Cases.sell(uid)) { G.Audio.ui('ok'); G.Save.saveNow(); sel = 0; draw(); } }, { small: true }); bottom.appendChild(sb); }
       bottom.appendChild(btn('Drive This', () => { P.selectedCar = uid; G.Save.save(); G.Game.closeGarage(o.from, true); }, { small: true, primary: true, icon: 'play' }));
       U.garage.setCar(def, cfg);
     }
@@ -463,7 +469,7 @@ G.UI = (() => {
         left.appendChild(it);
       });
       const def = list[sel], cfg = { paint: def.paint, accent: def.accent, mods: {}, bought: [], condition: 'pristine' };
-      right.innerHTML = `<div class="maker">${def.maker} · ${def.cls} · <span style="color:${G.rarityOf(def).color}">${G.rarityOf(def).name.toUpperCase()}</span></div><h3>${def.name}</h3><div class="desc">${def.desc}</div>${stats(def, cfg)}<div class="sectionT">${def.stats.drive} · ${Math.round(def.stats.mass)} KG · PRISTINE</div>`;
+      right.innerHTML = `<div class="maker">#${G.carNum(def)} · ${def.maker} · ${def.cls} · <span style="color:${G.rarityOf(def).color}">${G.rarityOf(def).name.toUpperCase()}</span></div><h3>${def.name}</h3><div class="desc">${def.desc}</div>${stats(def, cfg)}<div class="sectionT">${def.stats.drive} · ${Math.round(def.stats.mass)} KG · PRISTINE</div>`;
       if (!G.Save.owns(def.id)) { const b = btn('Buy $' + lotPrice(def).toLocaleString(), () => { if (G.Economy.buyCar(def.id, lotPrice(def))) { G.Save.carConfig(def.id).condition = 'pristine'; G.Save.save(); G.Audio.ui('ok'); draw(); } }, { small: true, primary: true, icon: 'car' }); if (G.Economy.money < lotPrice(def)) b.setAttribute('disabled', ''); bottom.appendChild(b); }
       { const left = 600 - Math.floor(Date.now() / 1000) % 600; right.insertAdjacentHTML('beforeend', `<div class="sectionT">NEW STOCK IN ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · CASES ARE CHEAPER</div>`); }
       U.garage.setCar(def, cfg);
@@ -483,7 +489,7 @@ G.UI = (() => {
       const ex = []; for (let k = 0; k < 4; k++) ex.push(G.Cases.roll(c, 9000 + sel * 31 + k));
       right.innerHTML = `<div class="maker">${c.event ? 'EVENT CASE · ENDS IN ' + fmtLeft(c.ends - Date.now()) : 'CAR CASE'}</div><h3>${c.name.toUpperCase()}</h3><div class="desc">${c.event ? 'Event exclusive cars you cannot get anywhere else: ' + c.event.ids.map(id => G.Vehicles.get(id).name).join(', ') + '. Gone when the event ends.' : 'A random car, wrapped in a random cut of the sticker sheet. Sell duplicates for cash.'}</div>
         <div class="sectionT">YOU MIGHT GET</div><div class="peek">${ex.map(it => `<img src="${G.Cases.thumb(it.sheet)}" style="--rc:${(G.RARITY.find(r => r.id === it.rarity) || {}).color}">`).join('')}</div>
-        <div class="sectionT">ODDS</div>${G.RARITY.filter(r => r.id !== 'special' && (r.id !== 'mythic' || c.odds.mythic)).map(r => `<div class="odds"><i style="background:${r.color}"></i>${r.name}<b>${((c.odds[r.id] || 0) * 100).toFixed(1)}%</b></div>`).join('')}
+        <div class="sectionT">ODDS</div>${G.RARITY.filter(r => r.id !== 'unique' && (r.id !== 'mythic' || c.odds.mythic)).map(r => `<div class="odds"><i style="background:${r.color}"></i>${r.name}<b>${((c.odds[r.id] || 0) * 100).toFixed(1)}%</b></div>`).join('')}
         `;
       const b = btn('Open $' + c.price.toLocaleString(), () => openCase(c), { small: true, primary: true, icon: 'play' });
       if (G.Economy.money < c.price || spinning) b.setAttribute('disabled', '');

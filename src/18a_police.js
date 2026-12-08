@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // POLICE — wanted level (heat), pursuit units built on the same vehicle
 // controller and damage model as the player, grid-routed chase AI with
-// line-of-sight ramming, flashing light bars, sirens, escape and BUSTED.
+// line-of-sight ramming, flashing light bars, sirens and escape (BUSTED was removed in v2.6).
 // ---------------------------------------------------------------------------
 G.Police = (() => {
   // WANTED: crimes earn points; each level needs more than the last (5, 12, 21, 32, 45, 60 ...).
@@ -150,6 +150,7 @@ G.Police = (() => {
     return -vn;
   }
 
+  P.vcPair = vcPair;
   P.fixedStep = function (dt, player) {
     for (const u of P.units) u.vc.step(dt);
     // pursuit rams hurt the player far less than other crashes; a tank ram throws you into the air (not again for 3.5 s)
@@ -211,7 +212,7 @@ G.Police = (() => {
         P.waveSeen = false;
       }
       if (busting && player.speed < 1.6) P.bustT += dt; else P.bustT = Math.max(0, P.bustT - dt * 2);
-      if (P.bustT > 2.6) { P.bustT = 0; G.events.emit('busted', {}); }
+      if (P.bustT > 2.6) P.bustT = 0; // being boxed in no longer ends the run (v2.6: BUSTED removed)
     }
     G.Audio && G.Audio.siren(W > 0 && !P.calm && P.units.length ? M.clamp01(1 - nearest / 220) : 0, nearest < 25);
   };

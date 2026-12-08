@@ -15,10 +15,14 @@ G.MAPS = {
   lakeside: { id: 'lakeside', name: 'Lakeside', diff: 'MEDIUM', done: 10 },
   purple: { id: 'purple', name: 'Zone: Purple', diff: 'HARD', done: 10 },
   moon: { id: 'moon', name: 'M.O.O.N.', sub: 'Motor Overdrive Orbital Nightmare', diff: 'HARDER', done: 15, lock: 'Get wrecked on Lakeside at wanted 10 or higher' },
-  thai: { id: 'thai', name: 'Domain of Nubthong', diff: 'HARD', done: 15, lock: 'Reach wanted 15, then buy a plane ticket' },
+  winter: { id: 'winter', name: 'Frostbite', sub: 'Extra map', diff: 'MEDIUM', done: 10, extra: true },
+  midnight: { id: 'midnight', name: 'Midnight', sub: 'Extra map', diff: 'MEDIUM', done: 10, extra: true },
+  dust: { id: 'dust', name: 'Dust Bowl', sub: 'Extra map', diff: 'EASY', done: 10, extra: true },
+  nswitch: { id: 'nswitch', name: "Nubthong's Switch", sub: 'Beat him at 4 games for his car', diff: 'BOSS', lock: "Reach WANTED 20 in Nubthong's Sanctuary" },
+  thai: { id: 'thai', name: "Nubthong's Sanctuary", diff: 'HARD', done: 15, lock: 'Reach wanted 15, then buy a plane ticket' },
 };
 G.mapOpen = id => !!G.MAPS[id] && (!G.MAPS[id].lock || !!(G.Save && G.Save.data && (G.Save.data.unlocked || {})[id]));
-G.MAP = (() => { try { const m = new URLSearchParams(location.search).get('map') || localStorage.getItem('ucg_map'); return G.MAPS[m] ? m : 'lakeside'; } catch (e) { return 'lakeside'; } })();
+G.MAP = (() => { try { const m = new URLSearchParams(location.search).get('map') || localStorage.getItem('ucg_map'); return G.MAPS[m] && !G.MAPS[m].overlay ? m : 'lakeside'; } catch (e) { return 'lakeside'; } })();
 G.setMap = id => { if (!G.MAPS[id]) return; try { localStorage.setItem('ucg_map', id); } catch (e) {} if (id !== G.MAP) location.reload(); };
 
 const TAU = Math.PI * 2;

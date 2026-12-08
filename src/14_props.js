@@ -162,7 +162,7 @@ G.Props = (() => {
     const groups = [[], [], []];
     for (const t of G.CityBlocks.trees) {
       groups[t[4]].push(t);
-      G.World.add({ kind: 'cyl', cx: t[0], cz: t[2], r: 0.35 * t[3], y0: 0, y1: 6, surf: 'wood', noCamera: true });
+      t.solid = G.World.add({ kind: 'cyl', cx: t[0], cz: t[2], r: 0.35 * t[3], y0: 0, y1: 6, surf: 'wood', noCamera: true });
     }
     const rng = new G.RNG(31);
     const tint = new THREE.Color();
@@ -172,6 +172,7 @@ G.Props = (() => {
       list.forEach((t, i) => {
         Q.setFromAxisAngle(V.set(0, 1, 0), rng.range(0, TAU)); S.setScalar(t[3]); Mm.compose(V.set(t[0], t[1], t[2]), Q, S);
         bark.setMatrixAt(i, Mm); leaf.setMatrixAt(i, Mm);
+        addBreak({ kind: 'tree', x: t[0], y: t[1], z: t[2], rot: 0, scale: t[3], r: 0.35 * t[3] + 0.15, solid: t.solid, ims: [bark, leaf], idx: i, m: Mm.clone(), parts: [{ geo: types[ti].bark, mat: G.Materials.bark }, { geo: types[ti].leaf, mat: G.Materials.foliage }], tid: 'tree' + ti });
         tint.setHSL(0.27 + rng.range(-0.06, 0.05), rng.range(0.35, 0.6), rng.range(0.42, 0.58)); tint.multiplyScalar(1.9);
         if (rng.chance(0.08) && ti === 0) tint.setRGB(1.6, 0.9, 0.4);
         leaf.setColorAt(i, tint);
@@ -208,8 +209,7 @@ G.Props = (() => {
         if (e.b !== n) continue;
         const po = C.HR + 1.3, px = n.x - e.ux * po + e.rx * po, pz = n.z - e.uz * po + e.rz * po;
         const rot = Math.atan2(e.ux, e.uz);
-        poles.push({ x: px, z: pz, rot, node: n, axis: e.axis });
-        G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true });
+        poles.push({ x: px, z: pz, rot, node: n, axis: e.axis, solid: G.World.add({ kind: 'cyl', cx: px, cz: pz, r: 0.28, y0: 0, y1: 7, surf: 'metal', noCamera: true }) });
       }
     }
     const pg = sigGeo();
@@ -225,6 +225,8 @@ G.Props = (() => {
         lm.setColorAt(i * 3 + k, new THREE.Color(0.1, 0.1, 0.1));
       }
     });
+    poles.forEach((p, i) => { const m = new THREE.Matrix4(); pm.getMatrixAt(i, m); const lms = [0, 1, 2].map(k => { const q = new THREE.Matrix4(); lm.getMatrixAt(i * 3 + k, q); return q; });
+      addBreak({ kind: 'signal', x: p.x, y: C.CURB, z: p.z, rot: p.rot, scale: 1, r: 0.45, solid: p.solid, ims: [pm], idx: i, m, lamps: lm, lms, li: i * 3, parts: [{ geo: pg, mat: G.Materials.flatMetal }], tid: 'signal' }); });
     pm.castShadow = true; pm.frustumCulled = false; lm.frustumCulled = false;
     scene.add(pm); scene.add(lm);
     SIG.lamps = lm; SIG.list = poles;
@@ -367,6 +369,49 @@ G.Props = (() => {
     im.frustumCulled = false; im.layers.set(2); im.renderOrder = 5; scene.add(im); P.poolMesh = im;
   }
 
+  // ------------------------------------------------------------ breakables (street trees, signal poles)
+  // Solid until hit fast enough; then the solid is pulled, the instance hidden, and a debris copy topples over.
+  P.breaks = new Map();
+  function addBreak(b) { b.dead = false; const k = Math.floor(b.x / P.CELL) + ',' + Math.floor(b.z / P.CELL); let a = P.breaks.get(k); if (!a) P.breaks.set(k, (a = [])); a.push(b); }
+  function showBreak(b, on) {
+    for (const im of b.ims) { im.setMatrixAt(b.idx, on ? b.m : ZERO); im.instanceMatrix.needsUpdate = true; }
+    if (b.lamps) { for (let k = 0; k < 3; k++) b.lamps.setMatrixAt(b.li + k, on ? b.lms[k] : ZERO); b.lamps.instanceMatrix.needsUpdate = true; }
+  }
+  P.BREAK_SPEED = 9;
+  // call BEFORE world collision so a fast car smashes through instead of bouncing
+  P.breakThrough = function (b, source) {
+    const sp = Math.hypot(b.vx, b.vz); b.broke = 0;
+    if (sp < P.BREAK_SPEED) return 0;
+    const ca = Math.cos(b.heading), sa = Math.sin(b.heading), r = Math.max(b.hw, b.hl) + 1;
+    const x0 = Math.floor((b.x - r) / P.CELL), x1 = Math.floor((b.x + r) / P.CELL), z0 = Math.floor((b.z - r) / P.CELL), z1 = Math.floor((b.z + r) / P.CELL);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const a = P.breaks.get(i + ',' + j); if (!a) continue;
+      for (const o of a) {
+        if (o.dead || o.y > b.y + 1.6) continue;
+        const dx = o.x - b.x, dz = o.z - b.z, lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;
+        if (Math.abs(lx) > b.hw + o.r + 0.15 || Math.abs(lz) > b.hl + o.r + 0.15) continue;
+        P.smash(o, b.vx, b.vz, source);
+        const k = o.kind === 'tree' ? 0.3 : 0.22; b.vx *= 1 - k; b.vz *= 1 - k; b.broke++;
+      }
+    }
+    return b.broke;
+  };
+  P.smash = function (o, vx, vz, source) {
+    if (o.dead) return;
+    o.dead = true; showBreak(o, false); G.World.removeMany([o.solid]);
+    const sp = Math.hypot(vx, vz) || 1;
+    const fake = { type: { id: o.tid, parts: o.parts }, x: o.x, y: o.y, z: o.z, rot: o.rot, alive: false,
+      restore() { o.dead = false; showBreak(o, true); o.solid = G.World.add(o.solid); } };
+    const d = spawnDebris(fake);
+    if (d) {
+      if (o.kind === 'tree') d.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().extractRotation(o.m));
+      d.g.scale.setScalar(o.scale);
+      d.vel.set(vx * 0.35, 1.5 + sp * 0.05, vz * 0.35);
+      d.w.set(vz / sp, 0, -vx / sp).multiplyScalar(o.kind === 'tree' ? 1.6 : 2.2); // topple away from the car
+    }
+    G.events.emit('propHit', { prop: fake, type: o.kind, speed: sp, x: o.x, y: o.y, z: o.z, source });
+    if (G.FX && G.FX.impactSparks && o.kind === 'signal') G.FX.impactSparks(o.x, o.y + 0.8, o.z, 0, 0, 6);
+  };
+
   // ------------------------------------------------------------ collisions & knocking
   const near = [];
   P.queryNear = function (x, z, r) {
@@ -433,6 +478,7 @@ G.Props = (() => {
   }
   function releaseDebris(d, restore) {
     d.g.visible = false; (debrisPools[d.p.type.id] || []).push(d.g);
+    if (restore && d.p.restore) { d.p.restore(); return; }
     if (restore) { d.p.alive = true; d.p.dead = false; setInst(d.p); }
   }
   const dq = new THREE.Quaternion(), wv = new THREE.Vector3();

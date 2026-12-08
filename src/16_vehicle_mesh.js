@@ -368,15 +368,17 @@ G.VehicleFactory = (() => {
     }
     if (p.sharkFin) { const fp = prof(0.12), rp = prof(b.rw ? b.rw[0] + 0.03 : 0.3); const g = new THREE.Shape(); g.moveTo(0, 0); g.lineTo(rp.z - fp.z, 0); g.lineTo(0, Math.max(0.12, rp.ytop - fp.ytop) + 0.06); g.lineTo(0, 0); const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), paint); fin.rotation.y = -Math.PI / 2; fin.position.set(-0.015, fp.ytop - 0.01, fp.z); chassis.add(fin); chassis.userData.parts.push(fin); }
     if (p.louvres) { const lp0 = prof(0.12), lp1 = prof(b.rw ? Math.max(0.15, b.rw[0] - 0.02) : 0.3); for (let k = 0; k < 6; k++) { const q = (k + 0.5) / 6, lp = prof(0.12 + (lp1.z - lp0.z) / b.L * q); box(chassis, trim, lp.hw * 1.2, 0.025, 0.05, 0, lp.ytop + 0.02, lp.z, -0.3); } }
-    if (p.secondLife) { // Second Life charm: a gold winged mascot on the bonnet, like a luxury car's hood ornament
+    if (p.secondLife) { // Second Life charm: a gold extra-life token standing on the bonnet
       const hp = prof(0.93), gold = VF.emblemMat || (VF.emblemMat = new THREE.MeshStandardMaterial({ color: 0xf6c94a, metalness: 0.85, roughness: 0.25, emissive: 0x5a3a00 }));
+      const red = VF.tokenRed || (VF.tokenRed = new THREE.MeshStandardMaterial({ color: 0xe8384a, metalness: 0.2, roughness: 0.4, emissive: 0x3a0008 }));
       const g = new THREE.Group(); g.position.set(0, hp.ytop - 0.01, hp.z); g.scale.setScalar(1.5); chassis.add(g); chassis.userData.emblem = g;
-      const E = (geo, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, gold); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
-      E(new THREE.CylinderGeometry(0.045, 0.055, 0.04, 10), 0, 0.02, 0);                              // plinth
-      E(new THREE.CylinderGeometry(0.018, 0.03, 0.15, 8), 0, 0.11, 0.02, 0.55);                       // body, leaning into the wind
-      E(new THREE.SphereGeometry(0.026, 10, 8), 0, 0.19, 0.07);                                       // head
-      for (const s of [-1, 1]) { const w = E(new THREE.BoxGeometry(0.17, 0.008, 0.07), s * 0.08, 0.16, -0.01, 0, s * 0.35, s * 0.55); w.geometry.translate(0, 0, 0); } // swept wings
-      for (const s of [-1, 1]) E(new THREE.BoxGeometry(0.1, 0.006, 0.05), s * 0.07, 0.13, -0.04, 0, s * 0.5, s * 0.3);
+      const E = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+      E(new THREE.CylinderGeometry(0.03, 0.04, 0.03, 10), gold, 0, 0.015, 0);                                // little stand
+      E(new THREE.CylinderGeometry(0.085, 0.085, 0.022, 20), gold, 0, 0.115, 0, Math.PI / 2);                // the coin, standing up and facing forward
+      E(new THREE.TorusGeometry(0.075, 0.008, 6, 20), gold, 0, 0.115, 0);                                    // raised rim
+      const heart = new THREE.Shape(); heart.moveTo(0, -0.04); heart.bezierCurveTo(-0.06, 0, -0.04, 0.045, 0, 0.022); heart.bezierCurveTo(0.04, 0.045, 0.06, 0, 0, -0.04);
+      const hg = new THREE.ExtrudeGeometry(heart, { depth: 0.008, bevelEnabled: false, curveSegments: 6 });
+      for (const s of [-1, 1]) { const h = E(hg, red, 0, 0.115, s * 0.012, 0, s < 0 ? Math.PI : 0); h.position.z = s * 0.011 + (s < 0 ? -0.008 : 0) * 0; } // a heart on both faces
     }
     if (p.hoodVents) { const hp = prof(0.74); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) box(chassis, trim, 0.26, 0.03, 0.05, s * hp.hw * 0.42, hp.ytop + 0.03, hp.z - 0.12 + k * 0.1); }
     if (p.blower) {
@@ -471,7 +473,7 @@ G.VehicleFactory = (() => {
     const spec = {};
     if (p.swan) { // the Swanmobile: a swan pedalo on wheels. Neck and head at the front, fanned tail, wings that fold up the sides and spread to fly (17_vehicle.js)
       const orange = Mt.paint(def.accent || '#ff8a1a', 'none', '#111'), black = Mt.trim, S3 = (x, y, z) => new THREE.Vector3(x, y, z);
-      const add = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); if (chassis.userData.parts) chassis.userData.parts.push(m); return m; };
+      const add = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; }; // swan parts never tear off (a snapped neck left the head floating)
       const fp = prof(0.88), y0 = fp.ytop, z0 = fp.z;
       const neck = new THREE.CatmullRomCurve3([S3(0, y0 - 0.15, z0 - 0.3), S3(0, y0 + 0.45, z0 - 0.05), S3(0, y0 + 0.95, z0 - 0.42), S3(0, y0 + 1.45, z0 - 0.3), S3(0, y0 + 1.68, z0 + 0.02)]);
       add(new THREE.TubeGeometry(neck, 24, 0.14, 8, false), paint, chassis, 0, 0, 0);

@@ -252,7 +252,7 @@ G.HUD = (() => {
     army:   { hel: ['#5d6e34', '#46542a', '#2e381b'], uni: ['#617140', '#4a5730', '#323c20'], visor: null, badge: '#e8c84a', eye: '#1a1c20', skin: ['#e2ae84', '#c48f66', '#9c6c4a'], phone: '#2a2d33', light: '#7dff9a' },
     cop:    { hel: ['#2a3c62', '#1d2b48', '#111a2e'], uni: ['#2c4070', '#203054', '#142038'], visor: null, badge: '#ffd24a', eye: '#1a1c20', skin: ['#d9a37a', '#b8835c', '#8f6040'], phone: '#1a1d24', light: '#7ab8ff', cap: true },
     alien:  { hel: ['#86e070', '#62bd52', '#3e8a34'], uni: ['#b8c0c8', '#8a929a', '#5c636a'], visor: null, alien: true, badge: '#3dff8a', eye: '#0a0c0a', skin: ['#86e070', '#62bd52', '#3e8a34'], phone: '#20262a', light: '#3dff8a' },
-    nubthong: { hel: ['#5a3a22', '#46301c', '#2e1e10'], uni: ['#26345e', '#1b2747', '#121a33'], visor: null, hair: true, glasses: true, slim: true, badge: '#f2f2f2', eye: '#1a1c20', skin: ['#a8734c', '#8a5a38', '#6a4228'], phone: '#1a1d24', light: '#ffd166' },
+    nubthong: { hel: ['#8c5d38', '#72492a', '#56361e'], uni: ['#26345e', '#1b2747', '#121a33'], visor: null, hair: true, glasses: true, slim: true, badge: '#f2f2f2', eye: '#1a1c20', skin: ['#dcaa80', '#c48f66', '#a3714c'], phone: '#1a1d24', light: '#ffd166' },
     purple: { hel: ['#3a2350', '#26163a', '#150b22'], uni: ['#2a1a3c', '#1d1129', '#110a18'], visor: ['#ff4ad8', '#c21aa8', '#ffd0f4'], badge: '#4af0ff', eye: '#ff4ad8', skin: ['#cf9c78', '#ad7c5a', '#865c40'], phone: '#0e0a14', light: '#ff4ad8' },
   };
   function drawOp(cv, open, who, t = 0) {

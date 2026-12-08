@@ -68,7 +68,7 @@ G.WallRide = (() => {
     vc.yawRate = 0; vc.airTime = 0; vc.flipped = false;
     if (air) { vc.grounded = false; vc.pitch = M.clamp(-Math.asin(M.clamp(dir.y, -1, 1)), -1.2, 1.2) * 0.6; vc.pitchRate = 0; vc.rollRate = 0; P_.rightT = 1.5; }
     else { vc.pos.y = Wd.groundHeight(pos.x, pos.z, pos.y + 1.2); vc.vel.y = 0; vc.grounded = true; vc.pitch = vc.roll = 0; vc.vy = 0; }
-    if (R.dist > 25) { const pts = Math.min(400, Math.round(R.dist / 10) * 10); try { G.Score.trick('WALL RIDE', pts, [{ name: Math.round(R.dist) + ' M', add: +(Math.min(R.dist, 300) / 150).toFixed(1) }]); } catch (e) {} }
+    if (false && R.dist > 25) { const pts = Math.min(400, Math.round(R.dist / 10) * 10); try { G.Score.trick('WALL RIDE', pts, [{ name: Math.round(R.dist) + ' M', add: +(Math.min(R.dist, 300) / 150).toFixed(1) }]); } catch (e) {} }
     R.blendT = 0.45; G.events.emit('wallRide', { on: false, dist: R.dist });
   }
   // off the top of a wall onto the roof / off the bottom onto the street
@@ -116,7 +116,7 @@ G.WallRide = (() => {
     if (!R.on) return;
     const n = F.n.clone(), d = V().copy(Fw).multiplyScalar(v * 0.9).addScaledVector(n, 11).addScaledVector(UP, 3), sp = d.length();
     toNormal(V().copy(P).addScaledVector(n, 1.2), d.normalize(), sp, true);
-    try { G.Score.trick('WALL JUMP', 60, []); } catch (e) {}
+    // wall riding pays nothing: you could ride a wall forever
     G.Audio && G.Audio.jump && G.Audio.jump();
   };
 

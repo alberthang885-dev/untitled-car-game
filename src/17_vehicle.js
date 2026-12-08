@@ -188,18 +188,21 @@ G.VehicleController = class VehicleController {
       this.vel.x += (sh * f * 13 - ch * sd * 9) * dt; this.vel.z += (ch * f * 13 + sh * sd * 9) * dt;
       const hs = Math.hypot(this.vel.x, this.vel.z), cap = Math.max(this.s.topSpeed * 1.25, 34); if (hs > cap && (f || sd)) { const k = Math.max(cap / hs, 1 - 6 * dt); this.vel.x *= k; this.vel.z *= k; } }
     // controls: steer = yaw spin, Space + W/S = pitch (no barrel rolls)
-    this.airYaw = M.damp(this.airYaw, -this.steer * 3.4, 3, dt);
-    this.yawRate = M.damp(this.yawRate, this.airYaw, 2.2, dt);
+    const letGo = Math.abs(inp.steer) < 0.05; // let go of A/D (or Space): the spin stops instead of coasting round
+    this.airYaw = M.damp(this.airYaw, -this.steer * 3.4, letGo ? 10 : 3, dt);
+    this.yawRate = M.damp(this.yawRate, this.airYaw, letGo ? 8 : 2.2, dt);
     this.heading += this.yawRate * dt;
     // flips are deliberate: W/S pitch only while Space (handbrake) is held, otherwise the car levels along its arc
     // (holding the throttle over a jump used to flip the car into a crash landing)
     const pIn = inp.handbrake ? inp.brake - inp.throttle : 0;
     if (Math.abs(pIn) > 0.1) this.pitchRate += pIn * 7 * dt;
+    else if (!inp.handbrake && Math.abs(this.pitchRate) > 0.4 && this.flipHold) { this.pitchRate = M.damp(this.pitchRate, 0, 14, dt); } // Space released: the flip stops right away
     else {
       const hs = Math.hypot(this.vel.x, this.vel.z);
       const traj = Math.atan2(this.vel.y, Math.max(hs, 1)) * 0.65;
       this.pitchRate += (traj - this.pitch) * 3 * dt - this.pitchRate * 1.5 * dt;
     }
+    this.flipHold = Math.abs(pIn) > 0.1 ? true : Math.abs(this.pitchRate) > 0.4 ? this.flipHold : false;
     this.pitchRate = M.clamp(this.pitchRate, -5, 5);
     this.pitch += this.pitchRate * dt;
     this.rollRate += (-this.roll * 0.7 - this.rollRate * 0.9) * dt; // gentle: a big tumble can still land you on the roof
@@ -222,6 +225,7 @@ G.VehicleController = class VehicleController {
     const W = G.World;
     const body = this._body || (this._body = { x: 0, z: 0, y: 0, heading: 0, hw: 0, hl: 0, h: 1.3 });
     body.x = this.pos.x; body.z = this.pos.z; body.y = this.pos.y; body.heading = this.heading; body.hw = this.hw; body.hl = this.hl;
+    if (G.Props && G.Props.breakThrough) { const bb = this._bb || (this._bb = {}); bb.x = this.pos.x; bb.z = this.pos.z; bb.y = this.pos.y; bb.heading = this.heading; bb.hw = this.hw; bb.hl = this.hl; bb.vx = this.vel.x; bb.vz = this.vel.z; if (G.Props.breakThrough(bb, this === (G.Player && G.Player.vc) ? 'player' : 'npc')) { this.vel.x = bb.vx; this.vel.z = bb.vz; } }
     const cs = W.collideBody(body);
     this.impact = 0; this.scrape = 0;
     if (cs.count) {
@@ -323,6 +327,8 @@ G.VehicleController = class VehicleController {
         const sp = Math.hypot(this.vel.x, this.vel.z), va = Math.atan2(this.vel.x, this.vel.z);
         const d = M.wrap(this.heading - va);
         if (Math.abs(d) < 1.2 && grade !== 'crash') { const na = va + d * 0.5; this.vel.x = Math.sin(na) * sp; this.vel.z = Math.cos(na) * sp; }
+        // a landing bleeds speed (more after longer air), so the car is controllable straight away
+        if (airT > 0.35 && grade !== 'crash') { const k = 1 - 0.45 * M.clamp01((airT - 0.35) / 0.9); this.vel.x *= k; this.vel.z *= k; }
         this.vel.y = 0;
         this.heaveV -= Math.min(impactV, 25) * 0.11;
         this.landed = impactV;

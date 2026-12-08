@@ -21,7 +21,6 @@
   const putHandle = h => idb('readwrite', s => s.put(h, 'self')).catch(() => {});
 
   U.check = async function () {
-    if (G.Web && G.Web.hosted) return; // the website is always the newest version
     const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
     if (local && !/[?&]updtest/.test(location.search)) return; // the dev preview is always newest
     try {
@@ -34,7 +33,6 @@
 
   // ---- the menu badge (re-rendered whenever the main menu is built)
   U.render = function () {
-    if (G.Web && !G.Web.hosted) return U.renderMoved(); // downloaded copies: updates live on the website now
     if (!U.remote) return;
     const host = document.querySelector('.screen.hub');
     if (!host || host.querySelector('.upd')) return;

@@ -7,7 +7,7 @@
 // over at low speed, and die as full ragdolls at high speed (19a_ragdoll).
 // ---------------------------------------------------------------------------
 G.Peds = (() => {
-  const Pd = { list: [], cap: 200 };
+  const Pd = { list: [], cap: G.MAP === 'thai' ? 300 : 200, base: G.MAP === 'thai' ? 250 : G.MAP === 'dust' ? 45 : 150 };
   const C = G.City;
   const SKIN = ['#f1c9a5', '#e0ac82', '#c68642', '#8d5524', '#5a3a22', '#ffdbac', '#d9a27a'];
   const HAIR = ['#1a1410', '#3a2414', '#6a4422', '#b88a4a', '#d8c08a', '#8a8a8a', '#a8321e', '#222', '#4a2a1a'];
@@ -343,7 +343,7 @@ G.Peds = (() => {
   };
   Pd.update = function (dt, player) {
     const fx = player.pos.x, fz = player.pos.z;
-    const target = Math.min(Pd.cap, Math.round(150 * (G.Save.settings.peds || 1)));
+    const target = Math.min(Pd.cap, Math.round(Pd.base * (G.Save.settings.peds || 1)));
     if (!Pd.inited) { Pd.inited = true; for (let k = 0; k < target; k++) spawn(fx, fz, true); }
     for (let k = 0; k < 2 && Pd.list.length < target; k++) spawn(fx, fz, false);
     const vx = player.vel.x, vz = player.vel.z, sp = player.speed;

@@ -59,7 +59,7 @@ G.MOD_SLOTS = [
   for (const [c, n] of [['#ff8a2a', 'Backfire'], ['#4aa8ff', 'Blue Flame'], ['#6aff6a', 'Green Flame']]) A('fx_' + n.toLowerCase().replace(' ', ''), { slot: 'exhaustfx', name: n, price: 1100, desc: 'Flames from the exhaust at full throttle', parts: { flames: c } });
   G.Mods.equippedList = (cfg) => Object.values(cfg.mods || {}).map(id => G.Mods.get(id)).filter(Boolean);
   // [topSpeed, accel, nitro capacity] multipliers per rarity
-  G.Mods.RARITY_MUL = { common: [0.88, 0.82, 0.9], uncommon: [0.95, 0.92, 0.95], rare: [1.02, 1.0, 1.0], epic: [1.1, 1.1, 1.08], legendary: [1.2, 1.22, 1.15], mythic: [1.32, 1.38, 1.25] };
+  G.Mods.RARITY_MUL = { common: [0.88, 0.82, 0.9], rare: [1.02, 1.0, 1.0], epic: [1.1, 1.1, 1.08], legendary: [1.2, 1.22, 1.15], mythic: [1.32, 1.38, 1.25], unique: [1.38, 1.42, 1.3] };
   // best car the player owns, judged on unmodified pace (the Swanmobile copies it)
   G.Mods.bestDef = function () {
     let best = null, bs = -1;
@@ -67,7 +67,11 @@ G.MOD_SLOTS = [
     return best;
   };
   G.Mods.statsFor = function (def, cfg) {
-    if (def.copyBest) { const b = G.Mods.bestDef(); const s = b ? G.Mods.statsFor(b, null) : Object.assign({}, def.stats); s.mass = def.stats.mass; return s; } // no upgrades, no condition
+    if (def.copyBest) { // the Swanmobile: your fastest car's stock stats, then its own upgrades on top; extra tough
+      const b = G.Mods.bestDef(); const s = b ? G.Mods.statsFor(b, null) : Object.assign({}, def.stats); s.mass = def.stats.mass; s.armor = Math.max(s.armor || 1, 1.8);
+      if (cfg) for (const sl of G.MOD_SLOTS) { const m = G.Mods.get((cfg.mods || {})[sl.id]); if (m && m.stats) m.stats(s); }
+      return s;
+    }
     const s = Object.assign({}, def.stats);
     // calmer, easier cars: top speeds pulled together (fast cars lose most), more grip, gentler steering
     s.topSpeed = (30 + (s.topSpeed - 30) * 0.6) * 0.85; s.accel *= 0.85 * 0.9; s.nitroAccel *= 0.85 * 0.9; // 2026-12-05: every car 15% slower (user call: easier)
@@ -123,10 +127,11 @@ G.Economy = {
       if (e.airTime < 1.5) return; // little hops don't pay
       const flips = Math.floor(e.flips / (TAU * 0.92)), spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92));
       const air = Math.min(e.airTime, 6); // tractor beams and rockets can't print money
-      const chips = Math.round((10 + air * 15 + flips * 50 + spins * 30) / 5) * 5;
+      const dim = n => (1 - Math.pow(0.55, n)) / 0.45; // each extra flip/spin is worth less: 1, 1.55, 1.85, 2.0 ... (max 2.2)
+      const chips = Math.round((10 + air * 15 + dim(flips) * 50 + dim(spins) * 30) / 5) * 5;
       const mults = [];
       if (air > 1) mults.push({ name: 'AIR ' + e.airTime.toFixed(1) + 'S', add: +((air - 1) * 0.4).toFixed(1) });
-      if (flips) mults.push({ name: (flips > 1 ? flips + 'X ' : '') + 'FLIP', add: flips });
+      if (flips) mults.push({ name: (flips > 1 ? flips + 'X ' : '') + 'FLIP', add: +dim(flips).toFixed(1) });
       if (e.grade === 'clean' && e.impact < 17 && e.mis < 0.3) mults.push({ name: 'PERFECT LANDING', mul: 1.5 });
       G.Score.trick(flips ? 'STUNT' : spins ? 'SPIN' : e.airTime > 2.2 ? 'HUGE AIR' : 'AIR', chips, mults);
     });

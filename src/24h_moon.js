@@ -87,7 +87,7 @@ G.Moon = (() => {
   if (!MO.on) return MO;
 
   // ------------------------------------------------------------ on the moon
-  G.GRAVITY = 6.5; // low gravity: long floaty jumps over the craters
+  G.GRAVITY = 8.8; // low gravity: long floaty jumps over the craters
   const ec = G.Economy.add; G.Economy.add = function (amount, label, color) { return ec.call(G.Economy, amount > 0 && label !== 'SOLD' ? amount * 1.5 : amount, label, color); }; // money is easier up here
   G.Materials.common && (G.Materials.common.uGrey.value = 1);
   { const ob = G.Materials.ground.onBeforeCompile; G.Materials.ground.onBeforeCompile = sh => { ob(sh); sh.uniforms.uGrey = G.Materials.common.uGrey;

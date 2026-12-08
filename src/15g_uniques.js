@@ -1,0 +1,37 @@
+// ---------------------------------------------------------------------------
+// UNIQUE CARS — never in cases, never at the lot, can't be sold. Each one is
+// the reward for an achievement (23c_achievements.js, `car:` field).
+// ---------------------------------------------------------------------------
+(() => {
+  const V = G.Vehicles, base = V.get('vanta').body;
+  const B = o => Object.assign(JSON.parse(JSON.stringify(base)), o);
+  const U = (id, d) => V.add(id, Object.assign({ rarity: 'unique', event: 'unique', price: 300000 }, d));
+  U('u_halo', { name: 'HALO X', maker: 'APEX LABS', cls: 'CONCEPT HYPERCAR', paint: '#f4f6f8', accent: '#3ef0ff',
+    desc: 'For reaching 300 km/h. A concept car that escaped the motor show: closed wheels, glowing blue light bar.',
+    body: B({ L: 4.9, W: 2.08, clear: 0.08, WB: 2.85, wheelR: 0.36, wheelW: 0.32, rearWheelW: 0.37, track: 0.9,
+      top: [[0, 0.74], [0.1, 0.84], [0.26, 0.98], [0.42, 1.12], [0.52, 1.14], [0.64, 1.02], [0.8, 0.8], [1, 0.56]], belt: [0.76, 0.6], tumble: 0.9, crown: 0.16, plan: [0.16, 0.3], flare: 0.12, ws: [0.5, 0.74], rw: [0.3, 0.46], side: [0.4, 0.64] }),
+    parts: { head: 'bar', tail: 'bar', wing: 'ducktail', diffuser: true, splitter: true, sideIntake: true, exhaust: 'none', rims: 'aero', caliper: '#3ef0ff', midEngine: true, mirrors: false },
+    stats: { topSpeed: 106, accel: 18.4, brake: 33, grip: 15, turn: 2.1, drift: 0.6, driftGrip: 1.7, driftAngle: 0.48, nitro: 6.4, nitroAccel: 13.8, mass: 1400, drive: 'AWD', ev: true },
+    sound: { cyl: 2, base: 1.5, rough: 0.05, whine: 1.0 } });
+  U('u_goldrush', { name: 'GOLD RUSH', maker: 'MIDAS', cls: 'HYPERCAR', paint: '#d8a520', accent: '#1a1408',
+    desc: 'For earning a million dollars. Solid gold paint (not solid gold), quad pipes and a horseshoe grille.',
+    body: B({ L: 4.6, W: 2.06, clear: 0.11, WB: 2.72, wheelR: 0.37, wheelW: 0.33, rearWheelW: 0.38, track: 0.88,
+      top: [[0, 0.98], [0.1, 1.04], [0.22, 1.1], [0.38, 1.19], [0.52, 1.2], [0.64, 1.02], [0.76, 0.84], [0.9, 0.72], [1, 0.58]], belt: [0.92, 0.76], tumble: 0.6, crown: 0.08, plan: [0.08, 0.18], ws: [0.52, 0.68], rw: [0.3, 0.42], side: [0.36, 0.62] }),
+    parts: { head: 'quad', tail: 'bar', horseshoe: true, cline: true, wing: 'ducktail', exhaust: 'quad', diffuser: true, rims: 'multi', caliper: '#1a1408', midEngine: true, mirrors: true },
+    stats: { topSpeed: 107, accel: 17.6, brake: 32, grip: 14.5, turn: 2.05, drift: 0.6, driftGrip: 1.7, driftAngle: 0.48, nitro: 6.5, nitroAccel: 13.5, mass: 1850, drive: 'AWD' },
+    sound: { cyl: 16, base: 0.85, rough: 0.3, whine: 0.1 } });
+  U('u_museo', { name: 'MUSEO 1', maker: 'CURATOR', cls: 'HYPERCAR', paint: '#5a1a2a', accent: '#e8dcc0',
+    desc: 'For owning 50 cars. The exhibit you can drive: burgundy, cream leather, a wing like a gallery bench.',
+    body: B({ L: 4.7, W: 2.02, clear: 0.1, WB: 2.74, wheelR: 0.36, wheelW: 0.31, rearWheelW: 0.36, track: 0.88,
+      top: [[0, 0.84], [0.1, 0.92], [0.24, 1.0], [0.4, 1.12], [0.52, 1.14], [0.64, 1.0], [0.78, 0.8], [1, 0.54]], belt: [0.84, 0.66], tumble: 0.75, plan: [0.12, 0.24], flare: 0.08, ws: [0.55, 0.72], rw: [0.32, 0.42], side: [0.38, 0.62] }),
+    parts: { head: 'yshape', tail: 'twin', wing: 'gt', louvres: true, diffuser: true, splitter: true, sideIntake: true, exhaust: 'twinSide', rims: 'y5', caliper: '#e8dcc0', midEngine: true, mirrors: true },
+    stats: { topSpeed: 104, accel: 18, brake: 33, grip: 15, turn: 2.1, drift: 0.62, driftGrip: 1.7, driftAngle: 0.5, nitro: 6.3, nitroAccel: 13.4, mass: 1420, drive: 'RWD' },
+    sound: { cyl: 10, base: 1.05, rough: 0.3, whine: 0.1 } });
+  U('u_globe', { name: 'GLOBETROTTER', maker: 'APEX LABS', cls: 'HYPERCAR', paint: '#1a3a6a', accent: '#8bd12a',
+    desc: 'For completing every story map. Earth blue with continent green, shark fin, and enough fuel for a world tour.',
+    body: B({ L: 4.72, W: 2.04, clear: 0.09, WB: 2.72, wheelR: 0.36, wheelW: 0.32, rearWheelW: 0.37, track: 0.89,
+      top: [[0, 0.82], [0.1, 0.9], [0.24, 0.98], [0.38, 1.1], [0.5, 1.13], [0.62, 1.04], [0.76, 0.8], [0.9, 0.64], [1, 0.5]], belt: [0.82, 0.62], tumble: 0.8, plan: [0.12, 0.24], flare: 0.09, ws: [0.55, 0.72], rw: [0.32, 0.42], side: [0.38, 0.64] }),
+    parts: { head: 'slim', tail: 'bar', wing: 'big', sharkFin: true, canards: true, diffuser: true, splitter: true, sideIntake: true, exhaust: 'center', rims: 'aero', caliper: '#8bd12a', midEngine: true, mirrors: true },
+    stats: { topSpeed: 108, accel: 18.2, brake: 33, grip: 15, turn: 2.1, drift: 0.6, driftGrip: 1.7, driftAngle: 0.48, nitro: 6.5, nitroAccel: 14, mass: 1380, drive: 'AWD' },
+    sound: { cyl: 8, base: 1.1, rough: 0.28, whine: 0.12 } });
+})();

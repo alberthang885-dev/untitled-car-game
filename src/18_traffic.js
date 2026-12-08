@@ -8,7 +8,7 @@
 G.Traffic = (() => {
   const T = { cars: [], models: [], maxMoving: 115, near: 0, wrecks: 0, cidSeq: 0, claims: true };
   const C = G.City;
-  const MODEL_IDS = [['t_sedan', 28], ['t_hatch', 18], ['t_compact', 12], ['t_suv', 16], ['t_taxi', 10], ['t_van', 8], ['t_pickup', 8], ['t_police', 5], ['t_truck', 4], ['t_bus', 3]];
+  const MODEL_IDS = T.MODEL_IDS = [['t_sedan', 28], ['t_hatch', 18], ['t_compact', 12], ['t_suv', 16], ['t_taxi', 10], ['t_van', 8], ['t_pickup', 8], ['t_police', 5], ['t_truck', 4], ['t_bus', 3]];
   const Mm = new THREE.Matrix4(), Mw = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), S = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3();
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const tp = { x: 0, z: 0, dx: 0, dz: 0 }, tq = { x: 0, z: 0, dx: 0, dz: 0 };
@@ -184,7 +184,7 @@ G.Traffic = (() => {
     return nearE.length ? nearE : C.edges;
   };
   T.spawnAround = function (fx, fz, initial) {
-    const target = 96; // fixed for everyone: traffic density is not a setting (it changed how hard the game is)
+    const target = T.target || 96; // fixed for everyone: traffic density is not a setting (it changed how hard the game is)
     let moving = 0; for (const c of T.cars) if (c.state !== 'parked' && !c.dead) moving++;
     let tries = initial ? 400 : 6;
     const cam = G.CameraRig && G.CameraRig.cam;

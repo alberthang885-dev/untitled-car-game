@@ -15,7 +15,7 @@
   const rng = new G.RNG(424242);
   const used = new Set(V.all(d => !d.traffic).map(d => d.name));
   const name = () => { for (;;) { const n = rng.pick(ADJ) + ' ' + rng.pick(NOUN); if (!used.has(n)) { used.add(n); return n; } } };
-  for (let i = 0; i < 86; i++) {
+  for (let i = 0; i < 120; i++) { // v2.6: 34 more (was 86)
     const base = V.get(BASES[i % BASES.length]);
     const b = JSON.parse(JSON.stringify(base.body));
     const sL = rng.range(0.93, 1.08), sW = rng.range(0.96, 1.05), sH = rng.range(0.94, 1.06);
@@ -65,8 +65,7 @@
   }
 
   G.RARITY = [
-    { id: 'common', name: 'Common', color: '#9fb2c6', max: 8000 },
-    { id: 'uncommon', name: 'Uncommon', color: '#4f9dff', max: 16000 },
+    { id: 'common', name: 'Common', color: '#9fb2c6', max: 12000 }, // v2.6: Uncommon is gone; its cheaper half became Common, the rest Rare
     { id: 'rare', name: 'Rare', color: '#8c5cff', max: 30000 },
     { id: 'epic', name: 'Epic', color: '#ff4fd8', max: 50000 },
     { id: 'legendary', name: 'Legendary', color: '#ffb020', max: Infinity },
