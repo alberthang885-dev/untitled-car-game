@@ -116,38 +116,128 @@ G.Moon = (() => {
   }
   MO.init = function (scene) {
     if (MO.earth) return;
-    MO.earth = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.MeshBasicMaterial({ map: earthTex(), fog: false }));
+    MO.earth = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.MeshBasicMaterial({ map: earthTex(), fog: false })); flatMat(MO.earth.material);
     MO.earth.rotation.set(0.4, 0.6, 0.2); MO.earth.renderOrder = -998; scene.add(MO.earth);
     if (G.Water && G.Water.mesh && G.Water.mesh.material && G.Water.mesh.material.color) G.Water.mesh.material.color.set('#3a4048');
   };
 
-  // ------------------------------------------------------------ blocks: craters + sparse moon-base modules
-  const C = G.City, WAdd = o => G.World.add(o);
-  function crater(cx, cz, R, h) { // a ring of rim ramps: up the outside, down the inside, so you can launch over it from either side
-    const N = Math.max(10, Math.round(R * 0.9)), Lo = 7, Li = 4, w = (TAU * R / N) * 1.12;
-    for (let k = 0; k < N; k++) {
-      const a = (k / N) * TAU, ux = Math.cos(a), uz = Math.sin(a), rot = Math.atan2(-ux, -uz);
-      G.CityBlocks.addRamp(cx + ux * (R + Lo / 2), cz + uz * (R + Lo / 2), rot, Lo, w, C.CURB, h, 1, k % 2 ? '#8a8a90' : '#7e7e84');
-      G.CityBlocks.addRamp(cx + ux * (R - Li / 2), cz + uz * (R - Li / 2), rot, Li, w * 0.9, h, C.CURB, 1, '#5a5a60');
+  // ------------------------------------------------------------ a small world: the horizon curves away
+  // Every standard material bends its vertices down by distance from the camera (world space), so the
+  // ground visibly falls away like a small planet. Physics stays flat; only the picture curves.
+  MO.CURVE = 1 / (2 * 650); // drop = d^2 / 2R with R = 650 m: a properly small world
+  THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;',
+    '#ifndef NO_CURVE\n mvPosition = modelMatrix * mvPosition; { vec2 dd = mvPosition.xz - cameraPosition.xz; mvPosition.y -= dot(dd, dd) * ' + MO.CURVE.toFixed(8) + '; } mvPosition = viewMatrix * mvPosition;\n#else\n mvPosition = modelViewMatrix * mvPosition;\n#endif');
+  const flatMat = m => { m.defines = Object.assign(m.defines || {}, { NO_CURVE: '' }); m.needsUpdate = true; };
+
+  // ------------------------------------------------------------ terrain: bowl craters with raised rims, rolling regolith, boulders
+  const C = G.City, WAdd = o => G.World.add(o), feats = new Map();
+  function featuresOf(b) { // deterministic per block, shared by the mesh and the physics
+    const k = Math.round(b.cx) + ',' + Math.round(b.cz); let f = feats.get(k); if (f) return f;
+    const rng = new G.RNG(Math.abs(Math.round(b.cx) * 7919 + Math.round(b.cz) * 104729) + 11), lx = C.LXI, lz = C.LZI;
+    f = { craters: [], base: null, rocks: [] };
+    if (rng.chance(0.5)) f.base = { x: b.cx + rng.range(-lx + 34, lx - 34), z: b.cz + rng.range(-4, 4), r: 30 };
+    const n = f.base ? 1 + (rng.next() < 0.5 ? 1 : 0) : 2 + Math.floor(rng.next() * 3);
+    for (let i = 0; i < n + 6; i++) {
+      if (f.craters.length >= n) break;
+      const R = f.base ? rng.range(7, 12) : rng.range(8, Math.min(24, lz - 6)), x = b.cx + rng.range(-lx + R + 6, lx - R - 6), z = b.cz + rng.range(-lz + R + 5, lz - R - 5);
+      if (f.base && Math.hypot(x - f.base.x, z - f.base.z) < f.base.r + R + 8) continue;
+      if (f.craters.some(c => Math.hypot(c.x - x, c.z - z) < c.R + R + 4)) continue;
+      f.craters.push({ x, z, R, h: R * rng.range(0.24, 0.34), floor: rng.range(0, 0.2) });
     }
-    MO.craters = (MO.craters || 0) + 1;
+    for (let i = 0; i < 14; i++) { const x = b.cx + rng.range(-lx + 4, lx - 4), z = b.cz + rng.range(-lz + 4, lz - 4); if (f.base && Math.hypot(x - f.base.x, z - f.base.z) < f.base.r + 4) continue; f.rocks.push([x, z, rng.range(0.5, 1.6), rng.range(0, TAU)]); }
+    feats.set(k, f); return f;
   }
-  function module(ctx, rng, x, z) { // a moon-base cluster: domed habitat, a tall cylinder, an antenna mast
-    const fb = ctx.fb, r = rng.range(7, 11);
-    fb.facade(0, 3, 3, 1); fb.color('#e4e6ea');
-    for (let k = 0; k < 5; k++) { const a0 = (k / 5) * Math.PI / 2, a1 = ((k + 1) / 5) * Math.PI / 2; fb.cyl(x, C.CURB + Math.sin(a0) * r, z, r * Math.cos(a0), Math.sin(a1) * r - Math.sin(a0) * r, 18, true, k === 4 ? 0.01 : r * Math.cos(a1)); }
-    WAdd({ kind: 'cyl', cx: x, cz: z, r: r * 0.92, y0: 0, y1: C.CURB + r * 0.85, surf: 'roof' });
-    const tx = x + rng.pick([-1, 1]) * (r + 6), tz = z + rng.range(-4, 4), tr = rng.range(3, 4.5), th = rng.range(12, 22);
+  MO._feats = featuresOf;
+  function moonH(b, x, z) {
+    const f = featuresOf(b), lx = Math.abs(x - b.cx), lz = Math.abs(z - b.cz);
+    const edge = M.smoothstep(0, 9, Math.min(C.LXI - lx, C.LZI - lz)); if (edge <= 0) return 0;
+    let h = Math.max(0, (M.fbm2(x / 45, z / 45, 3) - 0.36) * 11) + Math.max(0, M.fbm2(x / 15 + 9, z / 15, 2) - 0.5) * 2.4; // rolling ground
+    if (f.base) h *= M.smoothstep(f.base.r, f.base.r + 14, Math.hypot(x - f.base.x, z - f.base.z)); // levelled for the base
+    for (const c of f.craters) {
+      const d = Math.hypot(x - c.x, z - c.z) / c.R; if (d > 2.4) continue;
+      const rim = d < 1 ? c.h * (c.floor + (1 - c.floor) * d * d * d) : c.h * Math.exp(-(((d - 1) * 2.6) ** 2)); // bowl inside, rim falling away outside
+      h = d < 1 ? rim : Math.max(h, rim);
+    }
+    return h * edge;
+  }
+  const base0 = G.City.base;
+  G.City.base = G.World.baseFn = function (x, z) {
+    const o = base0(x, z);
+    if (o.type === 'concrete') { const b = (C.ENDLESS && C.streamCell(x, z)) || C.blockAt(x, z); if (b) { o.h = C.CURB + moonH(b, x, z); o.type = 'dirt'; } }
+    return o;
+  };
+  function terrain(fb, b) {
+    const cs = 2.6, x0 = b.cx - C.LXI, z0 = b.cz - C.LZI, nx = Math.ceil(2 * C.LXI / cs), nz = Math.ceil(2 * C.LZI / cs), sx = 2 * C.LXI / nx, sz = 2 * C.LZI / nz;
+    const H = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H.push(C.CURB + 0.02 + moonH(b, x0 + i * sx, z0 + j * sz));
+    const col = new THREE.Color();
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const xa = x0 + i * sx, za = z0 + j * sz, h00 = H[j * (nx + 1) + i], h10 = H[j * (nx + 1) + i + 1], h01 = H[(j + 1) * (nx + 1) + i], h11 = H[(j + 1) * (nx + 1) + i + 1];
+      if (h00 + h10 + h01 + h11 < 4 * C.CURB + 0.1) continue; // flat: the lot underneath already shows
+      for (const t of [[[xa, h00, za], [xa, h01, za + sz], [xa + sx, h10, za]], [[xa + sx, h10, za], [xa, h01, za + sz], [xa + sx, h11, za + sz]]]) {
+        const e1 = [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], e2 = [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]];
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n) || 1;
+        const hy = (t[0][1] + t[1][1] + t[2][1]) / 3, g = 0.36 + Math.min(0.12, hy * 0.02) - (1 - Math.abs(n[1] / l)) * 0.3 + (M.noise2(t[0][0] * 0.3, t[0][2] * 0.3) - 0.5) * 0.06;
+        fb.color(col.setRGB(g, g, g * 1.02)); fb.tri(t[0], t[1], t[2], [n[0] / l, n[1] / l, n[2] / l]);
+      }
+    }
+  }
+  function rocks(fb, b) {
+    for (const [x, z, s, a] of featuresOf(b).rocks) {
+      const y = C.CURB + moonH(b, x, z) - s * 0.3;
+      fb.color(s > 1.2 ? '#6a6a70' : '#7c7c82'); fb.prism(x, z, s, 5, y, y + s * 0.9, a, {});
+      if (s > 1.1) WAdd({ kind: 'cyl', cx: x, cz: z, r: s * 0.85, y0: 0, y1: y + s * 0.8, surf: 'concrete' });
+    }
+  }
+
+  // ------------------------------------------------------------ moon base: domes joined by tubes, solar arrays, a landing pad, a dish
+  function dome(fb, x, z, r, y = C.CURB) {
+    fb.color('#e4e6ea');
+    for (let k = 0; k < 6; k++) { const a0 = (k / 6) * Math.PI / 2, a1 = ((k + 1) / 6) * Math.PI / 2; fb.cyl(x, y + Math.sin(a0) * r, z, r * Math.cos(a0), Math.sin(a1) * r - Math.sin(a0) * r, 20, true, k === 5 ? 0.01 : r * Math.cos(a1)); }
+    fb.color('#2a3a4a'); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; fb.box(x + Math.cos(a) * r * 0.86, y + r * 0.28, z + Math.sin(a) * r * 0.86, 1.2, 0.7, 0.2, -a + Math.PI / 2); } // window band
+    fb.color('#3dff8a'); fb.cyl(x, y + r - 0.2, z, 0.5, 0.5, 8, false);
+    WAdd({ kind: 'cyl', cx: x, cz: z, r: r * 0.92, y0: 0, y1: y + r * 0.85, surf: 'roof' });
+  }
+  function tube(fb, ax, az, bx, bz) {
+    const L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
+    fb.color('#d2d6dc'); fb.box(cx, C.CURB, cz, 3.2, 2.8, L, rot); fb.color('#9aa0a8'); for (let s = -L / 2 + 2; s < L / 2; s += 4) fb.box(cx + Math.sin(rot) * s, C.CURB, cz + Math.cos(rot) * s, 3.5, 3.0, 0.4, rot);
+    WAdd({ kind: 'box', cx, cz, hx: 1.6, hz: L / 2, rot, y0: 0, y1: C.CURB + 2.8, surf: 'metal' });
+  }
+  function solar(fb, x, z, rot, n) {
+    for (let i = 0; i < n; i++) { const ox = x + Math.cos(rot) * i * 5.2, oz = z - Math.sin(rot) * i * 5.2;
+      fb.color('#8a9098'); fb.box(ox, C.CURB, oz, 0.3, 1.6, 0.3, rot);
+      fb.color('#1c2c5a'); fb.box(ox, C.CURB + 1.6, oz, 4.6, 0.12, 2.8, rot); fb.color('#c8ccd2'); fb.box(ox, C.CURB + 1.72, oz, 4.6, 0.03, 0.1, rot); }
+  }
+  function pad(fb, x, z, ctx) {
+    fb.color('#4a4a50'); fb.prism(x, z, 11, 8, C.CURB, C.CURB + 0.35, Math.PI / 8, {});
+    fb.color('#e8b020'); fb.box(x - 2.2, C.CURB + 0.35, z, 0.9, 0.03, 6); fb.box(x + 2.2, C.CURB + 0.35, z, 0.9, 0.03, 6); fb.box(x, C.CURB + 0.35, z, 3.6, 0.03, 0.9);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + Math.PI / 8; ctx.beacons && ctx.beacons.push([x + Math.cos(a) * 10.4, C.CURB + 0.6, z + Math.sin(a) * 10.4]); }
+  }
+  function dish(fb, x, z) {
+    fb.color('#9aa0a8'); fb.cyl(x, C.CURB, z, 0.4, 7, 8, true); fb.box(x, C.CURB + 7, z, 1.2, 0.8, 1.2);
+    fb.color('#e8eaee'); fb.cyl(x, C.CURB + 7.8, z + 0.6, 0.6, 1.6, 16, true, 3.6); fb.color('#9aa0a8'); fb.cyl(x, C.CURB + 8.4, z + 0.6, 0.12, 2.6, 6, true);
+    WAdd({ kind: 'cyl', cx: x, cz: z, r: 0.6, y0: 0, y1: C.CURB + 7.5, surf: 'metal' });
+  }
+  function baseCluster(ctx, rng, B, b) {
+    const fb = ctx.fb, x = B.x, z = B.z;
+    fb.facade(0, 3, 3, 1);
+    const r0 = rng.range(8, 10); dome(fb, x, z, r0);
+    const side = rng.pick([-1, 1]), x2 = x + side * (r0 + 13), z2 = z + rng.range(-3, 3), r2 = rng.range(5, 6.5);
+    dome(fb, x2, z2, r2); tube(fb, x + side * r0 * 0.9, z, x2 - side * r2 * 0.9, z2);
+    // tower
+    const tx = x - side * (r0 + 6), tz = z + rng.range(-6, 6), tr = rng.range(2.6, 3.6), th = rng.range(12, 20);
     fb.color('#cfd3d8'); fb.cyl(tx, C.CURB, tz, tr, th, 14, true); fb.color('#3dff8a'); fb.cyl(tx, C.CURB + th - 1.2, tz, tr + 0.15, 0.5, 14, false);
-    WAdd({ kind: 'cyl', cx: tx, cz: tz, r: tr, y0: 0, y1: C.CURB + th, surf: 'roof' });
-    fb.color('#9aa0a8'); fb.cyl(x - (tx - x) * 0.6, C.CURB, z + r * 0.7, 0.25, 14, 6, true);
-    ctx.beacons && ctx.beacons.push([x - (tx - x) * 0.6, C.CURB + 14.3, z + r * 0.7]);
+    WAdd({ kind: 'cyl', cx: tx, cz: tz, r: tr, y0: 0, y1: C.CURB + th, surf: 'roof' }); ctx.beacons && ctx.beacons.push([tx, C.CURB + th + 0.3, tz]);
+    tube(fb, tx + side * tr * 0.9, tz, x - side * r0 * 0.9, z);
+    solar(fb, x - 10, z + (C.LZI - 8) * (rng.chance(0.5) ? 1 : -1), 0, 5);
+    const px = x2 + side * 22;
+    if (Math.abs(px - b.cx) < C.LXI - 12 && rng.chance(0.7)) pad(fb, px, z2, ctx); else dish(fb, x2 + side * 11, z2 + (z2 > b.cz ? -8 : 8));
   }
   MO.fill = function (ctx, b, rng) {
-    const lx = C.LXI, lz = C.LZI;
-    if (rng.chance(0.45)) module(ctx, rng, b.cx + rng.range(-lx + 20, lx - 20), b.cz + rng.range(-lz + 14, lz - 14));
-    else crater(b.cx + rng.range(-lx + 30, lx - 30), b.cz, rng.range(14, Math.min(22, lz - 9)), rng.range(2.4, 3.6));
-    if (rng.chance(0.35)) crater(b.cx + (rng.chance(0.5) ? -1 : 1) * (lx - 20), b.cz + rng.range(-6, 6), rng.range(9, 12), rng.range(2, 2.8));
+    const f = featuresOf(b);
+    ctx.fb.facade(0, 3, 3, 1);
+    terrain(ctx.fb, b); rocks(ctx.fb, b);
+    if (f.base) baseCluster(ctx, rng, f.base, b);
+    MO.craters = (MO.craters || 0) + f.craters.length;
   };
   return MO;
 })();

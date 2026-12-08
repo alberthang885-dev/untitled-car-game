@@ -1,8 +1,15 @@
-# Untitled Car Game v2.6: Nubthong's Switch
+# Untitled Car Game v2.6.1: Small World
 ## ⬇️ Download **`Untitled-Car-Game.html`** below, then double-click it to play.
 
 ## 🆕 What's new
 
+### M.O.O.N. remade
+- **It looks like a small planet now:** the ground curves away towards the horizon, so from up high you can see the edge of the world.
+- **Real craters:** bowls with raised rims, from 8 to 24 m across. Drive up a rim and launch across.
+- **Rolling ground and boulders** between the craters.
+- **Bigger moon bases:** domes with windows, connecting tubes, a tower, solar panel rows, and a landing pad or radar dish.
+
+## Earlier: v2.6
 ### Nubthong's Switch
 - **Nubthong's Car is now much harder to get.** Reach **wanted 20** in Nubthong's Sanctuary and he challenges you to the games on his Switch.
 - **Nubthong's Switch** is a new map. It stays hidden in Map Select until you unlock it. Its four arenas float high above the city, and you play every game in your own car against Nubthong in his:
