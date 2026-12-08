@@ -1,12 +1,22 @@
-# Untitled Car Game v2.4: Stat Bars Fixed
+# Untitled Car Game v2.5: Moon Music
+## 🌐 Play it at https://untitled-car-game.pages.dev
+
+The website is always the newest version. Prefer a file? Under **Assets** below, click **`Untitled-Car-Game.html`**, then double-click it.
+
 ## 🆕 What's new
+
+### M.O.O.N. has its own soundtrack
+- **The Filibuster Invasion** now plays on the moon map.
+- Maps can each have their own music now. On a map with its own track, that track plays even if you've loaded your own music in Settings.
+
+## Earlier: v2.4
 
 ### Garage stat bars
 - **Bars now match the real stats.** The Pocket Rocket's bar used to show its speed from before its nerf, so it looked faster than the Yellow Menace. Now every bar uses the car's actual stats, rarity bonus included.
 - **Bigger differences:** Top speed, acceleration and nitro bars are spread out much more, so a starter car and a hypercar look nothing alike.
 - **Off the charts:** the very best cars' bars glow gold and run **past the end** of the bar.
 
-## Earlier: v2.3
+### Earlier: v2.3
 
 ### The game is now a website
 - Play at **https://untitled-car-game.pages.dev**: no download, no UPDATE button, always the newest version.

@@ -247,12 +247,13 @@ G.Audio = (() => {
   }
   function playBlob(blob, name) { playSrc(URL.createObjectURL(blob), name); }
   // the built-in track (embedded at build time from lakeside/music/) plays when no own track is loaded
-  function playBuiltin() { if (window.UCG_MUSIC) playSrc(window.UCG_MUSIC.src, window.UCG_MUSIC.name); }
+  const mapTrack = () => (window.UCG_MAP_MUSIC || {})[G.MAP];
+  function playBuiltin() { const m = mapTrack(); if (m) return playSrc(m.src, m.name); if (window.UCG_MUSIC) playSrc(window.UCG_MUSIC.src, window.UCG_MUSIC.name); }
   // browsers block audio until the first click/key: retry then
   const kick = () => { if (A.music.el && A.music.el.paused) A.music.el.play().catch(() => {}); };
   addEventListener('pointerdown', kick); addEventListener('keydown', kick);
   A.musicVolume = function () { if (A.music.el) A.music.el.volume = A.muted ? 0 : M.clamp01((G.Save.settings.musicVolume ?? 1) * (0.6 + 0.4 * (G.Save.settings.volume ?? 0.75))); };
-  A.loadMusic = async function () { try { const r = await idbGet(); if (r && r.blob) { playBlob(r.blob, r.name); return; } } catch (e) { /* no storage */ } playBuiltin(); };
+  A.loadMusic = async function () { if (mapTrack()) { playBuiltin(); return; } /* a map with its own soundtrack (music/maps/) always plays it */ try { const r = await idbGet(); if (r && r.blob) { playBlob(r.blob, r.name); return; } } catch (e) { /* no storage */ } playBuiltin(); };
   A.setMusicFile = async function (file) { playBlob(file, file.name); try { await idbPut({ blob: file, name: file.name }); } catch (e) { /* session only */ } };
   A.clearMusic = async function () { if (A.music.el) { A.music.el.pause(); A.music.el = null; } A.music.name = ''; try { await idbPut(null); } catch (e) {} playBuiltin(); G.events.emit('musicChanged', A.music); };
   G.events.on('settings', () => A.musicVolume());

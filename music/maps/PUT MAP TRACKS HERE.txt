@@ -1,0 +1,2 @@
+Put a track named after a map here to give that map its own music, e.g. moon.mp3 (M.O.O.N.), thai.mp3, purple.mp3, lakeside.mp3.
+Then run: node lakeside/build.js

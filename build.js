@@ -31,6 +31,13 @@ window.UCG_MUSIC = { name: ${JSON.stringify(path.basename(t, path.extname(t)))},
 ` + game;
     musicNote = 'music: ' + t;
   }
+  // per-map tracks: music/maps/<mapId>.mp3 (e.g. moon.mp3) plays on that map instead
+  const mapDir = path.join(musicDir, 'maps'), mapMusic = {};
+  if (fs.existsSync(mapDir)) for (const f of fs.readdirSync(mapDir).filter(f => MIME[path.extname(f).toLowerCase()]).sort((a, b) => rank(a) - rank(b))) {
+    const id = path.basename(f, path.extname(f)).toLowerCase(); if (mapMusic[id]) continue;
+    mapMusic[id] = { name: id, src: 'data:' + MIME[path.extname(f).toLowerCase()] + ';base64,' + fs.readFileSync(path.join(mapDir, f)).toString('base64') };
+  }
+  if (Object.keys(mapMusic).length) { game = 'window.UCG_MAP_MUSIC = ' + JSON.stringify(mapMusic) + ';' + String.fromCharCode(10) + game; musicNote += ' + map tracks: ' + Object.keys(mapMusic).join(', '); }
 }
 // Guard against accidentally closing the inline <script> tag.
 if (/<\/script/i.test(game)) throw new Error('A source file contains "</script" — split it, e.g. "<\\/script".');
