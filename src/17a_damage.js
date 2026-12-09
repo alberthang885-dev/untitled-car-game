@@ -82,7 +82,7 @@ G.Damage = (() => {
         const thr = light ? 4 : mat === G.Materials.chrome ? 11 : mat === G.Materials.carbon ? 7 : 8;
         return { mesh: m, light, thr, attached: true };
       });
-      this.wheelDmg = [0, 0, 0, 0]; this.bent = [0, 0, 0, 0]; this.missing = [false, false, false, false];
+      const nW = (visual && visual.wheels && visual.wheels.length) || 4; this.wheelDmg = Array(nW).fill(0); this.bent = Array(nW).fill(0); this.missing = Array(nW).fill(false); // six-wheelers too
       this.pull = 0; this.glassBroken = 0;
       const b = visual.def.body;
       this.engineZ = b.L * 0.32 * (visual.def.parts && visual.def.parts.wing === 'big' ? -1 : 1);
@@ -216,7 +216,7 @@ G.Damage = (() => {
         const a = pn.mesh.geometry.attributes.position; a.array.set(pn.orig); a.needsUpdate = true; pn.mesh.geometry.computeVertexNormals(); pn.mesh.geometry.computeBoundingSphere();
       }
       for (const q of this.inner) q.mesh.position.copy(q.orig);
-      this.wheelDmg = [0, 0, 0, 0]; this.bent = [0, 0, 0, 0];
+      this.wheelDmg = this.wheelDmg.map(() => 0); this.bent = this.bent.map(() => 0);
       if (this.v.paint && this.v.paint.userData.uBurn) this.v.paint.userData.uBurn.value = 0;
       this.graceT = G.time + 2;
       if (this.vc) { const p = this.vc.pos; G.FX && G.FX.dustBurst && G.FX.dustBurst(p.x, p.y, p.z, 2); this.vc.vel.y = Math.max(this.vc.vel.y, 0) + 5; G.FX && G.FX.revive && G.FX.revive(this.vc); }

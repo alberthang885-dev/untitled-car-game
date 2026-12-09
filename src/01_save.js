@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 G.Save = {
   KEY: 'lakesideRush.save.v1',
-  VERSION: 9,
+  VERSION: 11,
   data: null,
   _timer: 0,
 
@@ -74,6 +74,13 @@ G.Save = {
       if (!(d.unlocked || {}).thai) d.reached15 = false;
       d.version = 9;
     },
+    // v2.6.3: the achievement Unique cars now need several long achievements each, so every copy given out before is taken back
+    9: (d) => {
+      const U = ['u_halo', 'u_goldrush', 'u_museo', 'u_globe'], P = d.player || {}, isU = id => U.includes(id) || (P.cars && P.cars[id] && U.includes(P.cars[id].model));
+      if (Array.isArray(P.owned)) { const gone = new Set(P.owned.filter(isU)); P.owned = P.owned.filter(id => !gone.has(id)); for (const id of gone) if (P.cars) delete P.cars[id]; if (!P.owned.length) P.owned = ['comet', 'cab']; if (!P.owned.includes(P.selectedCar)) P.selectedCar = P.owned[0]; }
+      d.version = 10;
+    },
+    10: (d) => { if (d.ach) delete d.ach.tutorial; d.version = 11; }, // the Licensed Driver achievement is gone
     4: (d) => { if (d.settings && (d.settings.musicVolume ?? 0.6) <= 0.6) d.settings.musicVolume = 1.0; d.version = 5; },
   },
 

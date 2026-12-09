@@ -487,7 +487,7 @@ G.Props = (() => {
     if (restore && d.p.restore) { d.p.restore(); return; }
     if (restore) { d.p.alive = true; d.p.dead = false; setInst(d.p); }
   }
-  const dq = new THREE.Quaternion(), wv = new THREE.Vector3();
+  const dq = new THREE.Quaternion(), wv = new THREE.Vector3(), dc = new THREE.Vector3();
   P.update = function (dt, focus) {
     updateSignals(dt);
     for (let i = P.debris.length - 1; i >= 0; i--) {
@@ -513,6 +513,8 @@ G.Props = (() => {
         if (wl > 1e-3) { dq.setFromAxisAngle(wv.copy(d.w).divideScalar(wl), wl * dt); g.quaternion.premultiply(dq); }
         if (d.vel.lengthSq() < 0.05 && g.position.y - gh < 0.05) d.rest += dt;
       }
+      // (v2.6.3) a knocked prop flying along with you (a lamp post knocked at speed) used to fill the screen: hide it while it's at the lens
+      { const h = d.p.type.h || 1; dc.set(0, h / 2, 0).applyQuaternion(g.quaternion).add(g.position); g.visible = dc.distanceToSquared(G.CameraRig.cam.position) > (h / 2 + 2.5) ** 2; }
       const far = !focus || (g.position.x - focus.x) ** 2 + (g.position.z - focus.z) ** 2 > 90 * 90;
       if (d.life > 25 && far) { P.debris.splice(i, 1); releaseDebris(d, true); }
       else if (d.life > 60) { P.debris.splice(i, 1); releaseDebris(d, true); }

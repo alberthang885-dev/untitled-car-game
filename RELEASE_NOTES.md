@@ -1,7 +1,61 @@
-# Untitled Car Game v2.6.2: New Ground
+# Untitled Car Game v2.6.3: No Escape
 ## ⬇️ Download **`Untitled-Car-Game.html`** below, then double-click it to play.
 
 ## 🆕 What's new
+
+### The police never give up
+- **You can't escape any more.** Once they're after you, the chase only ends when you're wrecked.
+- **More police, sooner.** They spawn about twice as often, and more of them can chase you at once.
+- **Harder to outrun.** From wanted 3 they match your car's speed, and they get faster than you at higher levels. Units that fall far behind speed up to catch you.
+- **Spike strips (wanted 2+).** They're laid across the road ahead of you. Drive over one and your tyres shred: you lose speed and the car wobbles and drags for a few seconds.
+- **Roadblocks (wanted 3+).** Two cruisers park across the road with barriers between them. Hit a barrier fast and you burst through, but you lose speed. Hit it slowly and it stops you dead. The cruisers join the chase when you get close.
+
+### Nubthong's Switch
+- **A new game menu.** Nubthong's console now has a carousel of the ten games, each with its own cover art, plus the rules, whether you've beaten it and your wins and losses against him. Its screen is a window into the selected game: the camera flies round that game's stadium as you scroll. Works with arrows, A/D, the mouse wheel, clicks and a gamepad, and it reopens on the game you just played.
+- **Every game is its own world.** The ten arenas are far apart, each sealed inside its own stadium with stands, a crowd and a lit roof, and there's no city under or around them any more. The floor runs right up to the stands, and the walls stop the camera too, so you never see outside.
+- **Bump Ring and Crumble have a pit.** Falling off now drops you into a pit inside the stadium instead of into the void, and Crumble's tiles land on its floor.
+- **The corner label and minimap show the game you're in.** The race shows its track, the others their pitch, with Nubthong as a red dot. There's no traffic, police or wanted meter on the Switch.
+- **Temple Circuit:** a catch fence now runs along the barriers, so you can't crash over them and out of the circuit. If you're ever thrown out anyway, you're put straight back on the track.
+- **Fair games.** Nubthong is never faster than your car now; he used to drive his own hypercar in every game.
+- **Bullseye:** he no longer stops almost dead on the centre every time. He lands a few metres off, so a good stop beats him.
+- **Rocket Ball:** he reacts slower, misjudges the ball sometimes and kicks it softer than you do.
+- **Hill Hold:** fixed him getting stuck between the ramps, and flying off the top.
+- **Temple Circuit:** Nubthong no longer speeds up when he's behind you.
+
+### The Chief
+- **From wanted 15 the Chief takes over the radio:** a big police chief in mirrored sunglasses, with a new line as your wanted level climbs.
+- **At wanted 35 he chases you personally,** in the **Chimera Monstrosity**: a huge black six-wheeled truck with two machine-gun turrets, a cannon, rocket pods, chainsaws on the front and rocket boosters. It hits back hard and fires its boosters to catch up when you pull away. Wreck it for an achievement, but he just brings it back.
+- **Reach wanted 40 and he gives up.** Everyone stands down, he pulls up beside you, tosses you the keys and hands the truck over. You get the **Chimera Monstrosity** achievement and drive off in it.
+- **The Chimera Monstrosity** is slow (about 190 km/h) but nearly impossible to break, and every weapon fires by itself at anything chasing you.
+
+### Unique cars and achievements
+- **Each achievement unique car is now a questline:** a numbered chain of 5–9 achievements. The Achievements screen shows every questline, ticks off what you've done and highlights the next step with your progress.
+  - **HALO X:** big air, flips (now up to a quadruple), a 15 s drift, 300 then 350 km/h, 1,000 near misses and 2,000 km.
+  - **GOLD RUSH:** $1M, wanted 20, $10M in the bank at once, 500 police wrecked, $25M earned and wanted 25.
+  - **MUSEO 1:** 50 cars, a Mythic, 100 cases opened, 5 Mythics, 120 cars and 500 cases opened.
+  - **GLOBETROTTER:** the world tour, every map, all of Nubthong's games, 48 hours played and 5,000 km.
+  - **CHIMERA MONSTROSITY:** wanted 15, 20, 25, 30, 35 and 40.
+- **New achievements:** Quad Squad, Escape Velocity (350 km/h), Needle Threader, Money Bin, Mythology, Case Opener, Case Closed, Long Haul, wanted 25 / 30 / 35, The Bigger They Are (wreck the Chief's truck) and Chimera Monstrosity.
+- **Licensed Driver is gone** (the tutorial achievement).
+- **Everyone who had the four unique cars has lost them** and must earn them again.
+- **The Swanmobile** now always copies your **fastest** car, and is never tougher than it.
+
+### Driving and sound
+- **Flips:** letting go of Space mid-flip no longer spins you backwards. The car finishes the flip the way it was going, then lands level.
+- **Spins pay properly:** every spin in the air adds cash and a multiplier, and from three spins on there's a growing SPIN FRENZY bonus. Two spins now pay about $1,350 (was about $330), and one spin jump pays at most **$20,000**.
+- **Better engine sound:** an exhaust note with real resonance, the engine breathing in time with its revs, turbo whistle, blow-off and crackles when you lift off, and a rev-limiter stutter.
+
+### Other
+- **M.O.O.N. ground fixed.** The regolith is one continuous surface now. The black ragged edges and the mottled, wet look are gone.
+- **Knocked-over props stay out of your face.** A lamp post you hit at speed could fly along with your car and fill the screen; it now hides while it's right at the camera.
+- **M.O.O.N. gravity is stronger,** so you can't stay in the air forever: a normal jump lasts about a quarter less, and nitro in the air no longer beats gravity. Holding nitro used to keep you up for about 12 s; now it's about 6 s.
+- **M.O.O.N.:** the ground is cratered grey regolith everywhere. The white patches with ragged edges are gone, the pavements no longer glare, and shadows are dark grey instead of black holes.
+- **Cases:** after opening a case you go back to the case list with that case still selected, so you can open another straight away.
+- **Update button:** it's back in the top left all the time. It shows when an update is ready, and clicking it otherwise checks for one.
+- **Website removed:** the game is just the downloadable HTML file again.
+- **Much shorter save codes:** a save code now holds just the ids of your cars plus your money and progress, so it's about 7 times shorter. Paint, wraps and mods don't carry over: case cars get a fresh wrap when you paste the code. Old save codes still work.
+
+## Earlier: v2.6.2
 
 ### Frostbite, Midnight and Dust Bowl rebuilt
 They're no longer Lakeside with different weather. Each map now has its own ground and buildings.

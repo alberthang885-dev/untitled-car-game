@@ -18,6 +18,7 @@ G.Game = (() => {
       const scene = Gm.scene = new THREE.Scene();
       G.Sky.init(scene); G.Moon && G.Moon.init && G.Moon.on && G.Moon.init(scene); G.Thai && G.Thai.init && G.Thai.on && G.Thai.init(scene); G.Extra && G.Extra.on && G.Extra.init(scene); G.NSwitch && G.NSwitch.on && G.NSwitch.init(scene);
       L.set(0.12, 'Paving the streets'); await nextFrame();
+      const keep = new Set(scene.children); // Nubthong's Switch: everything built from here to the people is the city, and gets hidden (24m_switch.js)
       G.Ground.build(scene);
       L.set(0.3, 'Raising the skyline'); await nextFrame();
       G.CityBlocks.build(scene);
@@ -35,6 +36,7 @@ G.Game = (() => {
       G.Traffic.init(scene);
       L.set(0.8, 'Filling the sidewalks'); await nextFrame();
       G.Peds.init(scene);
+      if (G.NSwitch.on) { for (const o of [G.Player.visual.root, G.Player.visual.blob]) keep.add(o); G.NSwitch.hideCity(scene, keep); }
       G.Ragdoll.init(scene);
       G.FX.init(scene);
       G.Police.init(scene);
@@ -202,9 +204,9 @@ G.Game = (() => {
         G.time += dt;
         G.CameraRig.cinematic(dt);
         menuFocus.pos.copy(G.CameraRig.look); menuFocus.pos.y = 0;
-        G.Traffic.update(dt, menuFocus);
+        if (!G.NSwitch.on) G.Traffic.update(dt, menuFocus);
         G.Damage.update(dt);
-        G.Peds.update(dt, menuFocus);
+        if (!G.NSwitch.on) G.Peds.update(dt, menuFocus);
         G.Ragdoll.update(dt, menuFocus);
         G.Props.update(dt, menuFocus.pos);
         G.FX.update(dt);
@@ -223,15 +225,15 @@ G.Game = (() => {
     while (Gm.acc >= Gm.STEP && n < 10) { P.fixedStep(Gm.STEP); G.Police.fixedStep(Gm.STEP, P.vc); G.NSwitch.on && G.NSwitch.fixedStep(Gm.STEP); Gm.acc -= Gm.STEP; n++; }
     if (n >= 10) Gm.acc = 0;
     P.update(dt);
-    G.Traffic.update(dt, P.vc);
-    G.Police.update(dt, P.vc);
+    if (!G.NSwitch.on) { G.Traffic.update(dt, P.vc); G.Police.update(dt, P.vc); } // the Switch has no streets, traffic or police
     G.NSwitch.on && G.NSwitch.update(dt);
     G.Damage.update(dt);
-    G.Peds.update(dt, P.vc);
+    if (!G.NSwitch.on) G.Peds.update(dt, P.vc);
     G.Ragdoll.update(dt, P.vc);
     G.Props.update(dt, P.vc.pos);
     G.FX.update(dt);
-    G.CameraRig.follow(P.vc, dt); G.AntiGrav.camera(dt);
+    if (G.NSwitch.on && G.NSwitch.menu) G.NSwitch.menuCam(dt); // the console is up: fly round the selected game's stadium
+    else { G.CameraRig.follow(P.vc, dt); G.AntiGrav.camera(dt); }
     G.Audio.update(P.vc, dt, true);
     G.HUD.update(dt, P.vc);
     G.Save.data.stats.playTime += dt;
@@ -249,7 +251,7 @@ G.Game = (() => {
     const r = G.Render.renderer;
     // shadows render once per frame, in whichever pass comes first
     r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
-    G.Ground.water.update(scene, cam);
+    if (!G.NSwitch.on) G.Ground.water.update(scene, cam);
     G.Render.render(scene, cam, dt);
   }
 

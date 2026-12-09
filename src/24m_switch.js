@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
-// NUBTHONG'S SWITCH — a map of ten arenas floating high above the city. You
-// drive your own selected car; Nubthong drives his. His handheld is the menu:
-// pick a game, get dropped into its arena, beat him.
+// NUBTHONG'S SWITCH — ten games, each in its own world: a closed stadium far
+// from the others, with nothing around it (the city is never drawn on this map:
+// NS.hideCity). You drive your own selected car; Nubthong drives his. His
+// handheld is the menu: pick a game, get dropped into its arena, beat him.
 //  * Temple Circuit : 3-lap race on one walled track; ? boxes refill nitro
 //  * Rocket Ball    : car football with a big ball, first to 3
 //  * Bump Ring      : car sumo on a shrinking platform, best of 3
@@ -42,26 +43,76 @@ G.NSwitch = (() => {
   if (!NS.on) return NS;
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
-  const C = G.City, Y = 230; // the arenas float this high over the city
-  const CX = (C.X0 + C.XMAX) / 2, CZ = (C.rz(0) + C.ZMAX) / 2;
-  const SITES = { kart: [CX - 330, CZ - 330], ball: [CX + 300, CZ - 330], sumo: [CX - 330, CZ + 40], coin: [CX + 300, CZ + 40], tag: [CX - 330, CZ + 340],
-    hill: [CX + 300, CZ + 340], gates: [CX - 330, CZ + 680], bull: [CX + 300, CZ + 640], crumble: [CX + 300, CZ + 900], derby: [CX - 330, CZ + 1000] };
+  // every game is its own place now: 1.6 km apart on a 5 x 2 grid, each sealed in its stadium (the city is hidden on this map)
+  const C = G.City, Y = 230, SP = 1600;
+  const CX = (C.X0 + C.XMAX) / 2, CZ = (C.rz(0) + C.ZMAX) / 2, SITES = {};
+  ['kart', 'ball', 'sumo', 'coin', 'tag', 'hill', 'gates', 'bull', 'crumble', 'derby'].forEach((id, i) => { SITES[id] = [CX + ((i % 5) - 2) * SP, CZ + (Math.floor(i / 5) - 0.5) * SP]; });
+  const PLATES = []; // floor plates, for the minimap
   const solid = o => G.World.add(Object.assign({ noCamera: true, surf: 'road' }, o));
   const mats = {};
   const mat = basic => mats[basic ? 'b' : 's'] || (mats[basic ? 'b' : 's'] = basic ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
   const meshOf = (g, basic) => { const m = new THREE.Mesh(g.build(), mat(basic)); m.receiveShadow = !basic; m.castShadow = !basic; m.frustumCulled = false; NS.scene.add(m); return m; };
-  function plate(g, x, z, w, d, col) { g.color(col); g.box(x, Y - 2, z, w, 2, d); solid({ kind: 'box', cx: x, cz: z, hx: w / 2, hz: d / 2, rot: 0, y0: Y - 2, y1: Y }); }
+  function plate(g, x, z, w, d, col) { PLATES.push([x, z, w, d, col]); g.color(col); g.box(x, Y - 2, z, w, 2, d); solid({ kind: 'box', cx: x, cz: z, hx: w / 2, hz: d / 2, rot: 0, y0: Y - 2, y1: Y }); }
   // invisible 40 m walls round an arena's edge so nobody drives (or launches) off by accident; a glowing strip marks the edge
-  function cage(g, x, z, w, d) {
+  // the arena's walls: solid (and they stop the camera, so it never pokes out of the stadium), 2 m thick, right under the stadium's
+  // advertising boards (the stadium shell is built to fit them, see buildShells). y0 lower for arenas over a pit.
+  const CAGES = [];
+  function cage(g, x, z, w, d, y0 = Y - 2, strip = true) {
+    CAGES.push([x, z, w, d, y0]);
     const hw = w / 2, hd = d / 2, T = 2;
-    for (const [cx, cz, hx, hz] of [[x, z - hd - T / 2, hw + T, T / 2], [x, z + hd + T / 2, hw + T, T / 2], [x - hw - T / 2, z, T / 2, hd], [x + hw + T / 2, z, T / 2, hd]]) solid({ kind: 'box', cx, cz, hx, hz, rot: 0, y0: Y - 2, y1: Y + 40, surf: 'metal' });
-    g.color('#7fe8ff'); for (const [cx, cz, ww, dd] of [[x, z - hd + 0.2, w, 0.4], [x, z + hd - 0.2, w, 0.4], [x - hw + 0.2, z, 0.4, d], [x + hw - 0.2, z, 0.4, d]]) g.box(cx, Y, cz, ww, 0.08, dd);
+    for (const [cx, cz, hx, hz] of [[x, z - hd - T / 2, hw + T, T / 2], [x, z + hd + T / 2, hw + T, T / 2], [x - hw - T / 2, z, T / 2, hd], [x + hw + T / 2, z, T / 2, hd]]) solid({ kind: 'box', cx, cz, hx, hz, rot: 0, y0, y1: Y + 40, surf: 'metal', noCamera: false });
+    if (y0 > Y - 3) { g.color('#16181e'); for (const [cx, cz, ww, dd] of [[x, z - hd - T / 2, w + 2 * T, T], [x, z + hd + T / 2, w + 2 * T, T], [x - hw - T / 2, z, T, d], [x + hw + T / 2, z, T, d]]) g.box(cx, Y - 2, cz, ww, 2.02, dd); } // the floor runs right up to the boards
+    if (strip) { g.color('#7fe8ff'); for (const [cx, cz, ww, dd] of [[x, z - hd + 0.2, w, 0.4], [x, z + hd - 0.2, w, 0.4], [x - hw + 0.2, z, 0.4, d], [x + hw - 0.2, z, 0.4, d]]) g.box(cx, Y, cz, ww, 0.08, dd); }
   }
-  function wall(g, ax, az, bx, bz, h, col, t = 0.8) {
+
+  function wall(g, ax, az, bx, bz, h, col, t = 0.8, hs = h) { // hs: how high it stops cars (can be taller than it looks, under a fence)
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), rot = Math.atan2(dx, dz);
     g.color(col); g.box((ax + bx) / 2, Y, (az + bz) / 2, t, h, L + t * 0.5, rot);
-    solid({ kind: 'box', cx: (ax + bx) / 2, cz: (az + bz) / 2, hx: t / 2, hz: L / 2 + t * 0.25, rot, y0: Y - 2, y1: Y + h, surf: 'metal' });
+    solid({ kind: 'box', cx: (ax + bx) / 2, cz: (az + bz) / 2, hx: t / 2, hz: L / 2 + t * 0.25, rot, y0: Y - 2, y1: Y + hs, surf: 'metal' });
   }
+
+  // ------------------------------------------------------------ stadium shells (v2.6.3)
+  // Every arena sits inside a closed stadium: stands and a crowd on the walls, a lit roof, a dark pit below.
+  // You can't see the city (or the sky) from inside any more. Unlit and unfogged; it casts no shadows.
+  let shellMats = null;
+  function shellTex() {
+    const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), rnd = new G.RNG(77);
+    const py = m => H - (m + 10) / 70 * H; // canvas row for a height above the arena floor (canvas spans -10..60 m)
+    let gr = x.createLinearGradient(0, 0, 0, py(34)); gr.addColorStop(0, '#07080e'); gr.addColorStop(1, '#151a2a'); x.fillStyle = gr; x.fillRect(0, 0, W, py(34));
+    for (let i = 0; i < 4; i++) { x.fillStyle = '#fff8e0'; x.fillRect(i * 64 + 14, py(46), 36, 10); x.fillStyle = 'rgba(255,240,200,.12)'; x.fillRect(i * 64 + 4, py(46) - 8, 56, 26); } // floodlights
+    for (let r = 0; py(4 + r * 2.4) > py(34); r++) { const y1 = py(4 + r * 2.4), y0 = py(4 + (r + 1) * 2.4); x.fillStyle = r & 1 ? '#232838' : '#1b2030'; x.fillRect(0, y0, W, y1 - y0);
+      for (let k = 0; k < W; k += 5) if (rnd.next() < 0.82) { x.fillStyle = ['#e8b020', '#ff3d8b', '#3df2ff', '#f2f2f2', '#7dff5a', '#ff8a3a', '#c8a088', '#8a5a40'][Math.floor(rnd.next() * 8)]; x.fillRect(k + rnd.next() * 1.5, y0 + 2 + rnd.next() * 2, 3, 4); } }
+    x.fillStyle = '#f2f2f2'; x.fillRect(0, py(4.2), W, 3);
+    const ads = ['#e8b020', '#3d8bff', '#ff3d8b', '#7dff5a'];
+    for (let i = 0; i < 4; i++) { x.fillStyle = ads[i]; x.fillRect(i * 64, py(4), 64, py(0) - py(4)); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(i * 64 + 8, py(2.6), 48, 7); x.fillStyle = '#101218'; x.fillRect(i * 64, py(4), 2, py(0) - py(4)); }
+    gr = x.createLinearGradient(0, py(0), 0, H); gr.addColorStop(0, '#0c0e14'); gr.addColorStop(1, '#020203'); x.fillStyle = gr; x.fillRect(0, py(0), W, H - py(0));
+    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function roofTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = '#0b0d14'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#1c2132'; x.fillRect(0, 30, 64, 4); x.fillRect(30, 0, 4, 64); x.fillStyle = '#fff6d8'; x.fillRect(8, 8, 14, 14);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function shell(cx, cz, w, d, h, floorY = Y - 2.2) {
+    if (!shellMats) { const o = { side: THREE.BackSide, fog: false }, wall = new THREE.MeshBasicMaterial(Object.assign({ map: shellTex() }, o));
+      shellMats = [wall, wall, new THREE.MeshBasicMaterial(Object.assign({ map: roofTex() }, o)), new THREE.MeshBasicMaterial(Object.assign({ color: 0x020203 }, o)), wall, wall]; }
+    const y0 = floorY, H = Y + h - floorY, geo = new THREE.BoxGeometry(w, H, d), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) { const f = Math.floor(i / 4), px = pos.getX(i), py = pos.getY(i) + H / 2 + y0, pz = pos.getZ(i);
+      if (f === 2) uv.setXY(i, px / 24, pz / 24); else if (f !== 3) uv.setXY(i, (f < 2 ? pz : px) / 48, (py - (Y - 10)) / 70); }
+    const m = new THREE.Mesh(geo, shellMats); m.position.set(cx, y0 + H / 2, cz); m.frustumCulled = false; m.renderOrder = -1; NS.scene.add(m); return m;
+  }
+  // v2.6.3: each stadium fits its arena exactly: the walls stand on the arena's edge (no more void between the floor and the stands)
+  const HEIGHT = { kart: 70, gates: 50 }, PIT = { sumo: 1, crumble: 1 }, SHELLS = {};
+  function buildShells() {
+    for (const id in SITES) {
+      const [x, z] = SITES[id], c = CAGES.find(q => Math.abs(q[0] - x) < 1 && Math.abs(q[1] - z) < 1);
+      const w = c[2] + 4, d = c[3] + 4, h = HEIGHT[id] || 40; SHELLS[id] = [w, d, h];
+      shell(x, z, w, d, h, PIT[id] ? Y - 14.2 : Y - 2.2);
+    }
+  }
+  // a soft landing pit under the arenas you can fall off: you stay inside the stadium
+  function pit(g, x, z, w, d) { g.color('#2b1f44'); g.box(x, Y - 16, z, w, 4, d); g.color('#ff3d8b'); for (let k = -3; k <= 3; k++) { g.box(x + k * w / 7, Y - 12, z, 0.3, 0.04, d); g.box(x, Y - 12, z + k * d / 7, w, 0.04, 0.3); }
+    solid({ kind: 'box', cx: x, cz: z, hx: w / 2, hz: d / 2, rot: 0, y0: Y - 16, y1: Y - 12 }); }
 
   // ------------------------------------------------------------ arenas
   const A = {};
@@ -79,7 +130,11 @@ G.NSwitch = (() => {
       g.color('#4a4d55'); g.quad([a0[0], Y + 0.03, a0[1]], [a1[0], Y + 0.03, a1[1]], [b1[0], Y + 0.03, b1[1]], [b0[0], Y + 0.03, b0[1]], [0, 1, 0]);
       for (const o of [-1, 1]) { const k0 = side(i, o * (TW / 2 + 1.2)), k1 = side(j, o * (TW / 2 + 1.2)), c0 = side(i, o * TW / 2), c1 = side(j, o * TW / 2);
         g.color(i & 2 ? '#e8e8e8' : '#c8302a'); g.quad([c0[0], Y + 0.05, c0[1]], [k0[0], Y + 0.05, k0[1]], [k1[0], Y + 0.05, k1[1]], [c1[0], Y + 0.05, c1[1]], [0, 1, 0]);
-        if (i % 2 === 0) { const w0 = side(i, o * (TW / 2 + 7)), w1 = side((i + 2) % N, o * (TW / 2 + 7)); wall(g, w0[0], w0[1], w1[0], w1[1], 1.3, (i / 2) & 1 ? '#f2f2f2' : '#e8b020'); } }
+        if (i % 2 === 0) { // barrier with a catch fence on top: nobody crashes over it and out of the circuit any more
+          const w0 = side(i, o * (TW / 2 + 7)), w1 = side((i + 2) % N, o * (TW / 2 + 7)), mx = (w0[0] + w1[0]) / 2, mz = (w0[1] + w1[1]) / 2, L = Math.hypot(w1[0] - w0[0], w1[1] - w0[1]), rot = Math.atan2(w1[0] - w0[0], w1[1] - w0[1]);
+          wall(g, w0[0], w0[1], w1[0], w1[1], 1.3, (i / 2) & 1 ? '#f2f2f2' : '#e8b020', 0.8, 9);
+          g.color('#6c7682'); g.box(w0[0], Y + 1.3, w0[1], 0.28, 4.6, 0.28);
+          g.color('#c8d2dc'); for (const hh of [2.4, 3.6, 4.8, 5.8]) g.box(mx, Y + hh, mz, 0.16, 0.16, L + 0.1, rot); } }
     }
     // start line
     for (let k = -4; k < 4; k++) for (let r = 0; r < 2; r++) { const p = side(0, (k + 0.5) * TW / 8); g.color((k + r) & 1 ? '#111' : '#fff'); g.box(p[0] + Math.sin(tan(0)) * (r - 0.5) * 1.1, Y + 0.04, p[1] + Math.cos(tan(0)) * (r - 0.5) * 1.1, 1.1, 0.03, 1.1, tan(0)); }
@@ -113,6 +168,7 @@ G.NSwitch = (() => {
     const [ox, oz] = SITES.sumo, g = new G.Geo({});
     g.color('#e8d8b0'); g.cyl(0, -2, 0, 1, 2, 40); g.color('#c8302a'); g.cyl(0, 0, 0, 1.005, 0.06, 40, true, 0.96);
     const m = meshOf(g); m.position.set(ox, Y, oz);
+    { const w = new G.Geo({}); cage(w, ox, oz, 96, 96, Y - 16, false); pit(w, ox, oz, 96, 96); w.color('#5a4632'); w.cyl(ox, Y - 12, oz, 7, 10, 16); solid({ kind: 'cyl', cx: ox, cz: oz, r: 7, y0: Y - 12, y1: Y - 2 }); meshOf(w); } // stands, pit and a pedestal under the ring
     A.sumo = { ox, oz, mesh: m, R: 36, sol: null };
     setRing(36);
   }
@@ -189,7 +245,7 @@ G.NSwitch = (() => {
   }
   function buildCrumble() {
     const [ox, oz] = SITES.crumble, N = 14, S = 6, g = new G.Geo({});
-    cage(g, ox, oz, N * S, N * S); meshOf(g);
+    cage(g, ox, oz, N * S, N * S, Y - 16, false); pit(g, ox, oz, N * S, N * S); meshOf(g);
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(S - 0.25, 2, S - 0.25), new THREE.MeshStandardMaterial({ roughness: 0.8 }), N * N); im.frustumCulled = false; im.receiveShadow = true; NS.scene.add(im);
     const tiles = []; const c = new THREE.Color(), M4 = new THREE.Matrix4();
     for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) { const t = { x: ox + (i - N / 2 + 0.5) * S, z: oz + (k - N / 2 + 0.5) * S, t: -1, y: 0, vy: 0, sol: null }; tiles.push(t); im.setColorAt(i * N + k, c.set((i + k) & 1 ? '#5ad0ff' : '#3a9ad8')); M4.makeTranslation(t.x, Y - 1, t.z); im.setMatrixAt(i * N + k, M4); }
@@ -216,10 +272,11 @@ G.NSwitch = (() => {
     const v = G.VehicleFactory.build(def, { paint: def.paint, livery: 'none', accent: def.accent }, { detail: 0.8, interior: false, uniqueLights: true });
     v.root.remove(v.blob); NS.scene.add(v.root);
     const dmg = new G.Damage.Model(v, vc, { armor: 40 }); vc.dmg = dmg; vc.dmgModel = dmg;
-    nub = { vc, v, dmg, stuckT: 0, revT: 0 };
+    nub = { vc, v, dmg, stuckT: 0, revT: 0, base: Object.assign({}, vc.s) };
     NS.nub = nub;
   }
   const NUBSTATS = () => nub.vc.s;
+  const PACE = { kart: 0.95, ball: 0.82, sumo: 0.9, coin: 0.88, tag: 0.9, hill: 0.9, gates: 0.93, bull: 1, crumble: 0.9, derby: 0.88 }; // his speed as a share of yours, per game
   function drive(tx, tz, opt = {}) { // steer Nubthong toward a point; returns the heading error
     const vc = nub.vc, inp = vc.input, err = wrap(Math.atan2(tx - vc.pos.x, tz - vc.pos.z) - vc.heading);
     let steer = clamp(-err * 2.4, -1, 1), thr = opt.thr != null ? opt.thr : 1, brake = 0;
@@ -258,12 +315,13 @@ G.NSwitch = (() => {
       const K = A.kart;
       for (const [o, vc] of [[s.me, P().vc], [s.nb, nub.vc]]) {
         const dist = this.track(o, vc);
+        if (dist > K.TW / 2 + 7.8 || vc.pos.y < Y - 3) { rescue(vc); continue; } // over the fence or off the edge: straight back onto the track
         if (dist > K.TW / 2 + 1.5 && vc.grounded) { const k = 1 - 1.6 * dt; vc.vel.x *= k; vc.vel.z *= k; } // grass is slow
         for (const b of K.boxes) if (b.t <= 0 && Math.hypot(b.x - vc.pos.x, b.z - vc.pos.z) < 2.6) { b.t = 5; vc.nitro = vc.nitroMax; if (vc === P().vc) G.HUD.toast && G.HUD.toast('NITRO FULL'); }
       }
       // Nubthong: look ahead on the racing line, ease off for corners, nitro on straights, rubber-band a little
       const i = s.nb.idx, look = K.pts[(i + 7) % K.N], curv = Math.abs(wrap(K.tan((i + 18) % K.N) - K.tan(i)));
-      const gap = s.me.prog - s.nb.prog, want = NUBSTATS().topSpeed * (1 - clamp(curv * 0.5, 0, 0.42)) * (gap > 15 ? 1.08 : gap < -10 ? 0.9 : 1);
+      const gap = s.me.prog - s.nb.prog, want = NUBSTATS().topSpeed * (1 - clamp(curv * 0.5, 0, 0.42)) * (gap > 25 ? 1.03 : gap < -10 ? 0.88 : 1);
       drive(look[0], look[1], { thr: nub.vc.speed < want ? 1 : 0, nitro: curv < 0.15 && nub.vc.nitro > 0.5 });
       if (s.me.prog >= K.N * 3) return 'win'; if (s.nb.prog >= K.N * 3) return 'lose';
     },
@@ -277,20 +335,22 @@ G.NSwitch = (() => {
   };
   GM.ball = {
     start(s) { const B = A.ball; s.sc = [0, 0]; s.clock = 120; this.kick(s); },
-    kick(s) { const B = A.ball; place(P().vc, B.ox - 32, B.oz, Math.PI / 2); place(nub.vc, B.ox + 32, B.oz, -Math.PI / 2); Object.assign(B.b, { x: B.ox, y: Y + B.b.r + 4, z: B.oz, vx: 0, vy: 0, vz: 0 }); s.cd = Math.max(s.cd, 1.5); s.react = 0.4; },
+    kick(s) { const B = A.ball; place(P().vc, B.ox - 32, B.oz, Math.PI / 2); place(nub.vc, B.ox + 32, B.oz, -Math.PI / 2); Object.assign(B.b, { x: B.ox, y: Y + B.b.r + 4, z: B.oz, vx: 0, vy: 0, vz: 0 }); s.cd = Math.max(s.cd, 1.5); s.react = 0.85; s.aimT = 0; },
     fixed(s, dt) {
       const B = A.ball, b = B.b;
       s.clock -= dt;
       if (s.react > 0) { s.react -= dt; drive(B.ox + 30, B.oz, { thr: 0 }); s.aimZ = G.rand.range(-1.2, 1.2); } // human-ish reaction at kickoff
       else {
+      s.aimT -= dt; if (s.aimT <= 0) { s.aimT = G.rand.range(1.5, 3); s.aimZ = G.rand.range(-2.6, 2.6); s.lazy = G.rand.next() < 0.18 ? 0.7 : 0; } // he misjudges and hesitates, like a person
+      if (s.lazy > 0) { s.lazy -= dt; drive(b.x, b.z, { thr: 0.35 }); } else {
       // Nubthong attacks the -x goal (yours); gets goal-side of the ball first
       const behind = nub.vc.pos.x > b.x + 2, ownX = B.ox + B.HX;
       let tx, tz, nitro = false;
       if (!behind) { tx = b.x + 9; tz = b.z + (nub.vc.pos.z < b.z ? -7 : 7); }
       else if (b.x > B.ox + B.HX * 0.45 && P().vc.pos.x > b.x - 12) { tx = (ownX + b.x) / 2; tz = (B.oz + b.z) / 2; }
-      else { tx = b.x + b.vx * 0.2; tz = b.z + b.vz * 0.2 + (s.aimZ || 0); nitro = Math.abs(wrap(Math.atan2(tx - nub.vc.pos.x, tz - nub.vc.pos.z) - nub.vc.heading)) < 0.25 && Math.hypot(b.x - nub.vc.pos.x, b.z - nub.vc.pos.z) < 30; }
+      else { tx = b.x + b.vx * 0.2; tz = b.z + b.vz * 0.2 + (s.aimZ || 0); nitro = Math.abs(wrap(Math.atan2(tx - nub.vc.pos.x, tz - nub.vc.pos.z) - nub.vc.heading)) < 0.25 && Math.hypot(b.x - nub.vc.pos.x, b.z - nub.vc.pos.z) < 16; }
       drive(tx, tz, { nitro });
-      }
+      } }
       // ball physics
       b.vy -= 15 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
       if (b.y < Y + b.r) { b.y = Y + b.r; if (b.vy < -2) b.vy *= -0.55; else b.vy = 0; b.vx *= 1 - 0.5 * dt; b.vz *= 1 - 0.5 * dt; }
@@ -306,7 +366,7 @@ G.NSwitch = (() => {
         let nx, nz; if (d > 1e-4) { const wx = ex * ch + ez * sh, wz = -ex * sh + ez * ch; nx = wx / d; nz = wz / d; } else { const l = Math.hypot(dx, dz) || 1; nx = dx / l; nz = dz / l; }
         b.x += nx * (b.r - d); b.z += nz * (b.r - d);
         const rv = (b.vx - vc.vel.x) * nx + (b.vz - vc.vel.z) * nz;
-        if (rv < 0) { const j = -1.4 * rv; b.vx += nx * j; b.vz += nz * j; b.vy += Math.min(9, -rv * 0.28); vc.vel.x += nx * rv * 0.06; vc.vel.z += nz * rv * 0.06; G.Audio && G.Audio.propHit && G.Audio.propHit('cone', -rv); }
+        if (rv < 0) { const j = -(vc === nub.vc ? 1.15 : 1.6) * rv; b.vx += nx * j; b.vz += nz * j; b.vy += Math.min(9, -rv * 0.28); vc.vel.x += nx * rv * 0.06; vc.vel.z += nz * rv * 0.06; G.Audio && G.Audio.propHit && G.Audio.propHit('cone', -rv); }
       }
       const sp = Math.hypot(b.vx, b.vz); if (sp > 38) { b.vx *= 38 / sp; b.vz *= 38 / sp; }
       if (Math.abs(b.x - B.ox) > B.HX + 1 && inMouth) { const you = b.x > B.ox; s.sc[you ? 0 : 1]++; s.flash = { t: you ? 'GOAL!' : 'NUBTHONG SCORES', c: you ? '#7dff5a' : '#ff5a64', T: 2 }; this.kick(s); }
@@ -385,9 +445,12 @@ G.NSwitch = (() => {
       if (ni && mi) { const err = drive(me.pos.x, me.pos.z, {}); n.input.nitro = Math.abs(err) < 0.3 ? 1 : 0; }
       else if (ni) { const a = G.time * 0.9; drive(Hl.ox + Math.cos(a) * 3, Hl.oz + Math.sin(a) * 3, { thr: n.speed < 5 ? 0.7 : 0 }); }
       else { // get up there: line up on the nearest ramp, then climb; knock you off if you're up first
-        const dx = n.pos.x - Hl.ox, dz = n.pos.z - Hl.oz, onRamp = (Math.abs(dz) < Hl.T - 2.5 && Math.abs(dx) < Hl.T + 24) || (Math.abs(dx) < Hl.T - 2.5 && Math.abs(dz) < Hl.T + 24);
-        if (onRamp || Math.max(Math.abs(dx), Math.abs(dz)) < Hl.T + 4) drive(mi ? me.pos.x : Hl.ox, mi ? me.pos.z : Hl.oz, { nitro: mi });
-        else { const ax = Math.abs(dx) > Math.abs(dz); drive(ax ? Hl.ox + Math.sign(dx) * (Hl.T + 26) : Hl.ox, ax ? Hl.oz : Hl.oz + Math.sign(dz) * (Hl.T + 26), {}); }
+        // (v2.6.3) he used to drive into the gap between two ramps and stick there: now he backs out, lines up on the nearest ramp, then climbs
+        const dx = n.pos.x - Hl.ox, dz = n.pos.z - Hl.oz, ax = Math.abs(dx) > Math.abs(dz), along = ax ? Math.abs(dx) : Math.abs(dz), lat = ax ? Math.abs(dz) : Math.abs(dx);
+        const onRamp = lat < Hl.T - 3 && along < Hl.T + 36, F = ax ? [Hl.ox + Math.sign(dx) * (Hl.T + 32), Hl.oz] : [Hl.ox, Hl.oz + Math.sign(dz) * (Hl.T + 32)];
+        if (onRamp || along < Hl.T + 2) { drive(mi ? me.pos.x : Hl.ox, mi ? me.pos.z : Hl.oz, { nitro: mi && onRamp && n.speed < 16, thr: n.speed < (mi ? 18 : 13) ? 1 : 0 }); if (n.speed > 20) n.input.brake = 0.6; } // climb, don't fly off the top
+        else if (Math.max(Math.abs(dx), Math.abs(dz)) < Hl.T + 26) { const l = Math.hypot(dx, dz) || 1; drive(Hl.ox + dx / l * (Hl.T + 40), Hl.oz + dz / l * (Hl.T + 40), {}); }
+        else { const dF = Math.hypot(F[0] - n.pos.x, F[1] - n.pos.z); drive(F[0], F[1], { thr: n.speed < (dF < 22 ? 12 : 26) ? 1 : 0 }); if (dF < 22 && n.speed > 16) n.input.brake = 0.7; }
       }
       if (s.sc[0] >= 20) return 'win'; if (s.sc[1] >= 20) return 'lose';
     },
@@ -417,13 +480,13 @@ G.NSwitch = (() => {
   };
   GM.bull = { // hit the kicker, land, stop dead on the bullseye; closest wins the round, best of 3
     start(s) { s.w = [0, 0]; s.round = 0; this.round(s); },
-    round(s) { const B = A.bull; s.round++; place(P().vc, B.ox - B.HL + 12, B.oz - B.HW / 2, Math.PI / 2); place(nub.vc, B.ox - B.HL + 12, B.oz + B.HW / 2, Math.PI / 2); s.t = 0; s.res = [null, null]; s.cd = Math.max(s.cd, 1.5); s.miss = G.rand.range(-0.3, 0.34); P().vc.nitro = P().vc.nitroMax; nub.vc.nitro = 0; },
+    round(s) { const B = A.bull; s.round++; place(P().vc, B.ox - B.HL + 12, B.oz - B.HW / 2, Math.PI / 2); place(nub.vc, B.ox - B.HL + 12, B.oz + B.HW / 2, Math.PI / 2); s.t = 0; s.res = [null, null]; s.cd = Math.max(s.cd, 1.5); { const r = G.rand.range(2, 10), a = G.rand.range(0, TAU); s.aim = [Math.cos(a) * r, Math.sin(a) * r * 0.6]; } P().vc.nitro = P().vc.nitroMax; nub.vc.nitro = 0; },
     fixed(s, dt) {
       const B = A.bull, me = P().vc, n = nub.vc; s.t += dt;
-      const lz = B.oz + B.HW / 2, past = n.pos.x > B.rampX + 6, rem = B.tx - n.pos.x;
+      const lz = B.oz + B.HW / 2 + s.aim[1], past = n.pos.x > B.rampX + 6, rem = B.tx + s.aim[0] - n.pos.x;
       if (s.res[1] != null) drive(B.tx + 60, lz, { thr: 0 });
       else if (!past || !n.grounded) drive(B.tx + 60, lz, { thr: past ? 0 : 1 });
-      else { const stop = n.speed * n.speed / (2 * 24) * (1 + s.miss); drive(B.tx + 60, lz, { thr: rem > stop + 6 ? 0.5 : 0 }); if (rem < stop) { n.input.throttle = 0; n.input.brake = 0; n.vel.x *= 1 - clamp(24 * dt / Math.max(1, n.speed), 0, 1); n.vel.z *= 1 - clamp(24 * dt / Math.max(1, n.speed), 0, 1); } }
+      else { const stop = n.speed * n.speed / (2 * 24); drive(B.tx + 60, lz, { thr: rem > stop + 6 ? 0.5 : 0 }); if (rem < stop) { n.input.throttle = 0; n.input.brake = 0; n.vel.x *= 1 - clamp(24 * dt / Math.max(1, n.speed), 0, 1); n.vel.z *= 1 - clamp(24 * dt / Math.max(1, n.speed), 0, 1); } }
       [me, n].forEach((vc, k) => { if (s.res[k] == null && ((vc.pos.x > B.rampX + 6 && vc.grounded && vc.speed < 0.6) || s.t > 16)) s.res[k] = Math.hypot(vc.pos.x - B.tx, vc.pos.z - (B.oz + (k ? 1 : -1) * B.HW / 2)) + (vc.pos.x > B.rampX + 6 ? 0 : 200); });
       if (s.res[0] != null && s.res[1] != null) { const you = s.res[0] < s.res[1]; s.w[you ? 0 : 1]++; s.flash = { t: (you ? 'YOUR ROUND · ' : 'HIS ROUND · ') + s.res[0].toFixed(1) + ' M VS ' + s.res[1].toFixed(1) + ' M', c: you ? '#7dff5a' : '#ff5a64', T: 2.4 };
         if (s.w[0] >= 2) return 'win'; if (s.w[1] >= 2) return 'lose'; this.round(s); }
@@ -454,7 +517,7 @@ G.NSwitch = (() => {
         if (s.w[0] >= 2) return 'win'; if (s.w[1] >= 2) return 'lose'; this.round(s); } }
     },
     frame(s, dt) { const Cr = A.crumble, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
-      Cr.tiles.forEach((t, k) => { if (!t.sol && t.t === 0) { t.vy -= 20 * dt; t.y += t.vy * dt; } const shake = t.t > 0 ? Math.sin(G.time * 60 + k) * 0.06 : 0; M4.compose(V.set(t.x + shake, Y - 1 + t.y, t.z), Q, Sc.setScalar(t.y < -60 ? 0 : 1)); Cr.im.setMatrixAt(k, M4);
+      Cr.tiles.forEach((t, k) => { if (!t.sol && t.t === 0 && t.y > -10) { t.vy -= 20 * dt; t.y = Math.max(-10, t.y + t.vy * dt); } const shake = t.t > 0 ? Math.sin(G.time * 60 + k) * 0.06 : 0; M4.compose(V.set(t.x + shake, Y - 1 + t.y, t.z), Q, Sc.setScalar(t.y < -60 ? 0 : 1)); Cr.im.setMatrixAt(k, M4);
         if (t.t > 0) Cr.im.setColorAt(k, c.set('#ff8a3a')); else if (t.t < 0) Cr.im.setColorAt(k, c.set(((Math.floor(k / Cr.N) + k % Cr.N) & 1) ? '#5ad0ff' : '#3a9ad8')); });
       Cr.im.instanceMatrix.needsUpdate = true; Cr.im.instanceColor && (Cr.im.instanceColor.needsUpdate = true);
       return ['YOU ' + s.w[0] + '  —  ' + s.w[1] + ' NUBTHONG', 'ROUND ' + s.round + '  ·  TILES DROP WHERE YOU DRIVE · KEEP MOVING']; },
@@ -477,11 +540,39 @@ G.NSwitch = (() => {
     frame(s) { const t = Math.max(0, Math.ceil(s.clock)); return ['YOU ' + s.sc[0] + '  —  ' + s.sc[1] + ' NUBTHONG', (s.clock > 0 ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : 'NEXT HIT WINS') + '  ·  HIT HIM HARD · FIRST TO 100']; },
   };
   // ------------------------------------------------------------ flow
-  NS.init = function (scene) { NS.scene = scene; buildKart(); buildBall(); buildSumo(); buildCoin(); buildTag(); buildHill(); buildGates(); buildBull(); buildCrumble(); buildDerby(); makeNub(); G.Police.crime = () => {}; };
+  // ---- each game is its own world: hide the city, put cars back inside the right arena, its own minimap and name
+  function rescue(vc) {
+    const id = cur ? cur.id : null, K = A.kart;
+    if (!id || id === 'kart') { const o = cur && (vc === P().vc ? cur.me : cur.nb), i = o ? o.idx : K.N - 6, p = K.side(i, vc === P().vc ? -4 : 4); vc.reset(p[0], Y + 0.3, p[1], K.tan(i)); }
+    else { const [x, z] = SITES[id]; vc.reset(x, G.World.groundHeight(x, z, Y + 40) + 0.3, z, 0); }
+    vc.vel.set(0, 0, 0); if (vc === P().vc) { G.CameraRig.snap(vc); if (id) G.HUD.toast && G.HUD.toast(id === 'kart' ? 'BACK ON THE TRACK' : 'BACK IN THE ARENA'); }
+  }
+  NS.rescue = () => rescue(P().vc);
+  NS.hideCity = function (scene, keep) { // everything the city build added goes into one hidden group (and so does whatever it streams in later)
+    if (!NS.hidden) { NS.hidden = new THREE.Group(); NS.hidden.visible = false; NS.hidden.name = 'hiddenCity'; scene.add(NS.hidden); }
+    for (const o of scene.children.slice()) if (!keep.has(o) && o !== NS.hidden) NS.hidden.add(o);
+    G.Stream.scene = NS.hidden; G.Traffic.scene = NS.hidden;
+  };
+  const DIST = {};
+  NS.district = () => { const id = cur ? cur.id : 'hub'; return DIST[id] || (DIST[id] = { name: id === 'hub' ? "NUBTHONG'S SWITCH" : GAMES.find(x => x.id === id).name, tint: id === 'hub' ? '#ffcc33' : GAMES.find(x => x.id === id).col }); };
+  NS.shot = () => { const ids = Object.keys(SITES), id = ids[Math.floor(Math.random() * ids.length)], [x, z] = SITES[id], [w, d] = SHELLS[id]; return { orbit: [x, z], r: Math.min(w, d) * 0.3, h: Y + 14, la: [x, Y + 2, z], dur: 10 }; };
+  NS.mini = function (g) { // drawn in world metres (the HUD has already centred and rotated the map on you)
+    const id = cur ? cur.id : 'kart', [x, z] = SITES[id], [w, d] = SHELLS[id];
+    g.fillStyle = '#05070c'; g.fillRect(x - w, z - d, w * 2, d * 2);
+    g.fillStyle = '#141a26'; g.fillRect(x - w / 2, z - d / 2, w, d);
+    for (const [px, pz, pw, pd, col] of PLATES) if (Math.abs(px - x) < w / 2 && Math.abs(pz - z) < d / 2) { g.fillStyle = col; g.globalAlpha = 0.55; g.fillRect(px - pw / 2, pz - pd / 2, pw, pd); g.globalAlpha = 1; }
+    if (id === 'kart') { const K = A.kart; g.lineJoin = 'round'; for (const [lw, col] of [[K.TW + 6, '#e8e8e8'], [K.TW, '#4a4d55']]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); K.pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.stroke(); } }
+    if (nub && nub.v.root.visible) { g.fillStyle = '#ff5a64'; g.strokeStyle = '#0b0d12'; g.lineWidth = 3; g.beginPath(); g.arc(nub.vc.pos.x, nub.vc.pos.z, 6, 0, TAU); g.fill(); g.stroke(); }
+  };
+  NS.init = function (scene) { NS.scene = scene;
+    { const Pl = G.Player, u0 = Pl.unstick, r0 = Pl.respawn; Pl.unstick = function () { if (NS.on) return NS.rescue(); return u0.apply(this, arguments); }; Pl.respawn = function () { const r = r0.apply(this, arguments); if (NS.on) NS.rescue(); return r; }; } buildKart(); buildBall(); buildSumo(); buildCoin(); buildTag(); buildHill(); buildGates(); buildBull(); buildCrumble(); buildDerby(); buildShells(); makeNub(); G.Police.crime = () => {}; };
   NS.start = function (id) {
-    closeMenu();
+    closeMenu(); menuSel = Math.max(0, GAMES.findIndex(g => g.id === id)); // the console reopens on this game
     const p = P(); p.repair(); p.dmg.armor = 40;
     if (nub.dmg.health < 0.999 || nub.dmg.wrecked) { NS.scene.remove(nub.v.root); makeNub(); } // a fresh, undamaged Nubthong every game (damage used to carry over and leave him wrecked)
+    // fair fight (v2.6.3): Nubthong is never faster than your car. He used to drive his own hypercar's stats in every game
+    const ps = p.vc.s, ns = nub.vc.s, k = PACE[id] || 0.9; Object.assign(ns, nub.base);
+    ns.topSpeed = Math.min(nub.base.topSpeed, ps.topSpeed * k); ns.accel = Math.min(nub.base.accel, ps.accel * k);
     if (cur && GM[cur.id].end) GM[cur.id].end(cur); cur = { id, cd: 3.2, flash: null, done: null, doneT: 0 }; GM[id].start(cur);
     p.safe = { x: p.vc.pos.x, z: p.vc.pos.z, heading: p.vc.heading, y: Y };
     G.CameraRig.snap(p.vc); p.enabled = false;
@@ -494,8 +585,8 @@ G.NSwitch = (() => {
     else { const r = GM[cur.id].fixed(cur, dt); if (r) finish(r); }
     n.step(dt);
     G.Police.vcPair && G.Police.vcPair(P().vc, n, 0.2);
-    // fell off an arena outside the sumo game: put the car back
-    for (const vc of [P().vc, n]) if (vc.pos.y < Y - 40 && cur && cur.id !== 'sumo' && cur.id !== 'crumble') { const s = cur.id; vc.reset(SITES[s][0], Y + 0.5, SITES[s][1], 0); }
+    // fell off an arena outside the sumo games (or out of anywhere between games): put the car back
+    for (const vc of [P().vc, n]) if (vc.pos.y < Y - 40 && !(cur && (cur.id === 'sumo' || cur.id === 'crumble'))) rescue(vc);
   };
   NS.update = function (dt) {
     if (!nub) return;
@@ -514,10 +605,12 @@ G.NSwitch = (() => {
   };
   function finish(r) {
     if (cur.done) return; cur.done = r; P().enabled = false;
+    { const q = recOf(cur.id); q[r === 'win' ? 0 : 1]++; G.Save.save && G.Save.save(); } // your record against him, shown on the console
     if (r === 'win') { if (!NS.beaten(cur.id)) { save()[cur.id] = Date.now(); G.Save.saveNow(); } G.Audio && G.Audio.ui && G.Audio.ui('ok');
       if (GAMES.every(x => NS.beaten(x.id)) && NS.reward()) NS.gotCar = true; }
   }
   NS.enter = function () { // run started on this map: show the handheld
+    { const w = document.getElementById('wanted'); if (w) w.style.display = 'none'; } // no police here
     const p = P(); const [x, z] = SITES.kart; p.vc.reset(x, Y + 0.05, z - 90, Math.PI / 2); p.safe = { x, z: z - 90, heading: Math.PI / 2, y: Y };
     G.CameraRig.snap(p.vc); P().enabled = false;
     const T = G.Thai, ready = T && T.ready ? T.ready() : true;
@@ -526,52 +619,221 @@ G.NSwitch = (() => {
   };
   NS.ready = () => (G.Thai && G.Thai.ready ? G.Thai.ready() : true);
 
-  // ------------------------------------------------------------ the handheld (menu)
-  let menu = null;
-  function closeMenu() { if (!menu) return; menu.close(); menu = null; }
+  // ------------------------------------------------------------ the handheld (menu), v2.6.3: a console home screen
+  // Cover art for every game in a carousel, its rules and your record against him. The console's screen is see-through:
+  // behind it the camera flies round the selected game's own stadium (NS.menuCam, called from playTick instead of the chase cam).
+  const INFO = {
+    kart: ['Three laps of the temple circuit, side by side with him.', 'Drive through the ? boxes to refill your nitro.', 'Cross the line first to win.'],
+    ball: ['Car football with a giant ball.', 'Knock it into his goal. First to 3 goals wins.', 'Level after 2 minutes? Next goal wins.'],
+    sumo: ['Shove him off the ring and into the pit.', 'The ring shrinks the longer a round goes on.', 'Nitro to ram. Best of 3 rounds.'],
+    coin: ['Coins keep popping up round the pillars.', 'Drive through them to grab them before he does.', 'Most coins after 50 seconds wins.'],
+    tag: ['One of you has a lit bomb. Touch to pass it on.', 'Whoever holds it when the fuse runs out loses the round.', 'Best of 3 rounds.'],
+    hill: ['Climb the hill in the middle of the hall.', 'Your clock only runs while you hold the top alone.', 'First to 20 seconds wins.'],
+    gates: ['Ten gates spread round a huge hall.', 'Green gates are yours, red ones are his.', 'Clear all ten in order before he does.'],
+    bull: ['Launch off the ramp and stop on the target.', 'Whoever stops closer to the centre wins the round.', 'Best of 3 rounds.'],
+    crumble: ['Tiles shake and drop soon after you drive on them.', 'Keep moving and cut off his escape.', 'Last one standing wins the round. Best of 3.'],
+    derby: ['A wrecking match.', 'The harder you hit him, the more points you score.', 'First to 100 points wins.'],
+  };
+  const recOf = id => { const d = G.Save.data; d.nswitchRec = d.nswitchRec || {}; return d.nswitchRec[id] || (d.nswitchRec[id] = [0, 0]); };
+
+  // cover art: drawn small and shown with hard pixels
+  const COVERS = {};
+  function cover(g) {
+    if (COVERS[g.id]) return COVERS[g.id];
+    const S = 80, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), rnd = new G.RNG(g.id.charCodeAt(0) * 7 + g.id.length);
+    let gr = x.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#0b0e16'); gr.addColorStop(1, '#1d2332'); x.fillStyle = gr; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 110; i++) { x.fillStyle = ['#e8b020', '#ff3d8b', '#3df2ff', '#f2f2f2', '#7dff5a'][Math.floor(rnd.next() * 5)]; x.globalAlpha = 0.4; x.fillRect(Math.floor(rnd.next() * S), Math.floor(rnd.next() * 20), 1, 1); } // the crowd
+    x.globalAlpha = 0.22; x.fillStyle = g.col; x.beginPath(); x.arc(S / 2, S * 0.6, S * 0.46, 0, TAU); x.fill(); x.globalAlpha = 1;
+    ART[g.id](x, g.col);
+    x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; x.strokeRect(1, 1, S - 2, S - 2);
+    return (COVERS[g.id] = c.toDataURL());
+  }
+  const circ = (x, cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, TAU); x.fill(); };
+  const oval = (x, cx, cy, rx, ry, col) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, TAU); x.fill(); };
+  function car(x, cx, cy, col, flip, tilt = 0) {
+    x.save(); x.translate(cx, cy); x.rotate(tilt); if (flip) x.scale(-1, 1);
+    x.fillStyle = col; x.fillRect(-10, -5, 20, 6); x.fillRect(-5, -9, 10, 5); x.fillStyle = '#9fd8ff'; x.fillRect(-3, -8, 7, 3);
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(-10, -1, 20, 2); x.fillStyle = '#ffeaa0'; x.fillRect(8, -4, 2, 2);
+    x.fillStyle = '#0d0f14'; circ(x, -6, 1, 3, '#0d0f14'); circ(x, 6, 1, 3, '#0d0f14'); x.restore();
+  }
+  function burst(x, cx, cy, r, col) { x.fillStyle = col; x.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = i & 1 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } x.fill(); }
+  const ART = {
+    kart(x, col) {
+      x.lineWidth = 10; x.strokeStyle = '#3a3f4a'; x.beginPath(); x.roundRect(12, 28, 56, 40, 18); x.stroke();
+      x.lineWidth = 1.5; x.strokeStyle = '#f2f2f2'; x.setLineDash([3, 3]); x.beginPath(); x.roundRect(12, 28, 56, 40, 18); x.stroke(); x.setLineDash([]);
+      x.fillStyle = '#ddd'; x.fillRect(55, 6, 2, 24); for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { x.fillStyle = (i + k) & 1 ? '#111' : '#fff'; x.fillRect(57 + i * 4, 6 + k * 4, 4, 4); }
+      x.fillStyle = col; x.fillRect(31, 41, 18, 14); x.fillStyle = '#0b0e16'; x.font = 'bold 12px monospace'; x.fillText('?', 36, 52);
+      car(x, 28, 70, '#f2f2f2'); car(x, 52, 70, col, false);
+    },
+    ball(x, col) {
+      x.fillStyle = '#2a7a3c'; x.fillRect(2, 44, 76, 34); x.fillStyle = '#2f8a44'; for (let i = 0; i < 76; i += 12) x.fillRect(2 + i, 44, 6, 34);
+      x.strokeStyle = '#e8f0e8'; x.lineWidth = 1; x.strokeRect(4.5, 46.5, 71, 29); x.beginPath(); x.moveTo(40, 46); x.lineTo(40, 76); x.stroke();
+      x.fillStyle = col; x.fillRect(70, 52, 8, 18); x.fillStyle = '#0b0e16'; x.fillRect(72, 54, 6, 14);
+      circ(x, 42, 28, 16, '#f0e6d8'); x.fillStyle = 'rgba(0,0,0,.14)'; x.beginPath(); x.arc(42, 28, 16, 0.3, Math.PI + 0.3); x.fill(); circ(x, 37, 22, 4, '#fff'); burst(x, 26, 40, 5, '#fff');
+      car(x, 18, 66, '#f2f2f2');
+    },
+    sumo(x, col) {
+      x.fillStyle = '#2b1f44'; x.fillRect(0, 62, 80, 18); oval(x, 40, 62, 34, 12, '#b8a880'); x.fillRect(6, 56, 68, 6); oval(x, 40, 56, 34, 12, '#e8d8b0');
+      x.strokeStyle = '#c8302a'; x.lineWidth = 2.5; x.beginPath(); x.ellipse(40, 56, 29, 9.5, 0, 0, TAU); x.stroke();
+      car(x, 27, 52, '#f2f2f2', false, -0.15); car(x, 54, 50, '#e8b020', true, 0.35); burst(x, 40, 42, 8, col); burst(x, 40, 42, 3.5, '#fff');
+    },
+    coin(x, col) {
+      x.fillStyle = '#3a3f46'; x.fillRect(0, 56, 80, 24); x.fillStyle = '#c8202a'; x.fillRect(6, 28, 9, 32); x.fillRect(65, 34, 9, 26); x.fillStyle = '#e8b020'; x.fillRect(6, 28, 9, 3); x.fillRect(65, 34, 9, 3);
+      for (const [cx, cy, r] of [[40, 30, 13], [24, 52, 7], [56, 56, 8], [40, 66, 5]]) { circ(x, cx, cy, r, '#f5c518'); x.strokeStyle = '#a87a08'; x.lineWidth = Math.max(1, r / 5); x.beginPath(); x.arc(cx, cy, r * 0.65, 0, TAU); x.stroke(); x.fillStyle = '#fff6c0'; x.fillRect(cx - r * 0.5, cy - r * 0.55, Math.max(1, r * 0.25), Math.max(1, r * 0.25)); }
+      burst(x, 58, 22, 3, col);
+    },
+    tag(x, col) {
+      x.fillStyle = '#2f3542'; x.fillRect(0, 64, 80, 16);
+      circ(x, 38, 46, 20, '#14161c'); circ(x, 31, 39, 6, '#3a3f4a'); circ(x, 29, 37, 2.5, '#6a7080'); x.fillStyle = '#4a505c'; x.fillRect(33, 23, 10, 6);
+      x.strokeStyle = '#c8a070'; x.lineWidth = 2; x.beginPath(); x.moveTo(38, 23); x.quadraticCurveTo(42, 10, 54, 12); x.stroke();
+      burst(x, 56, 11, 8, col); burst(x, 56, 11, 3.5, '#fff6c0');
+      car(x, 18, 72, '#f2f2f2'); car(x, 62, 72, '#e8b020', true);
+    },
+    hill(x, col) {
+      x.fillStyle = '#24402a'; x.fillRect(0, 70, 80, 10);
+      x.fillStyle = '#2f5a36'; x.beginPath(); x.moveTo(2, 72); x.lineTo(28, 40); x.lineTo(52, 40); x.lineTo(78, 72); x.fill();
+      x.fillStyle = '#3d7046'; x.beginPath(); x.moveTo(2, 72); x.lineTo(28, 40); x.lineTo(34, 40); x.lineTo(20, 72); x.fill();
+      x.fillStyle = col; x.fillRect(28, 38, 24, 3); x.fillStyle = '#ddd'; x.fillRect(39, 12, 2, 27); x.fillStyle = col; x.beginPath(); x.moveTo(41, 12); x.lineTo(56, 17); x.lineTo(41, 22); x.fill();
+      car(x, 32, 36, '#f2f2f2'); car(x, 62, 62, '#e8b020', true, 0.6);
+    },
+    gates(x, col) {
+      x.fillStyle = '#1c3046'; x.fillRect(0, 50, 80, 30); x.fillStyle = col; x.globalAlpha = 0.3; x.fillRect(0, 50, 80, 2); x.globalAlpha = 1;
+      for (const [cx, w, h, c] of [[62, 12, 12, '#ff3d3d'], [48, 18, 19, '#7dff5a'], [28, 30, 32, '#7dff5a']]) { x.strokeStyle = c; x.lineWidth = Math.max(2, w / 6); x.beginPath(); x.moveTo(cx - w / 2, 70); x.lineTo(cx - w / 2, 70 - h); x.lineTo(cx + w / 2, 70 - h); x.lineTo(cx + w / 2, 70); x.stroke(); }
+      car(x, 30, 72, '#f2f2f2');
+    },
+    bull(x, col) {
+      x.fillStyle = '#2a2f38'; x.fillRect(0, 50, 80, 30);
+      [[26, 10], [20, 8], [14, 5.5], [8, 3], [3, 1.2]].forEach(([r, ry], i) => oval(x, 54, 64, r, ry, i & 1 ? '#f2f2f2' : col));
+      x.fillStyle = '#8a8f9a'; x.beginPath(); x.moveTo(0, 66); x.lineTo(22, 66); x.lineTo(22, 52); x.fill();
+      x.strokeStyle = 'rgba(255,255,255,.5)'; x.setLineDash([2, 3]); x.lineWidth = 1; x.beginPath(); x.moveTo(22, 48); x.quadraticCurveTo(34, 10, 52, 54); x.stroke(); x.setLineDash([]);
+      car(x, 34, 26, '#f2f2f2', false, 0.3);
+    },
+    crumble(x, col) {
+      const gone = new Set(['1,1', '3,2', '4,0', '2,3', '5,3', '0,2']);
+      for (let i = 0; i < 6; i++) for (let k = 0; k < 4; k++) { if (gone.has(i + ',' + k)) continue; x.fillStyle = (i + k) & 1 ? '#5ad0ff' : '#3aa8d8'; x.fillRect(7 + i * 11, 34 + k * 11, 10, 10); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(7 + i * 11, 42 + k * 11, 10, 2); }
+      x.globalAlpha = 0.55; x.fillStyle = '#3aa8d8'; x.fillRect(42, 64, 7, 7); x.fillRect(19, 54, 6, 6); x.globalAlpha = 1;
+      car(x, 30, 42, '#f2f2f2'); car(x, 63, 64, '#e8b020', true);
+    },
+    derby(x, col) {
+      x.fillStyle = '#5a4632'; x.fillRect(0, 56, 80, 24); x.fillStyle = '#4a3828'; for (let i = 0; i < 80; i += 10) x.fillRect(i, 56, 5, 24);
+      burst(x, 40, 52, 15, '#ffcc33'); burst(x, 40, 52, 7, '#fff');
+      car(x, 25, 62, '#f2f2f2', false, -0.2); car(x, 55, 60, '#e8b020', true, 0.5);
+      x.fillStyle = col; for (const [a, b] of [[20, 36], [62, 34], [30, 28], [52, 44]]) x.fillRect(a, b, 3, 3);
+    },
+  };
+
+  let menu = null, menuSel = 0, mc = null, cssDone = false;
+  function menuCss() {
+    if (cssDone) return; cssDone = true;
+    const st = document.createElement('style');
+    st.textContent = `
+.nsw{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;font-family:var(--hfont,monospace);user-select:none}
+.nsw-hole{position:fixed;border-radius:4px;box-shadow:0 0 0 300vmax rgba(5,4,8,.8);pointer-events:none}
+.nsw-dev{display:flex;align-items:stretch;animation:nswin .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes nswin{from{opacity:0;transform:translateY(24px) scale(.96)}}
+.nsw-jc{width:clamp(44px,6vw,72px);background:linear-gradient(#f4f5f7,#cdd1d8);position:relative}
+.nsw-jc.l{border-radius:36px 0 0 36px}.nsw-jc.r{border-radius:0 36px 36px 0}
+.nsw-jc i{position:absolute;display:block;background:#1a1c20;border-radius:50%}
+.nsw-bez{border:14px solid #15171c;border-bottom-width:24px;position:relative}
+.nsw-scr{width:min(74vw,980px,calc((100vh - 110px) * 16 / 9));aspect-ratio:16/9;position:relative;overflow:hidden;container-type:inline-size;box-sizing:border-box;padding:2.2cqw 2.6cqw 1.5cqw;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,rgba(8,10,16,.7),rgba(8,10,16,.12) 16%,rgba(8,10,16,.12) 42%,rgba(8,10,16,.9) 58%,rgba(8,10,16,.97))}
+.nsw-brand{position:absolute;left:0;right:0;bottom:-18px;text-align:center;color:#5a5e68;font:700 11px monospace;letter-spacing:.3em}
+.nsw-top{display:flex;justify-content:space-between;align-items:center;color:#c8ccd6;font-size:1.3cqw;letter-spacing:.06em}
+.nsw-top b{color:#ffcc33;font-size:2.4cqw;letter-spacing:.06em}
+.nsw-pips{display:flex;gap:.5cqw;align-items:center}
+.nsw-pips i{width:1.1cqw;height:1.1cqw;border-radius:50%;background:#2c3140;border:1px solid #454b5c}
+.nsw-pips i.y{background:#7dff5a;border-color:#7dff5a;box-shadow:0 0 .8cqw #7dff5a}
+.nsw-pips span{margin-left:.8cqw}
+.nsw-row{position:relative;height:23cqw;margin-top:.6cqw}
+.nsw-trk{position:absolute;left:50%;top:2.4cqw;display:flex;gap:1.8cqw;transition:transform .3s cubic-bezier(.2,.8,.2,1);transform:translateX(calc(var(--i) * -15.8cqw - 7cqw))}
+.nsw-t{width:14cqw;flex:none;cursor:pointer;opacity:.5;transition:transform .22s,opacity .22s;transform-origin:50% 45%}
+.nsw-t .cv{position:relative;width:14cqw;height:14cqw;border-radius:.9cqw;overflow:hidden;border:.3cqw solid #2e3240;background:#111;box-sizing:border-box}
+.nsw-t img{width:100%;height:100%;image-rendering:pixelated;display:block}
+.nsw-t .nm{color:#fff;font-size:1.2cqw;font-weight:700;text-align:center;margin-top:.9cqw;letter-spacing:.05em;white-space:nowrap;opacity:0;transition:opacity .22s}
+.nsw-t.on{opacity:1;transform:scale(1.2)}
+.nsw-t.on .cv{border-color:var(--c);box-shadow:0 0 0 .22cqw #fff,0 0 2.6cqw var(--c)}
+.nsw-t.on .nm{opacity:1}
+.nsw-t .ok{position:absolute;right:.5cqw;top:.5cqw;background:#7dff5a;color:#0b1a08;font-size:1.2cqw;font-weight:900;border-radius:50%;width:2.3cqw;height:2.3cqw;display:flex;align-items:center;justify-content:center}
+.nsw-t .lk{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:3cqw}
+.nsw-inf{flex:1;display:grid;grid-template-columns:1.6fr 1fr;gap:2.4cqw;min-height:0}
+.nsw-inf h2{margin:0;font-size:3.6cqw;color:var(--c);letter-spacing:.04em;line-height:1}
+.nsw-inf .sub{color:#9aa0ae;font-size:1.25cqw;margin-top:.6cqw;letter-spacing:.14em}
+.nsw-inf ul{margin:1.3cqw 0 0;padding:0;list-style:none;color:#d8dce6;font-family:var(--bfont,sans-serif);font-size:1.6cqw;line-height:1.55}
+.nsw-inf li::before{content:'▸ ';color:var(--c)}
+.nsw-rec{background:rgba(255,255,255,.04);border:1px solid #2e3240;border-radius:.9cqw;padding:1.2cqw 1.4cqw;display:flex;flex-direction:column;gap:.9cqw}
+.nsw-rec .st{font-size:1.5cqw;font-weight:800;letter-spacing:.08em}
+.nsw-rec .wl{display:flex;gap:2cqw;color:#9aa0ae;font-size:1.1cqw;letter-spacing:.1em}
+.nsw-rec .wl b{display:block;color:#fff;font-size:2.6cqw;letter-spacing:0}
+.nsw-go{margin-top:auto;border:none;cursor:pointer;background:var(--c);color:#0b0d12;font:800 2cqw var(--hfont,monospace);letter-spacing:.14em;padding:1cqw;border-radius:.6cqw;box-shadow:0 .4cqw 0 rgba(0,0,0,.45)}
+.nsw-go:hover{filter:brightness(1.12)}
+.nsw-go.no{background:#3a3f4a;color:#a0a6b4;font-size:1.4cqw}
+.nsw-hint{display:flex;justify-content:center;gap:3cqw;color:#7a7e8a;font-size:1.1cqw;margin-top:1cqw;letter-spacing:.08em}
+.nsw-hint span{cursor:pointer}.nsw-hint span:hover{color:#fff}
+.nsw-hint em{font-style:normal;display:inline-block;background:#2c3140;color:#fff;border-radius:.4cqw;padding:0 .6cqw;margin-right:.5cqw}`;
+    document.head.appendChild(st);
+  }
+  function closeMenu() {
+    if (!menu) return; const m = menu; menu = null; NS.menu = null; mc = null;
+    m.cleanup(); m.el.remove(); G.Render.fx.fade = 0;
+  }
   function openMenu() {
     if (menu) return;
-    P().enabled = false;
-    const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,5,8,.72)';
-    el.innerHTML = `<div style="display:flex;align-items:stretch;filter:drop-shadow(0 16px 30px rgba(0,0,0,.6))">
-      <div style="width:64px;background:linear-gradient(#f4f5f7,#d4d7dc);border-radius:32px 0 0 32px;position:relative">
-        <div style="position:absolute;left:14px;top:40px;width:36px;height:36px;border-radius:50%;background:#1a1c20;box-shadow:inset 0 -4px 0 #000"></div>
-        <div style="position:absolute;left:19px;top:120px;width:26px;height:26px;background:#1a1c20;clip-path:polygon(35% 0,65% 0,65% 35%,100% 35%,100% 65%,65% 65%,65% 100%,35% 100%,35% 65%,0 65%,0 35%,35% 35%)"></div></div>
-      <div style="background:#1a1c22;padding:16px 16px 8px;display:flex;flex-direction:column;align-items:center">
-        <div class="scr" style="width:min(70vw,880px);aspect-ratio:16/9;background:#101218;border-radius:3px;padding:22px 26px;box-sizing:border-box;display:flex;flex-direction:column;font-family:var(--hfont,monospace)"></div>
-        <div style="color:#6a6e78;font:700 11px monospace;letter-spacing:.3em;margin-top:8px">NUB · SWITCH</div></div>
-      <div style="width:64px;background:linear-gradient(#f4f5f7,#d4d7dc);border-radius:0 32px 32px 0;position:relative">
-        ${['top:26px;left:22px', 'top:48px;left:4px', 'top:48px;left:40px', 'top:70px;left:22px'].map(p => `<div style="position:absolute;${p};width:20px;height:20px;border-radius:50%;background:#1a1c20"></div>`).join('')}
-        <div style="position:absolute;left:14px;top:118px;width:36px;height:36px;border-radius:50%;background:#1a1c20;box-shadow:inset 0 -4px 0 #000"></div></div></div>`;
+    menuCss(); P().enabled = false;
+    const el = document.createElement('div'); el.className = 'nsw';
+    const jl = '<i style="left:22%;top:34px;width:56%;aspect-ratio:1;box-shadow:inset 0 -4px 0 #000"></i>' + ['top:118px;left:39%', 'top:140px;left:18%', 'top:140px;left:60%', 'top:162px;left:39%'].map(p => `<i style="${p};width:22%;aspect-ratio:1"></i>`).join('');
+    const jr = ['top:26px;left:39%', 'top:48px;left:18%', 'top:48px;left:60%', 'top:70px;left:39%'].map(p => `<i style="${p};width:22%;aspect-ratio:1"></i>`).join('') + '<i style="left:22%;top:118px;width:56%;aspect-ratio:1;box-shadow:inset 0 -4px 0 #000"></i>';
+    el.innerHTML = `<div class="nsw-hole"></div><div class="nsw-dev"><div class="nsw-jc l">${jl}</div><div class="nsw-bez"><div class="nsw-scr">
+      <div class="nsw-top"></div>
+      <div class="nsw-row"><div class="nsw-trk">${GAMES.map((g, i) => `<div class="nsw-t" data-i="${i}" style="--c:${g.col}"><div class="cv"><img src="${cover(g)}" alt=""></div><div class="nm">${g.name}</div></div>`).join('')}</div></div>
+      <div class="nsw-inf"></div>
+      <div class="nsw-hint"><span data-a="l"><em>◀ ▶</em>CHOOSE</span><span data-a="go"><em>ENTER</em>PLAY</span><span data-a="esc"><em>ESC</em>LEAVE HIS HOME</span></div>
+      </div><div class="nsw-brand">NUB · SWITCH</div></div><div class="nsw-jc r">${jr}</div></div>`;
     document.body.appendChild(el);
-    const scr = el.querySelector('.scr');
-    let sel = 0;
+    const scr = el.querySelector('.nsw-scr'), hole = el.querySelector('.nsw-hole'), trk = el.querySelector('.nsw-trk'), top = el.querySelector('.nsw-top'), inf = el.querySelector('.nsw-inf'), tiles = [...el.querySelectorAll('.nsw-t')];
+    const place = () => { const r = scr.getBoundingClientRect(); Object.assign(hole.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' }); };
+    const ro = new ResizeObserver(place); ro.observe(scr);
+    el.querySelector('.nsw-dev').addEventListener('animationend', place);
     const render = () => {
-      const n = GAMES.filter(x => NS.beaten(x.id)).length;
-      scr.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:#ffcc33;font-size:22px">NUBTHONG'S GAMES</b><span style="color:#aab;font-size:12px">${!NS.ready() ? '<b style="color:#ff7a6a">LOCKED · REACH WANTED 20 IN HIS SANCTUARY</b>' : n === GAMES.length ? 'BEATEN ' + n + '/' + n + " · NUBTHONG'S CAR IS YOURS" : 'BEATEN ' + n + '/' + GAMES.length + ' · BEAT ALL ' + GAMES.length + ' FOR HIS CAR'}</span></div>
-        <div style="flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 8px">${GAMES.map((g, i) => `<div data-i="${i}" style="cursor:pointer;background:${i === sel ? '#2a2e3a' : '#1a1d26'};border:${i === sel ? 3 : 1}px solid ${i === sel ? g.col : '#2e3240'};border-left:8px solid ${g.col};padding:10px 10px;display:flex;flex-direction:column;justify-content:center">
-          <b style="color:#fff;font-size:15px">${g.name}</b><span style="color:#9aa0ae;font-size:10px;margin-top:4px">${g.sub.toUpperCase()}</span>
-          <span style="margin-top:8px;font-size:10px;font-weight:800;color:${NS.beaten(g.id) ? '#7dff5a' : '#ff7a6a'}">${NS.beaten(g.id) ? '✓ BEATEN' : 'NOT BEATEN YET'}</span></div>`).join('')}</div>
-        <div style="color:#8a8e98;font-size:11px;text-align:center">ARROWS / CLICK to choose · ENTER to play · ESC to leave · you drive your selected car</div>`;
-      scr.querySelectorAll('[data-i]').forEach(d => d.addEventListener('click', () => { sel = +d.dataset.i; go(); }));
+      const n = GAMES.filter(x => NS.beaten(x.id)).length, ready = NS.ready(), g = GAMES[menuSel], beat = NS.beaten(g.id), rc = recOf(g.id);
+      top.innerHTML = `<b>NUBTHONG'S GAMES</b><div class="nsw-pips">${GAMES.map(x => `<i class="${NS.beaten(x.id) ? 'y' : ''}"></i>`).join('')}<span>${!ready ? '<b style="color:#ff7a6a;font-size:1.3cqw">LOCKED · REACH WANTED 20 IN HIS SANCTUARY</b>' : n === GAMES.length ? n + '/' + n + " BEATEN · HIS CAR IS YOURS" : n + '/' + GAMES.length + ' BEATEN · BEAT ALL ' + GAMES.length + ' FOR HIS CAR'}</span></div>`;
+      trk.style.setProperty('--i', menuSel);
+      tiles.forEach((t, i) => { t.classList.toggle('on', i === menuSel); const cv = t.firstChild; cv.querySelectorAll('.ok,.lk').forEach(q => q.remove()); if (NS.beaten(GAMES[i].id)) cv.insertAdjacentHTML('beforeend', '<div class="ok">✓</div>'); if (!ready) cv.insertAdjacentHTML('beforeend', '<div class="lk">🔒</div>'); });
+      inf.style.setProperty('--c', g.col);
+      inf.innerHTML = `<div><h2>${g.name}</h2><div class="sub">${g.sub.toUpperCase()}</div><ul>${INFO[g.id].map(t => `<li>${t}</li>`).join('')}</ul></div>
+        <div class="nsw-rec"><div class="st" style="color:${beat ? '#7dff5a' : '#ff7a6a'}">${beat ? '✓ BEATEN' : 'NOT BEATEN YET'}</div>
+        <div class="wl"><span><b>${rc[0]}</b>WINS</span><span><b>${rc[1]}</b>LOSSES</span></div>
+        <button class="nsw-go${ready ? '' : ' no'}">${ready ? '▶  PLAY' : '🔒 LOCKED'}</button></div>`;
+      inf.querySelector('.nsw-go').addEventListener('click', go);
     };
-    const go = () => { if (!NS.ready()) { G.Audio && G.Audio.ui && G.Audio.ui('back'); G.HUD.toast && G.HUD.toast("Reach WANTED 20 in Nubthong's Sanctuary to play his games"); return; } G.Audio && G.Audio.ui && G.Audio.ui('ok'); NS.start(GAMES[sel].id); };
-    const key = e => {
-      const k = e.key; let used = true;
-      const NG = GAMES.length; if (k === 'ArrowRight' || k === 'd') sel = (sel + 1) % NG; else if (k === 'ArrowLeft' || k === 'a') sel = (sel + NG - 1) % NG;
-      else if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'w' || k === 's') sel = (sel + 5) % NG;
-      else if (k === 'Enter' || k === ' ') { e.preventDefault(); e.stopPropagation(); go(); return; }
-      else if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); G.Game.quitToMenu(); return; }
-      else used = false;
-      if (used) { e.preventDefault(); e.stopPropagation(); render(); G.Audio && G.Audio.ui && G.Audio.ui('nav'); }
-    };
+    const pick = i => { i = (i + GAMES.length) % GAMES.length; if (i === menuSel) return; menuSel = i; render(); G.Audio && G.Audio.ui && G.Audio.ui('nav'); };
+    const go = () => { if (!NS.ready()) { G.Audio && G.Audio.ui && G.Audio.ui('back'); G.HUD.toast && G.HUD.toast("Reach WANTED 20 in Nubthong's Sanctuary to play his games"); return; } G.Audio && G.Audio.ui && G.Audio.ui('ok'); NS.start(GAMES[menuSel].id); };
+    const leave = () => { closeMenu(); G.Game.quitToMenu(); };
+    const nav = a => { if (a === 'left') pick(menuSel - 1); else if (a === 'right') pick(menuSel + 1); else if (a === 'confirm') go(); else if (a === 'back') leave(); };
+    tiles.forEach((t, i) => t.addEventListener('click', () => (i === menuSel ? go() : pick(i))));
+    el.querySelector('[data-a="l"]').addEventListener('click', () => pick(menuSel + 1));
+    el.querySelector('[data-a="go"]').addEventListener('click', go);
+    el.querySelector('[data-a="esc"]').addEventListener('click', leave);
+    let wheelT = 0; el.querySelector('.nsw-row').addEventListener('wheel', e => { e.preventDefault(); const now = performance.now(); if (now - wheelT < 120) return; wheelT = now; pick(menuSel + Math.sign(e.deltaY || e.deltaX)); }, { passive: false });
+    const KEYS = { ArrowRight: 'right', d: 'right', D: 'right', ArrowLeft: 'left', a: 'left', A: 'left', Enter: 'confirm', ' ': 'confirm', Escape: 'back', ArrowUp: 0, ArrowDown: 0, w: 0, s: 0 };
+    const key = e => { if (!(e.key in KEYS)) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat || KEYS[e.key] === 'left' || KEYS[e.key] === 'right') KEYS[e.key] && nav(KEYS[e.key]); };
     window.addEventListener('keydown', key, true);
-    render();
+    const In = G.Input, prevH = In.menuHandler; In.menuHandler = (a, e) => { if (!e) nav(a); }; // gamepad (keyboard comes through the listener above)
+    menu = { el, cleanup() { window.removeEventListener('keydown', key, true); ro.disconnect(); if (In.menuHandler && !prevH) In.menuHandler = null; else In.menuHandler = prevH; }, close: closeMenu };
+    NS.menu = menu; NS._sel = i => { menuSel = i; render(); }; NS._go = go;
+    render(); requestAnimationFrame(place);
     if (NS.gotCar) { NS.gotCar = false; setTimeout(() => G.HUD && G.HUD.toast && G.HUD.toast("NUBTHONG'S CAR is in your garage!"), 300); }
-    menu = { el, close() { window.removeEventListener('keydown', key, true); el.remove(); } };
-    NS.menu = menu; NS._sel = i => { sel = i; render(); }; NS._go = go;
   }
+  // the camera while the console is up: a slow orbit inside the selected game's stadium, cut (with a quick fade) on every change
+  NS.menuCam = function (dt) {
+    const R = G.CameraRig, id = GAMES[menuSel].id;
+    if (!mc || mc.id !== id) mc = { id, t: 0 };
+    mc.t += dt;
+    const [x, z] = SITES[id], [w, d, h] = SHELLS[id], a = mc.t * 0.09 + 0.7, k = PIT[id] ? 0.46 : 0.34; // pit arenas: stand back so you see the drop
+    R.pos.set(x + Math.cos(a) * w * k, Y + (PIT[id] ? 27 : Math.min(24, h * 0.45)) + Math.sin(mc.t * 0.25) * 2, z + Math.sin(a) * d * k);
+    R.look.set(x, Y + 1, z); R.fov = 55;
+    G.Render.fx.fade = Math.max(0, 1 - mc.t / 0.35); G.Render.fx.letterbox = 0;
+    R.apply(dt, 0);
+  };
   NS.exitRun = function () { closeMenu(); if (cur && GM[cur.id].end) GM[cur.id].end(cur); cur = null; hud(''); };
   NS._A = A; NS._cur = () => cur; // test hooks
   return NS;

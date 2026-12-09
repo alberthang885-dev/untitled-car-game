@@ -1,35 +1,67 @@
 // ---------------------------------------------------------------------------
-// SAVE CODES + PATCH NOTES (the website version was retired in v2.6; the file is the game again). The game now lives at untitled-car-game.pages.dev.
-//  * Hosted (the website): always the newest build, so no updater; instead the
-//    patch notes for each new version pop up once (window.UCG_NOTES, from the
-//    build's RELEASE_NOTES.md).
-//  * Downloaded file: a "the game moved" box and a MOVE MY PROGRESS button that
-//    opens the website with the save packed into the URL #fragment (never sent
-//    to any server). The website asks before replacing its own progress.
-//  * Anywhere: copy a save code / paste a save code (Settings) as a manual way.
+// SAVE CODES + PATCH NOTES. The game is a single HTML file (updates come from GitHub via the
+//  * in-game UPDATE button, 24b_update.js). Patch notes for each new version pop up once
+//    (window.UCG_NOTES, from the build's RELEASE_NOTES.md).
+//  * Copy a save code / paste a save code (Settings) to move progress between copies.
 // ---------------------------------------------------------------------------
 G.Web = (() => {
-  const SITE = 'https://untitled-car-game.pages.dev/';
   const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const W = { SITE, hosted: false, pending: null, pendingErr: null };
+  const W = { hosted: false, pending: null, pendingErr: null };
   W.notes = window.UCG_NOTES || null;
 
   const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
 
+  // v2.6.3: short codes (UCG2). A code holds just the ids of your cars (plus a rarity digit for case cars) and your
+  // progress: money, achievements, counters, stats, maps, Switch wins, used promo codes. Paint, wraps and mods are
+  // left out (they made codes huge); a case car gets a fresh wrap, rolled from its slot, when the code is pasted.
+  // Graphics/sound settings stay with each browser. Old UCG1 codes (the whole save) still paste fine.
+  const keys = o => Object.keys(o || {}), num = v => Math.round((+v || 0) * 10) / 10;
+  const nums = o => { const r = {}; for (const k in o || {}) if (+o[k]) r[k] = num(o[k]); return r; };
+  W.compact = function (d) {
+    const P = d.player, RI = G.RARITY.map(r => r.id);
+    const c = P.owned.map(u => { const cf = P.cars[u]; if (!cf || !cf.model) return u; const ri = RI.indexOf(cf.rarity); return cf.model + (ri >= 0 ? '.' + ri : '.'); });
+    return { m: Math.round(P.money || 0), c, s: Math.max(0, P.owned.indexOf(P.selectedCar)), a: keys(d.ach), n: nums(d.cnt), t: nums(d.stats), md: keys(d.mapsDone).filter(k => d.mapsDone[k]),
+      u: keys(d.unlocked).filter(k => d.unlocked[k]), r: d.reached15 ? 1 : 0, td: d.tutorialDone ? 1 : 0, w: keys(d.nswitch), k: keys(d.codes), no: keys(d.notices) };
+  };
+  W.expand = function (o) {
+    if (!o || !Array.isArray(o.c)) throw new Error('That save code looks broken.');
+    const S = G.Save, d = S.defaults(), P = d.player, now = Date.now(), set = (l, v) => { const r = {}; for (const k of l || []) r[k] = v; return r; };
+    d.settings = Object.assign(d.settings, JSON.parse(JSON.stringify(S.data.settings || {}))); // this browser's settings stay
+    P.money = +o.m || 0; P.owned = []; P.cars = {};
+    o.c.forEach((e, i) => {
+      const [model, r] = String(e).split('.'); if (!G.Vehicles.get(model)) return; // a car that no longer exists
+      let uid = model;
+      if (r === undefined) { if (P.owned.includes(model)) return; }
+      else { // a case car: its own instance, wrap rolled from its slot so the same code always gives the same wraps
+        uid = 'k' + i.toString(36) + model; let h = 7; for (const ch of uid) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        const sh = G.Cases.rollWrap(new G.RNG(h)), rar = G.RARITY[+r];
+        P.cars[uid] = { model, paint: sh.pb, accent: sh.pa, livery: 'none', sheet: sh, mods: {}, bought: [], golden: false, from: 'code' };
+        if (rar) P.cars[uid].rarity = rar.id;
+      }
+      P.owned.push(uid); if (i === o.s) P.selectedCar = uid;
+    });
+    if (!P.owned.length) { P.owned = ['comet', 'cab']; P.selectedCar = 'comet'; }
+    if (!P.owned.includes(P.selectedCar)) P.selectedCar = P.owned[0];
+    d.ach = set(o.a, now); d.cnt = Object.assign({}, o.n); d.stats = Object.assign(d.stats, o.t); d.mapsDone = set(o.md, true); d.unlocked = set(o.u, true);
+    d.reached15 = !!o.r; d.tutorialDone = !!o.td; if (o.w && o.w.length) d.nswitch = set(o.w, now); if (o.k && o.k.length) d.codes = set(o.k, now); d.notices = set(o.no, now);
+    return d;
+  };
   W.exportCode = async function () {
     G.Save.saveNow();
-    const raw = new TextEncoder().encode(JSON.stringify(G.Save.data));
-    if (window.CompressionStream) return 'UCG1g.' + b64u(await pipe(raw, new CompressionStream('gzip')));
-    return 'UCG1p.' + b64u(raw);
+    const raw = new TextEncoder().encode(JSON.stringify(W.compact(G.Save.data)));
+    if (window.CompressionStream) return 'UCG2.' + b64u(await pipe(raw, new CompressionStream('deflate-raw')));
+    return 'UCG2p.' + b64u(raw);
   };
   W.decode = async function (code) {
-    const m = String(code || '').replace(/\s+/g, '').match(/^UCG1([gp])\.([A-Za-z0-9_-]+)$/);
-    if (!m) throw new Error("That isn't a save code. It should start with UCG1.");
-    let u8 = unb64u(m[2]);
-    if (m[1] === 'g') { if (!window.DecompressionStream) throw new Error('This browser is too old to read the code. Try Chrome or Edge.'); u8 = await pipe(u8, new DecompressionStream('gzip')); }
-    const d = JSON.parse(new TextDecoder().decode(u8));
+    const m = String(code || '').replace(/\s+/g, '').match(/^UCG([12])([gp]?)\.([A-Za-z0-9_-]+)$/);
+    if (!m) throw new Error("That isn't a save code. It should start with UCG.");
+    let u8 = unb64u(m[3]);
+    const packed = m[1] === '2' ? m[2] !== 'p' : m[2] === 'g';
+    if (packed) { if (!window.DecompressionStream) throw new Error('This browser is too old to read the code. Try Chrome or Edge.'); u8 = await pipe(u8, new DecompressionStream(m[1] === '2' ? 'deflate-raw' : 'gzip')); }
+    let d; try { d = JSON.parse(new TextDecoder().decode(u8)); } catch (e) { throw new Error('That save code looks broken.'); }
+    if (m[1] === '2') d = W.expand(d);
     if (!d || !d.player || !Array.isArray(d.player.owned)) throw new Error('That save code looks broken.');
     return d;
   };
@@ -40,11 +72,6 @@ G.Web = (() => {
     clearTimeout(G.Save._timer); G.Save.saveNow = () => {}; G.Save.save = () => {};
     history.replaceState(null, '', location.pathname + location.search);
     location.reload(); return true;
-  };
-  W.move = async function () {
-    const code = await W.exportCode();
-    const w = window.open(SITE + '#import=' + code, '_blank');
-    return !!w;
   };
   W.clearHash = () => { if (/#import=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); };
   { const h = location.hash.match(/#import=([A-Za-z0-9._-]+)/);

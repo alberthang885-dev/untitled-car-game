@@ -108,8 +108,7 @@ G.UI = (() => {
   U.NOTICES = [
     { id: 'players-1', title: 'A MESSAGE FROM ALBERT', text: 'whoever has this game, can u msg or email albert i just wanna know how many ppl r playing it' },
   ];
-  U.MOVED = { id: 'moved-1', title: 'THE GAME HAS MOVED', text: 'Untitled Car Game now lives on a website, so you never have to download updates again: ' + (G.Web ? G.Web.SITE : '') + ' . All new versions will be there. Click MOVE MY PROGRESS to take your money, cars and achievements with you.', move: true };
-  // the website: what's new in this version (once per version)
+  // what's new in this version (once per version)
   U.screens.patchnotes = (el, o) => {
     el.classList.add('center');
     const N = G.Web.notes, d = document.createElement('div'); d.className = 'dialog panel';
@@ -150,8 +149,7 @@ G.UI = (() => {
     d.querySelector('h2').textContent = o.title; d.querySelector('.sub').textContent = o.text; ptitle(d);
     const close = () => { (G.Save.data.notices = G.Save.data.notices || {})[o.id] = Date.now(); G.Save.save(); U.show('main'); };
     const act = document.createElement('div'); act.className = 'actions';
-    if (o.move) act.appendChild(btn('MOVE MY PROGRESS', async () => { G.Audio.ui('ok'); const ok = await G.Web.move(); d.querySelector('.sub').textContent = ok ? 'The website opened in a new tab with your progress. Click Import it there. This copy keeps working too.' : 'Your browser blocked the new tab. Open ' + G.Web.SITE + ' and use Settings → Paste save code with the code from Settings → Copy save code here.'; (G.Save.data.notices = G.Save.data.notices || {})[o.id] = Date.now(); G.Save.save(); }, { small: true, primary: true }));
-    act.appendChild(btn(o.move ? 'Later' : 'OK', close, { small: true, primary: !o.move, back: true }));
+    act.appendChild(btn('OK', close, { small: true, primary: true, back: true }));
     d.appendChild(act); el.appendChild(d);
   };
   U.screens.gameover = (el, o) => {
@@ -257,8 +255,17 @@ G.UI = (() => {
     el.classList.add('center');
     const d = document.createElement('div'); d.className = 'dialog panel';
     const A = G.Achievements, got = A.LIST.filter(a => A.has(a.id)).length;
-    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>ACHIEVEMENTS</h2><div class="sub">' + got + ' / ' + A.LIST.length + ' unlocked. Each one pays a cash bonus, once.</div><div class="achl">' +
-      A.LIST.map(a => { const pr = A.progress(a), has = A.has(a.id); return '<div class="ach' + (has ? ' got' : '') + '"><b>' + (has ? '✓ ' : '') + a.name + '</b><span>' + a.desc + (pr != null && !has ? ' (' + pr + '/' + a.goal + ')' : '') + '</span><em>+$' + a.reward.toLocaleString() + '</em></div>'; }).join('') + '</div>';
+    // questlines (v2.6.3): every unique car is a chain of steps; the next one you haven't done is highlighted with its progress
+    const byId = id => A.LIST.find(x => x.id === id) || { name: id, desc: '' }, prog = a => { const pr = A.progress(a); return pr != null && a.goal ? ' (' + pr.toLocaleString() + ' / ' + a.goal.toLocaleString() + ')' : ''; };
+    const quests = A.LIST.filter(a => a.needs).map(a => ({ name: a.name, steps: a.needs, done: A.has(a.id) })).concat(Object.entries(A.QUESTS || {}).map(([id, steps]) => ({ name: (G.Vehicles.get(id) || {}).name || id.toUpperCase(), steps, done: A.has(id), chief: true })));
+    const qhtml = '<div class="qlines">' + quests.map(q => { const n = q.steps.filter(A.has).length, next = q.steps.find(id => !A.has(id)), na = next && byId(next);
+      return '<div class="qline' + (q.done ? ' got' : '') + '"><div class="qh"><b>' + (q.done ? '✓ ' : '') + 'UNIQUE CAR · ' + q.name + '</b><em>' + (q.done ? 'IN GARAGE' : n + ' / ' + q.steps.length) + '</em></div><div class="qs">' +
+        q.steps.map((id, i) => '<i class="' + (A.has(id) ? 'd' : id === next ? 'c' : '') + '">' + (i + 1) + '. ' + (A.has(id) ? '✓ ' : '') + byId(id).name + '</i>').join('') + '</div>' +
+        (na ? '<div class="qn">NEXT: <b>' + na.name + '</b> · ' + na.desc + prog(na) + '</div>' : '') + '</div>'; }).join('') + '</div>';
+    d.innerHTML = '<div class="close-x" data-back="1">ESC · BACK</div><h2>ACHIEVEMENTS</h2><div class="sub">' + got + ' / ' + A.LIST.length + ' unlocked. Each one pays a cash bonus, once. Finish a questline to win its unique car.</div><div class="achl">' + qhtml +
+      A.LIST.filter(a => !a.needs).map(a => { const pr = A.progress(a), has = A.has(a.id), nm = id => (A.LIST.find(x => x.id === id) || {}).name;
+        if (a.needs) return '<div class="ach' + (has ? ' got' : '') + '"><b style="color:#ff5fc8">' + (has ? '✓ ' : '') + 'UNIQUE CAR · ' + a.name + '</b><span>Needs ' + a.needs.map(id => (A.has(id) ? '✓ ' : '') + nm(id)).join(', ') + (has ? '' : ' (' + pr + '/' + a.needs.length + ')') + '</span><em>' + (has ? 'IN GARAGE' : 'CAR') + '</em></div>';
+        return '<div class="ach' + (has ? ' got' : '') + '"><b>' + (has ? '✓ ' : '') + a.name + '</b><span>' + a.desc + (pr != null && !has ? ' (' + pr.toLocaleString() + '/' + a.goal.toLocaleString() + ')' : '') + '</span><em>+$' + a.reward.toLocaleString() + '</em></div>'; }).join('') + '</div>';
     ptitle(d);
     const act = document.createElement('div'); act.className = 'actions';
     act.appendChild(btn('Back', () => U.show(o.back || 'main'), { small: true, back: true }));
@@ -339,11 +346,10 @@ G.UI = (() => {
       w.textContent = c.pct + '%  ·  ' + c.got + ' / ' + c.total + ' cars';
       row('Collection', 'Every car in the game has a number; collect them all', w);
     }
-    { // save transfer between the website and a downloaded copy
+    { // save codes: back up progress or move it to another copy of the game
       const w = document.createElement('div'); w.style.cssText = 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end';
       const msg = document.createElement('div'); msg.style.cssText = 'width:100%;text-align:right;font-size:12px;min-height:15px;color:#5cffab';
       const mk = (t, fn) => { const b = document.createElement('button'); b.className = 'btn small'; b.textContent = t; b.addEventListener('click', fn); w.appendChild(b); };
-      if (false) mk('Move to website', async () => { G.Audio.ui('ok'); msg.textContent = (await G.Web.move()) ? 'Opened the website. Click Import it there.' : 'Pop-up blocked: use Copy save code instead.'; });
       mk('Copy save code', async () => { G.Audio.ui('ok'); const code = await G.Web.exportCode(); try { await navigator.clipboard.writeText(code); msg.textContent = 'Copied! Paste it with Paste save code in the other copy.'; } catch (e) { U.show('transfer', { back: 'settings' }); const ta = document.querySelector('.scode'); if (ta) { ta.value = code; ta.select(); } msg.textContent = ''; } });
       mk('Paste save code', () => { G.Audio.ui('ok'); U.show('transfer', { back: 'settings' }); });
       w.appendChild(msg);
@@ -395,6 +401,7 @@ G.UI = (() => {
     el.classList.add('garage');
     const P = G.Save.data.player;
     let sortBy = 'recent', armed = null, tab = o.tab || 'mine', sel = 0, modTab = 'perf', spinning = false;
+    if (tab === 'cases' && U.lastCase) sel = Math.max(0, G.Cases.cases().findIndex(x => x.id === U.lastCase));
     el.innerHTML = `<div class="topbar"><h1>GARAGE</h1><div class="gtabs"><button data-t="cases" class="star">Cases</button><button data-t="mine">My Cars</button><button data-t="dealer">Used Lot</button></div><span class="cash"></span></div>
       <div class="left"></div><div class="right panel"></div><div class="bottom"></div><div class="reel hidden"><div class="strip"></div><div class="marker"></div></div><div class="hint">DRAG TO LOOK AROUND · SCROLL TO ZOOM</div>`;
     const left = el.querySelector('.left'), right = el.querySelector('.right'), bottom = el.querySelector('.bottom'), cash = el.querySelector('.cash'), reel = el.querySelector('.reel');
@@ -481,7 +488,7 @@ G.UI = (() => {
         const it = document.createElement('div'); it.className = 'carItem caseItem' + (i === sel ? ' on' : '');
         it.style.setProperty('--cc', c.color);
         it.innerHTML = `<i class="rar" style="background:${c.color}"></i><div class="nm">${c.name.toUpperCase()}</div><div class="cl">${c.event ? 'LIMITED EVENT · ENDS IN ' + fmtLeft(c.ends - Date.now()) : 'Random car · random sheet wrap'}</div><div class="price">$${c.price.toLocaleString()}</div>`;
-        it.addEventListener('click', () => { if (spinning) return; sel = i; G.Audio.ui('ok'); draw(); });
+        it.addEventListener('click', () => { if (spinning) return; sel = i; U.lastCase = c.id; G.Audio.ui('ok'); draw(); });
         left.appendChild(it);
       });
       const c = G.Cases.cases()[sel] || G.Cases.cases()[0];
@@ -501,7 +508,7 @@ G.UI = (() => {
     }
     function openCase(c) {
       if (spinning || !G.Economy.spend(c.price)) return;
-      spinning = true; draw(); U.garage.crate('shake');
+      spinning = true; draw(); U.garage.crate('shake'); { const cn = G.Save.data.cnt; cn.cases = (cn.cases || 0) + 1; } // for the Case Opener achievements
       const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
       const win = G.Cases.roll(c, seed);
       const items = []; for (let i = 0; i < 56; i++) items.push(i === 48 ? win : G.Cases.roll(c, seed + 1000 + i));
@@ -530,7 +537,7 @@ G.UI = (() => {
           const def = win.model ? G.Vehicles.get(win.model) : G.Save.defOf(uid), r = G.RARITY.find(x => x.id === win.rarity);
           G.Audio.ui('ok'); G.Audio.cash();
           spinning = false;
-          tab = 'mine'; sel = P.owned.indexOf(uid); draw();
+          tab = 'cases'; U.lastCase = c.id; sel = Math.max(0, G.Cases.cases().findIndex(x => x.id === c.id)); draw(); // back on the case you just opened, ready to open another
           const ub = document.createElement('div'); ub.className = 'unbox'; ub.style.setProperty('--rc', r.color);
           ub.innerHTML = win.wrapOnly ? `<small>${r.name.toUpperCase()} WRAP</small><b>${win.sheet.name}</b><span>now on your ${def.name}</span>` : `<small>${r.name.toUpperCase()}</small><b>${def.name}</b><span><b style="color:${G.Cases.gradeOf(win.sheet).color}">${G.Cases.gradeOf(win.sheet).name}</b> · ${win.sheet.name}${def.event ? ' · EVENT EXCLUSIVE' : ''}</span>`;
           el.appendChild(ub); setTimeout(() => ub.remove(), 4200);

@@ -87,11 +87,11 @@ G.Moon = (() => {
   if (!MO.on) return MO;
 
   // ------------------------------------------------------------ on the moon
-  G.GRAVITY = 8.8; // low gravity: long floaty jumps over the craters
-  const ec = G.Economy.add; G.Economy.add = function (amount, label, color) { return ec.call(G.Economy, amount > 0 && label !== 'SOLD' ? amount * 1.5 : amount, label, color); }; // money is easier up here
+  G.GRAVITY = 11.5; // low gravity, but not so low you can stay up forever (was 8.8 before v2.6.3)
+  G.Economy.bonus = 1.5; const ec = G.Economy.add; G.Economy.add = function (amount, label, color) { return ec.call(G.Economy, amount > 0 && label !== 'SOLD' ? amount * 1.5 : amount, label, color); }; // money is easier up here
   G.Materials.common && (G.Materials.common.uGrey.value = 1);
   { const ob = G.Materials.ground.onBeforeCompile; G.Materials.ground.onBeforeCompile = sh => { ob(sh); sh.uniforms.uGrey = G.Materials.common.uGrey;
-    sh.fragmentShader = 'uniform float uGrey;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n { float l = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(l * 1.04, l * 1.03, l), uGrey); }'); };
+    sh.fragmentShader = 'uniform float uGrey;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n { float l = dot(gl_FragColor.rgb, vec3(0.3, 0.59, 0.11)); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(l * 1.04, l * 1.03, l) * 0.9 / (1.0 + l * 0.5), uGrey); } // highlights pulled down: white pavement glared against the grey regolith'); };
     G.Materials.ground.customProgramCacheKey = () => 'groundMoon'; }
 
   // sky: black, stars, a hard white sun, the Earth hanging over the horizon
@@ -101,8 +101,8 @@ G.Moon = (() => {
     su.call(sky, dt, focus);
     const u = sky.material && sky.material.uniforms; if (u) { u.uZenith.value.copy(BLACK); u.uHorizon.value.copy(HOR); u.uGround.value.copy(GND); u.uCloud.value = 0; u.uStars.value = 1; u.uNight.value = 1; u.uGlow.value.set(0, 0, 0); u.uBandA.value = 0; }
     sky.fog.color.copy(FOG); sky.fog.near = 260; sky.fog.far = 900;
-    sky.hemi.color.set('#b8bcc8'); sky.hemi.groundColor.set('#3a3a40'); sky.hemi.intensity = 0.55;
-    sky.sun.color.set('#ffffff'); sky.sun.intensity = 2.6;
+    sky.hemi.color.set('#c2c0ba'); sky.hemi.groundColor.set('#55534e'); sky.hemi.intensity = 0.85; // enough fill that shadows read dark grey, not as black holes in the ground
+    sky.sun.color.set('#fffaf0'); sky.sun.intensity = 1.9;
     if (sky.clouds) sky.clouds.visible = false;
     const cam = G.CameraRig && G.CameraRig.cam; if (MO.earth && cam) MO.earth.position.set(cam.position.x - 900, cam.position.y + 380, cam.position.z - 1300);
   };
@@ -168,16 +168,17 @@ G.Moon = (() => {
   };
   function terrain(fb, b) {
     const cs = 2.6, x0 = b.cx - C.LXI, z0 = b.cz - C.LZI, nx = Math.ceil(2 * C.LXI / cs), nz = Math.ceil(2 * C.LZI / cs), sx = 2 * C.LXI / nx, sz = 2 * C.LZI / nz;
-    const H = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H.push(C.CURB + 0.02 + moonH(b, x0 + i * sx, z0 + j * sz));
+    const H = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H.push(C.CURB + 0.06 + moonH(b, x0 + i * sx, z0 + j * sz)); // 6 cm clear of the lot, so it never shows through
     const col = new THREE.Color();
+    // (v2.6.3) one continuous surface over the whole block. It used to be a flat sheet with the bumpy cells laid on top, and the two
+    // fought at a distance: black ragged steps and a mottled, wet look all over the regolith.
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const xa = x0 + i * sx, za = z0 + j * sz, h00 = H[j * (nx + 1) + i], h10 = H[j * (nx + 1) + i + 1], h01 = H[(j + 1) * (nx + 1) + i], h11 = H[(j + 1) * (nx + 1) + i + 1];
-      if (h00 + h10 + h01 + h11 < 4 * C.CURB + 0.1) continue; // flat: the lot underneath already shows
       for (const t of [[[xa, h00, za], [xa, h01, za + sz], [xa + sx, h10, za]], [[xa + sx, h10, za], [xa, h01, za + sz], [xa + sx, h11, za + sz]]]) {
         const e1 = [t[1][0] - t[0][0], t[1][1] - t[0][1], t[1][2] - t[0][2]], e2 = [t[2][0] - t[0][0], t[2][1] - t[0][1], t[2][2] - t[0][2]];
         const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], l = Math.hypot(...n) || 1;
-        const hy = (t[0][1] + t[1][1] + t[2][1]) / 3, g = 0.36 + Math.min(0.12, hy * 0.02) - (1 - Math.abs(n[1] / l)) * 0.3 + (M.noise2(t[0][0] * 0.3, t[0][2] * 0.3) - 0.5) * 0.06;
-        fb.color(col.setRGB(g, g, g * 1.02)); fb.tri(t[0], t[1], t[2], [n[0] / l, n[1] / l, n[2] / l]);
+        const hy = (t[0][1] + t[1][1] + t[2][1]) / 3, g = 0.3 + Math.min(0.1, hy * 0.018) - (1 - Math.abs(n[1] / l)) * 0.26 + (M.noise2(t[0][0] * 0.3, t[0][2] * 0.3) - 0.5) * 0.06;
+        fb.color(col.setRGB(g * 1.01, g, g * 0.97)); fb.tri(t[0], t[1], t[2], [n[0] / l, n[1] / l, n[2] / l]);
       }
     }
   }
@@ -234,8 +235,8 @@ G.Moon = (() => {
   }
   MO.fill = function (ctx, b, rng) {
     const f = featuresOf(b);
-    ctx.fb.facade(0, 3, 3, 1);
-    terrain(ctx.fb, b); rocks(ctx.fb, b);
+    ctx.fb.facade(11, 3, 3, 1); terrain(ctx.fb, b);
+    ctx.fb.facade(0, 3, 3, 1); rocks(ctx.fb, b);
     if (f.base) baseCluster(ctx, rng, f.base, b);
     MO.craters = (MO.craters || 0) + f.craters.length;
   };

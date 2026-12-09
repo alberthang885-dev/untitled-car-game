@@ -86,8 +86,7 @@ G.Tutorial = (() => {
     T.active = false; offs.forEach(f => f()); offs = []; document.removeEventListener('keydown', onKey, true);
     if (el) el.className = '';
     G.Save.data.tutorialDone = true; G.Save.save();
-    if (!skipped) G.Achievements.unlock('tutorial');
-    else if (G.Game.state === 'play') G.HUD.toast && G.HUD.toast('TUTORIAL SKIPPED · REPLAY IT FROM CONTROLS');
+    if (skipped && G.Game.state === 'play') G.HUD.toast && G.HUD.toast('TUTORIAL SKIPPED · REPLAY IT FROM CONTROLS');
   };
   return T;
 })();

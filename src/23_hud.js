@@ -82,7 +82,7 @@ G.HUD = (() => {
     drawSpeedo(vc);
     drawMinimap(vc);
     // district
-    const d = G.City.districtAt(vc.pos.x, vc.pos.z, vc.pos.y);
+    const d = G.NSwitch && G.NSwitch.on ? G.NSwitch.district() : G.City.districtAt(vc.pos.x, vc.pos.z, vc.pos.y); // the Switch: the game you're in
     if (d !== H.district) {
       H.district = d; $('district').textContent = d.name;
       H.districtTimer = (H.districtTimer || 0);
@@ -198,6 +198,7 @@ G.HUD = (() => {
     const k = W / view * mapScale; // px per map px
     g.translate(c, c);
     g.rotate(Math.PI + vc.heading);
+    if (G.NSwitch && G.NSwitch.on) { const s = W / view; g.scale(s, s); g.translate(-vc.pos.x, -vc.pos.z); G.NSwitch.mini(g); } else {
     g.scale(k, k);
     g.translate(-(vc.pos.x - mapX0) / mapScale, -(vc.pos.z - mapZ0) / mapScale);
     g.imageSmoothingEnabled = true;
@@ -215,6 +216,7 @@ G.HUD = (() => {
     for (const t of G.Traffic.cars) { if (t.dead || t.dist > 260) continue; g.fillRect((t.x - mapX0) / mapScale - 1.2, (t.z - mapZ0) / mapScale - 1.2, 2.4, 2.4); }
     const fl = Math.sin(G.realTime * 12) > 0;
     for (const u of G.Police.units) { g.fillStyle = u.dmg.wrecked ? '#555' : fl ? '#ff3040' : '#3a70ff'; g.beginPath(); g.arc((u.vc.pos.x - mapX0) / mapScale, (u.vc.pos.z - mapZ0) / mapScale, 4.5, 0, TAU); g.fill(); }
+    }
     g.restore();
     // vignette ring
     const rg = g.createRadialGradient(c, c, c * 0.65, c, c, c);
@@ -249,6 +251,7 @@ G.HUD = (() => {
   // comic panel that slides in from the left: a shaded pixel-art radio operator (32x35) shouting a line.
   // Drawn from shapes, not a bitmap, so every speaker gets 3-tone shading, blinking, a head bob and a talking mouth.
   const WHO = {
+    chief:  { hel: ['#1b2440', '#121a30', '#0a0f1e'], uni: ['#2a3a62', '#1f2c4c', '#141d34'], visor: null, cap: true, fat: true, shades: true, bigStache: '#4e3624', badge: '#ffd24a', eye: '#0b0c10', skin: ['#e2a47e', '#c68660', '#9c6446'], phone: '#1a1d24', light: '#ff5a5a' }, // v2.6.3: the Chief, on the radio from wanted 15
     army:   { hel: ['#5d6e34', '#46542a', '#2e381b'], uni: ['#617140', '#4a5730', '#323c20'], visor: null, badge: '#e8c84a', eye: '#1a1c20', skin: ['#e2ae84', '#c48f66', '#9c6c4a'], phone: '#2a2d33', light: '#7dff9a' },
     cop:    { hel: ['#2a3c62', '#1d2b48', '#111a2e'], uni: ['#2c4070', '#203054', '#142038'], visor: null, badge: '#ffd24a', eye: '#1a1c20', skin: ['#d9a37a', '#b8835c', '#8f6040'], phone: '#1a1d24', light: '#7ab8ff', cap: true },
     alien:  { hel: ['#86e070', '#62bd52', '#3e8a34'], uni: ['#b8c0c8', '#8a929a', '#5c636a'], visor: null, alien: true, badge: '#3dff8a', eye: '#0a0c0a', skin: ['#86e070', '#62bd52', '#3e8a34'], phone: '#20262a', light: '#3dff8a' },
@@ -263,11 +266,13 @@ G.HUD = (() => {
     const U = P.uni; if (P.slim) { r(4, 26, 24, 9, U[1]); r(5, 25, 22, 2, U[0]); r(13, 25, 6, 4, U[0]); if (P.polo) { r(12, 25, 3, 2, U[2]); r(17, 25, 3, 2, U[2]); r(15, 26, 2, 3, P.skin[1]); r(15, 28, 2, 1, U[2]); } else { r(15, 25, 2, 3, '#f2f2f2'); r(16, 28, 1, 2, '#f2f2f2'); } } else { r(1, 26, 30, 9, U[1]); r(3, 25, 26, 2, U[0]); r(1, 28, 3, 7, U[2]); r(28, 28, 3, 7, U[2]); r(4, 26, 5, 3, U[0]); r(23, 26, 5, 3, U[0]);
     r(12, 25, 8, 3, U[2]); r(13, 25, 6, 1, P.skin[2]); // collar + neck shadow
     r(5, 29, 3, 3, P.badge); r(6, 30, 1, 1, U[2]); r(22, 30, 5, 2, U[2]); r(23, 30, 3, 1, P.light); } // badge + name tag light (polo for the slim look)
+    if (P.fat) { r(2, 24, 28, 11, U[1]); r(7, 26, 18, 9, U[0]); r(15, 25, 2, 8, '#14161c'); r(14, 25, 4, 1, '#f2f2f2'); r(11, 30, 1, 1, P.badge); r(20, 30, 1, 1, P.badge); r(4, 29, 3, 3, P.badge); } // a big belly in a tight shirt, tie, buttons
     // neck + head (bobs)
     const y0 = 4 + bob; const S = P.skin;
     r(13, y0 + 18, 6, 4, S[1]); r(13, y0 + 20, 6, 1, S[2]);
     r(9, y0 + 7, 14, 13, S[0]); r(10, y0 + 19, 12, 2, S[0]); r(21, y0 + 8, 2, 11, S[1]); r(11, y0 + 20, 10, 1, S[1]); // face, shaded right side + jaw
     r(8, y0 + 11, 1, 4, S[1]); r(23, y0 + 11, 1, 4, S[2]); // ears
+    if (P.fat) { r(7, y0 + 8, 18, 13, S[0]); r(8, y0 + 20, 16, 2, S[0]); r(10, y0 + 21, 12, 2, S[1]); r(11, y0 + 23, 10, 1, S[2]); r(22, y0 + 9, 3, 12, S[1]); r(6, y0 + 12, 1, 4, S[1]); r(25, y0 + 12, 1, 4, S[2]); r(8, y0 + 17, 3, 2, '#e88a76'); r(21, y0 + 17, 2, 2, '#d07a68'); } // wide face, jowls, double chin, red cheeks
     // helmet / cap with rim shadow and insignia
     const Hc = P.hel;
     if (P.hair) { // big loose reddish-brown curls: a full mop, a fringe down to the glasses, sides past the ears
@@ -277,11 +282,13 @@ G.HUD = (() => {
       for (const [x, y] of [[10, 0], [14, -1], [19, 0], [8, 3], [22, 4], [12, 3], [17, 2], [25, 6], [6, 5]]) { r(x, y0 + y, 2, 1, Hi[0]); r(x + 1, y0 + y - 1, 1, 1, Hi[1]); } // sunlit curl tips
       for (const [x, y] of [[9, 2], [13, 4], [18, 4], [21, 3], [7, 9], [24, 8], [11, 6], [16, 5]]) r(x, y0 + y, 1, 1, Hh2[2]);
     } else if (P.alien) { r(8, y0 + 1, 16, 9, S[0]); r(10, y0 - 1, 12, 2, S[0]); r(19, y0 + 1, 5, 9, S[1]); r(10, y0, 3, 1, '#ffffff33'); }
+    else if (P.cap && P.fat) { r(7, y0 + 1, 18, 7, Hc[0]); r(9, y0, 14, 1, Hc[0]); r(5, y0 + 7, 22, 2, Hc[2]); r(7, y0 + 2, 18, 1, Hc[1]); r(13, y0 + 2, 6, 4, P.badge); r(14, y0 + 3, 4, 2, Hc[1]); r(15, y0 + 3, 2, 1, P.badge); r(6, y0 + 9, 20, 1, '#00000040'); } // peaked chief's cap, gold badge
     else if (P.cap) { r(8, y0 + 2, 16, 6, Hc[0]); r(9, y0 + 1, 14, 1, Hc[0]); r(7, y0 + 7, 19, 2, Hc[2]); r(8, y0 + 3, 16, 1, Hc[1]); r(14, y0 + 3, 4, 3, P.badge); r(15, y0 + 4, 2, 1, Hc[1]); }
     else { r(8, y0 + 1, 16, 8, Hc[0]); r(10, y0, 12, 1, Hc[0]); r(7, y0 + 3, 1, 6, Hc[1]); r(24, y0 + 3, 1, 6, Hc[2]); r(19, y0 + 1, 5, 7, Hc[1]); r(7, y0 + 8, 18, 2, Hc[2]); r(10, y0 + 2, 3, 1, '#ffffff22'); r(13, y0 + 3, 3, 3, P.badge); r(14, y0 + 4, 1, 1, Hc[2]); }
     // eyes: visor for purple, otherwise brows + eyes that blink
     if (P.alien) { r(9, y0 + 10, 5, 3, P.eye); r(18, y0 + 10, 5, 3, P.eye); r(10, y0 + 13, 3, 1, P.eye); r(19, y0 + 13, 3, 1, P.eye); r(10, y0 + 10, 1, 1, '#ffffff'); r(19, y0 + 10, 1, 1, '#ffffff'); }
     else if (P.visor) { r(9, y0 + 10, 14, 4, P.visor[1]); r(10, y0 + 11, 12, 2, P.visor[0]); r(11, y0 + 11, 3, 1, P.visor[2]); if (blink) r(10, y0 + 12, 12, 1, P.visor[1]); }
+    else if (P.shades) { const k = '#0b0c10'; r(8, y0 + 10, 7, 3, k); r(17, y0 + 10, 7, 3, k); r(9, y0 + 13, 5, 1, k); r(18, y0 + 13, 5, 1, k); r(15, y0 + 10, 2, 1, k); r(6, y0 + 10, 2, 1, k); r(24, y0 + 10, 2, 1, k); r(9, y0 + 10, 2, 1, '#6d84b4'); r(18, y0 + 10, 2, 1, '#6d84b4'); r(9, y0 + 9, 6, 1, '#3a2a20'); r(17, y0 + 9, 6, 1, '#3a2a20'); } // mirrored aviators
     else {
       if (!P.hair) { r(10, y0 + 10, 4, 1, Hc[2]); r(18, y0 + 10, 4, 1, Hc[2]); } // brows (angled: shouting)
       r(11, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[P.hair ? 1 : 2]); r(18, y0 + 9 + (open ? 0 : 1), 3, 1, Hc[P.hair ? 1 : 2]);
@@ -295,6 +302,7 @@ G.HUD = (() => {
     else if (open) { r(13, y0 + 16, 6, 3, '#3a0e12'); r(14, y0 + 16, 4, 1, '#f4f0e8'); r(14, y0 + 18, 4, 1, '#b83040'); }
     else { r(13, y0 + 17, 6, 1, P.lip || S[2]); }
     if (P.stache) { r(13, y0 + 15, 2, 1, P.stache); r(17, y0 + 15, 2, 1, P.stache); } // faint moustache
+    if (P.bigStache) { r(11, y0 + 15, 10, 2, P.bigStache); r(10, y0 + 16, 1, 2, P.bigStache); r(21, y0 + 16, 1, 2, P.bigStache); r(13, y0 + 15, 6, 1, '#6a4a32'); } // a big walrus moustache
     // headset: band, ear cup, boom mic to the mouth
     if (!P.hair) { r(7, y0 + 9, 2, 6, '#22252b'); r(6, y0 + 10, 2, 4, '#33373f'); r(8, y0 + 14, 1, 1, '#33373f');
     r(8, y0 + 15, 1, 2, '#22252b'); r(9, y0 + 17, 3, 1, '#22252b'); r(11, y0 + 16, 2, 2, '#44484f'); r(12, y0 + 16, 1, 1, P.light); }
@@ -310,6 +318,7 @@ G.HUD = (() => {
   H.drawOp = drawOp;
   H.comic = function (line, sub, color = '#6aff8a', dur = 3600, who = 'army') {
     if (G.MAP === 'thai' && who !== 'alien') who = 'nubthong'; else if (G.MAP === 'moon') who = 'alien'; // story maps have their own voice on the radio
+    else if (G.Chief && G.Chief.onRadio()) who = 'chief'; // v2.6.3: from wanted 15 the Chief himself is on the radio
     let el = $('comic');
     if (!el) { el = document.createElement('div'); el.id = 'comic'; el.innerHTML = '<div class="cface"><canvas width="32" height="35"></canvas></div><div class="cbub"><div class="cl"></div><div class="cs"></div></div>'; $('hud').appendChild(el); }
     let cv = el.querySelector('canvas'); if (cv.width !== 32) { cv.width = 32; cv.height = 35; } drawOp(cv, true, who, 0); el.dataset.who = who;

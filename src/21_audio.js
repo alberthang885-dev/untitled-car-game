@@ -61,7 +61,19 @@ G.Audio = (() => {
     E.whine = ctx.createOscillator(); E.whine.type = 'sine'; E.whineG = gain(0); E.whine.connect(E.whineG); E.whineG.connect(E.out);
     E.whine2 = ctx.createOscillator(); E.whine2.type = 'triangle'; E.whine2G = gain(0); E.whine2.connect(E.whine2G); E.whine2G.connect(E.out);
     E.intake = noiseSrc(); E.intakeF = filt('bandpass', 1400, 1.2); E.intakeG = gain(0); E.intake.connect(E.intakeF); E.intakeF.connect(E.intakeG); E.intakeG.connect(E.out);
-    for (const o of [E.o1, E.o2, E.o3, E.lfo, E.whine, E.whine2]) o.start();
+    // a richer firing wave for the main voice: strong low harmonics, falling off like a real exhaust pulse
+    { const n = 24, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) im[k] = (k % 2 ? 1 : 0.55) / Math.pow(k, 1.15) * (k === 2 ? 1.4 : 1); E.o2.setPeriodicWave(ctx.createPeriodicWave(re, im)); }
+    // exhaust pipe resonance: two formants and a short feedback comb so the note has a "pipe" to it
+    E.fA = filt('peaking', 240, 2.2); E.fA.gain.value = 7; E.fB = filt('peaking', 720, 3); E.fB.gain.value = 4;
+    E.body.disconnect(); E.body.connect(E.fA); E.fA.connect(E.fB); E.fB.connect(E.out);
+    E.comb = ctx.createDelay(0.05); E.comb.delayTime.value = 0.0045; E.combG = gain(0.32); E.fB.connect(E.comb); E.comb.connect(E.combG); E.combG.connect(E.comb); E.combG.connect(E.out);
+    // breathing: air pushed in and out once per firing. Noise through bandpasses, its level pulsed by an oscillator at the firing rate
+    E.pulse = ctx.createOscillator(); E.pulse.type = 'sine'; E.pulseD = gain(0); E.pulse.connect(E.pulseD);
+    E.breathIn = noiseSrc(); E.breathInF = filt('bandpass', 1100, 0.9); E.breathInG = gain(0); E.breathIn.connect(E.breathInF); E.breathInF.connect(E.breathInG); E.breathInG.connect(E.out); E.pulseD.connect(E.breathInG.gain);
+    E.breathEx = noiseSrc(brownBuf); E.breathExF = filt('bandpass', 180, 1.1); E.breathExG = gain(0); E.breathEx.connect(E.breathExF); E.breathExF.connect(E.breathExG); E.breathExG.connect(E.out); E.pulseD.connect(E.breathExG.gain);
+    // turbo: a spooling whistle that lags behind the throttle
+    E.turbo = ctx.createOscillator(); E.turbo.type = 'sine'; E.turboG = gain(0); E.turbo.connect(E.turboG); E.turboG.connect(E.out); E.spool = 0; E.lastThr = 0; E.popT = 0;
+    for (const o of [E.o1, E.o2, E.o3, E.lfo, E.whine, E.whine2, E.pulse, E.turbo]) o.start();
     // ---- tyres, wind, surface, scrape, nitro hiss
     const L = A.loop = {};
     const loop = (src, f, g) => { src.connect(f[0]); for (let i = 0; i < f.length - 1; i++) f[i].connect(f[i + 1]); f[f.length - 1].connect(g); g.connect(A.master); return g; };
@@ -102,8 +114,27 @@ G.Audio = (() => {
       E.out.gain.setTargetAtTime(on * (0.035 + thr * 0.04 + (rpm / 8000) * 0.025), t, 0.05);
       E.whine.frequency.setTargetAtTime(rpm * 0.16, t, tc); E.whineG.gain.setTargetAtTime(on * p.whine * 0.025 * (0.3 + thr), t, 0.05);
       E.whine2G.gain.setTargetAtTime(0, t, 0.1);
-      E.intakeF.frequency.setTargetAtTime(900 + rpm * 0.15, t, tc); E.intakeG.gain.setTargetAtTime(on * thr * 0.035, t, 0.05);
+      E.intakeF.frequency.setTargetAtTime(900 + rpm * 0.15, t, tc); E.intakeG.gain.setTargetAtTime(on * thr * 0.022, t, 0.05);
+      // breathing: pulses at the firing rate, deep exhaust breath always, intake gasp on throttle
+      const fire = rpm / 60 * Math.max(2, p.cyl) / 2, load = M.clamp01(thr * 0.8 + rpm / 7600 * 0.3);
+      E.pulse.frequency.setTargetAtTime(Math.min(fire, 260), t, tc);
+      E.combG.gain.setTargetAtTime(0.22 + p.rough * 0.2, t, 0.2); E.comb.delayTime.setTargetAtTime(M.clamp(0.9 / (90 + rpm * 0.06), 0.002, 0.012), t, 0.05);
+      E.fA.frequency.setTargetAtTime(160 + rpm * 0.03, t, tc); E.fB.frequency.setTargetAtTime(520 + rpm * 0.07, t, tc);
+      E.breathInF.frequency.setTargetAtTime(600 + rpm * 0.18, t, tc); E.breathInG.gain.setTargetAtTime(on * (0.004 + thr * 0.03), t, 0.04);
+      E.breathExF.frequency.setTargetAtTime(110 + rpm * 0.035, t, tc); E.breathExG.gain.setTargetAtTime(on * (0.05 + load * 0.09) * (0.6 + p.rough * 0.6), t, 0.05);
+      E.pulseD.gain.setTargetAtTime(on * (0.02 + load * 0.05), t, 0.05);
+      // turbo spool (four and six cylinder cars, unless they have a supercharger whine): builds slowly, dumps with a sigh
+      const turbo = (p.cyl <= 6 && p.whine < 0.5) ? 1 : 0.25;
+      E.spool += ((thr > 0.5 && rpm > 2600 ? 1 : 0) - E.spool) * Math.min(1, dt * (thr > 0.5 ? 1.6 : 6));
+      E.turbo.frequency.setTargetAtTime(900 + E.spool * 2400 + rpm * 0.12, t, 0.05); E.turboG.gain.setTargetAtTime(on * turbo * E.spool * E.spool * 0.014, t, 0.05);
+      // lift off at speed: blow-off sigh, then a few overrun crackles
+      if (active && E.lastThr > 0.6 && thr < 0.15 && rpm > 3600) { if (turbo > 0.5 && E.spool > 0.5) burst(0.42, 2600, 900, 'bandpass', 0.11, 1.4); E.popT = 0.5 + p.rough * 0.5; }
+      if (E.popT > 0) { E.popT -= dt; if (active && thr < 0.15 && Math.random() < dt * 9 * (0.4 + p.rough)) { burst(0.05, 900 + Math.random() * 900, 200, 'bandpass', 0.16 + Math.random() * 0.12, 1.2); tone('square', 90 + Math.random() * 50, 50, 0.04, 0.05); } }
+      E.lastThr = thr;
+      // rev limiter: the note stutters when you hold it at the redline
+      if (rpm > 7350 && thr > 0.8) E.out.gain.setValueAtTime(on * 0.02 * (Math.random() < 0.5 ? 0.4 : 1), t);
     } else {
+      E.pulseD.gain.setTargetAtTime(0, t, 0.05); E.breathInG.gain.setTargetAtTime(0, t, 0.05); E.breathExG.gain.setTargetAtTime(on * 0.012, t, 0.1); E.turboG.gain.setTargetAtTime(0, t, 0.05); E.combG.gain.setTargetAtTime(0, t, 0.05);
       E.out.gain.setTargetAtTime(on * 0.05, t, 0.05);
       E.g1.gain.setTargetAtTime(0, t, 0.05); E.g2.gain.setTargetAtTime(0, t, 0.05); E.g3.gain.setTargetAtTime(0, t, 0.05); E.lfoG.gain.setTargetAtTime(0, t, 0.05);
       E.whine.frequency.setTargetAtTime(180 + sp * 26, t, tc); E.whineG.gain.setTargetAtTime(on * (0.05 + thr * 0.06), t, 0.05);

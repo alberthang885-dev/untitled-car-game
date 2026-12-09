@@ -124,6 +124,7 @@ G.CameraRig = (() => {
     return null;
   }
   function pickShot() {
+    if (G.NSwitch && G.NSwitch.on) return G.NSwitch.shot(); // the menu backdrop is one of the stadiums
     const pool = (G.MAP === 'lakeside' ? SHOTS : []).filter(clear); // the hand-placed shots were framed for Lakeside
     if (pool.length && Math.random() < 0.6) return pool[Math.floor(Math.random() * pool.length)];
     return laneShot() || pool[0] || SHOTS[0];

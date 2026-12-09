@@ -62,14 +62,17 @@ G.MOD_SLOTS = [
   G.Mods.RARITY_MUL = { common: [0.88, 0.82, 0.9], rare: [1.02, 1.0, 1.0], epic: [1.1, 1.1, 1.08], legendary: [1.2, 1.22, 1.15], mythic: [1.32, 1.38, 1.25], unique: [1.38, 1.42, 1.3] };
   // best car the player owns, judged on unmodified pace (the Swanmobile copies it)
   G.Mods.bestDef = function () {
-    let best = null, bs = -1;
-    for (const uid of G.Save.data.player.owned) { const d = G.Save.defOf(uid); if (!d || d.copyBest) continue; const s = G.Mods.statsFor(d, null), sc = s.topSpeed * 3.6 + s.accel * 8; if (sc > bs) { bs = sc; best = d; } }
+    let best = null, bs = -1; G.Mods._bestUid = null;
+    // v2.6.3: strictly your FASTEST car (top speed; acceleration only breaks ties), so a slow tank like the Chimera is never the one it copies
+    for (const uid of G.Save.data.player.owned) { const d = G.Save.defOf(uid); if (!d || d.copyBest) continue; const s = G.Mods.statsFor(d, null), sc = s.topSpeed * 1000 + s.accel; if (sc > bs) { bs = sc; best = d; G.Mods._bestUid = uid; } }
     return best;
   };
   G.Mods.statsFor = function (def, cfg) {
     if (def.copyBest) { // the Swanmobile: your fastest car's stock stats, then its own upgrades on top; extra tough
-      const b = G.Mods.bestDef(); const s = b ? G.Mods.statsFor(b, null) : Object.assign({}, def.stats); s.mass = def.stats.mass; s.armor = Math.max(s.armor || 1, 1.8);
+      const b = G.Mods.bestDef(), bu = G.Mods._bestUid; const s = b ? G.Mods.statsFor(b, null) : Object.assign({}, def.stats); s.mass = def.stats.mass;
       if (cfg) for (const sl of G.MOD_SLOTS) { const m = G.Mods.get((cfg.mods || {})[sl.id]); if (m && m.stats) m.stats(s); }
+      // never tougher than the car it copies, as you have it built (it used to get a free 1.8x armour)
+      const cap = b ? (G.Mods.statsFor(b, bu ? G.Save.carConfig(bu) : null).armor || 1) : 1; s.armor = Math.min(s.armor || 1, cap);
       return s;
     }
     const s = Object.assign({}, def.stats);
@@ -128,12 +131,15 @@ G.Economy = {
       const flips = Math.floor(e.flips / (TAU * 0.92)), spins = Math.floor(Math.abs(e.spin) / (TAU * 0.92));
       const air = Math.min(e.airTime, 6); // tractor beams and rockets can't print money
       const dim = n => (1 - Math.pow(0.55, n)) / 0.45; // each extra flip/spin is worth less: 1, 1.55, 1.85, 2.0 ... (max 2.2)
-      const chips = Math.round((10 + air * 15 + dim(flips) * 50 + dim(spins) * 30) / 5) * 5;
+      // v2.6.3: spins pay properly now: 80 chips and +1.0 each, and from the third spin a growing x bonus. One spin jump pays at most $20,000
+      const chips = Math.round((10 + air * 15 + dim(flips) * 50 + spins * 80) / 5) * 5;
       const mults = [];
       if (air > 1) mults.push({ name: 'AIR ' + e.airTime.toFixed(1) + 'S', add: +((air - 1) * 0.4).toFixed(1) });
       if (flips) mults.push({ name: (flips > 1 ? flips + 'X ' : '') + 'FLIP', add: +dim(flips).toFixed(1) });
+      if (spins) mults.push({ name: (spins > 1 ? spins + 'X ' : '') + 'SPIN', add: spins });
+      if (spins >= 3) mults.push({ name: 'SPIN FRENZY', mul: 1 + 0.25 * (spins - 2) });
       if (e.grade === 'clean' && e.impact < 17 && e.mis < 0.3) mults.push({ name: 'PERFECT LANDING', mul: 1.5 });
-      G.Score.trick(flips ? 'STUNT' : spins ? 'SPIN' : e.airTime > 2.2 ? 'HUGE AIR' : 'AIR', chips, mults);
+      G.Score.trick(flips ? 'STUNT' : spins ? 'SPIN' : e.airTime > 2.2 ? 'HUGE AIR' : 'AIR', chips, mults, spins ? 20000 : 0);
     });
     G.events.on('nearMiss', () => { if (live()) { this.add(10); G.Score.bump(); } });
     G.events.on('propHit', e => { if (live() && e.source === 'player') this.add(e.type === 'lamp' || e.type === 'hydrant' ? 4 : 1); });

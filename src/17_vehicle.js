@@ -182,7 +182,8 @@ G.VehicleController = class VehicleController {
     this.vel.y -= G.GRAVITY * dt;
     const dr = 1 - 0.06 * dt; this.vel.x *= dr; this.vel.z *= dr;
     // rocket boosters work in the air too: nitro holds you up and pushes you forward
-    if (this.nitroActive) { this.vel.y += 9 * dt; this.vel.x += Math.sin(this.heading) * 6 * dt; this.vel.z += Math.cos(this.heading) * 6 * dt; }
+    if (this.nitroActive) { this.vel.y += Math.min(9, G.GRAVITY * 0.6) * dt; // v2.6.3: nitro lift is always weaker than gravity (on the moon it used to beat it, so you could hover forever)
+      this.vel.x += Math.sin(this.heading) * 6 * dt; this.vel.z += Math.cos(this.heading) * 6 * dt; }
     // air control (arcade): W/S push along the heading, A/D slide the car sideways, so tractor beams and rocket launches can be escaped (not while Space+W/S is pitching)
     { const hb = inp.handbrake ? 0.15 : 1, f = (inp.throttle - inp.brake) * hb, sd = inp.steer * hb, sh = Math.sin(this.heading), ch = Math.cos(this.heading);
       this.vel.x += (sh * f * 13 - ch * sd * 9) * dt; this.vel.z += (ch * f * 13 + sh * sd * 9) * dt;
@@ -195,14 +196,19 @@ G.VehicleController = class VehicleController {
     // flips are deliberate: W/S pitch only while Space (handbrake) is held, otherwise the car levels along its arc
     // (holding the throttle over a jump used to flip the car into a crash landing)
     const pIn = inp.handbrake ? inp.brake - inp.throttle : 0;
-    if (Math.abs(pIn) > 0.1) this.pitchRate += pIn * 7 * dt;
-    else if (!inp.handbrake && Math.abs(this.pitchRate) > 0.4 && this.flipHold) { this.pitchRate = M.damp(this.pitchRate, 0, 14, dt); } // Space released: the flip stops right away
+    const hs = Math.hypot(this.vel.x, this.vel.z), traj = Math.atan2(this.vel.y, Math.max(hs, 1)) * 0.65;
+    if (Math.abs(pIn) > 0.1) { this.pitchRate += pIn * 7 * dt; this.flipDir = Math.sign(this.pitchRate) || this.flipDir || 1; this.flipTarget = null; }
+    else if (this.flipHold) { // Space released mid-flip: keep turning the SAME way to the next upright angle (it used to spin you back)
+      if (this.flipTarget == null) { const u = (this.pitch - traj) / (Math.PI * 2), d = this.flipDir || Math.sign(this.pitchRate) || 1;
+        this.flipTarget = traj + Math.PI * 2 * (d > 0 ? Math.ceil(u - 0.08) : Math.floor(u + 0.08)); }
+      const err = this.flipTarget - this.pitch, want = M.clamp(err * 5, -5, 5);
+      this.pitchRate = M.damp(this.pitchRate, want, 8, dt);
+      if (Math.abs(err) < 0.06) { this.pitch = traj + M.wrap(this.pitch - traj); this.flipHold = false; this.flipTarget = null; }
+    }
     else {
-      const hs = Math.hypot(this.vel.x, this.vel.z);
-      const traj = Math.atan2(this.vel.y, Math.max(hs, 1)) * 0.65;
       this.pitchRate += (traj - this.pitch) * 3 * dt - this.pitchRate * 1.5 * dt;
     }
-    this.flipHold = Math.abs(pIn) > 0.1 ? true : Math.abs(this.pitchRate) > 0.4 ? this.flipHold : false;
+    if (Math.abs(pIn) > 0.1 && Math.abs(this.pitchRate) > 0.4) this.flipHold = true;
     this.pitchRate = M.clamp(this.pitchRate, -5, 5);
     this.pitch += this.pitchRate * dt;
     this.rollRate += (-this.roll * 0.7 - this.rollRate * 0.9) * dt; // gentle: a big tumble can still land you on the roof
@@ -215,7 +221,7 @@ G.VehicleController = class VehicleController {
   launch(vy, roll = 0) {
     if (!this.grounded) { this.vel.y = Math.max(this.vel.y, vy); return; }
     this.grounded = false; this.vel.y = vy; this.vy = 0; this.airTime = 0;
-    this.pitch = this.gPitch; this.roll = this.gRoll; this.pitchRate = -0.25; this.rollRate = roll;
+    this.pitch = this.gPitch; this.roll = this.gRoll; this.pitchRate = -0.25; this.rollRate = roll; this.flipHold = false; this.flipTarget = null;
     this.airPitchAcc = 0; this.airRollAcc = 0; this.airYaw = this.yawRate; this.airStartHeading = this.heading; this.airSpin = 0;
     if (this.drifting) this.endDrift(false);
     G.events.emit('takeoff', { speed: this.speed, vy, kick: true, self: this });
@@ -288,7 +294,7 @@ G.VehicleController = class VehicleController {
       if (dy < -0.3 || (smooth && dy < predicted - 0.03) || (!smooth && this.lastSmooth && dy < predicted - 0.03)) {
         // leave the ground: keep the slope's vertical velocity
         this.grounded = false; this.vel.y = this.vy; this.airTime = 0;
-        this.pitch = this.gPitch; this.roll = this.gRoll; this.pitchRate = this.vy > 2 ? -0.25 : 0; this.rollRate = 0;
+        this.pitch = this.gPitch; this.roll = this.gRoll; this.pitchRate = this.vy > 2 ? -0.25 : 0; this.rollRate = 0; this.flipHold = false; this.flipTarget = null;
         this.airPitchAcc = 0; this.airRollAcc = 0; this.airYaw = this.yawRate; this.airStartHeading = this.heading;
         this.airSpin = 0;
         if (this.drifting) this.endDrift(false);

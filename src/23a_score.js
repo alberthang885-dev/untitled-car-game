@@ -23,7 +23,7 @@ G.Score = (() => {
   };
 
   // chips = base cash; mults = [{ name, v }] applied in order (multiplicative)
-  S.trick = function (title, chips, mults) {
+  S.trick = function (title, chips, mults, cap = 0) { // cap: the most this trick can pay (spins: $20,000)
     const now = G.realTime;
     S.combo = now - S.lastT < 5 ? S.combo + 1 : 1; S.lastT = now;
     if (S.combo > 1) mults.push({ name: 'COMBO ' + S.combo, add: Math.min(1, 0.2 * (S.combo - 1)) });
@@ -36,7 +36,7 @@ G.Score = (() => {
     }
     for (const m of mults) { if (m.add != null) m.add = Math.round(m.add * 10) / 10; if (m.mul != null) m.mul = Math.round(m.mul * 1000) / 1000; }
     const mult = mults.reduce((a, m) => m.add != null ? a + m.add : a * m.mul, 1);
-    const total = Math.max(5, Math.round(chips * mult / 5) * 5);
+    const total = Math.min(cap ? Math.round(cap / (G.Economy.bonus || 1)) : Infinity, Math.max(5, Math.round(chips * mult / 5) * 5)); // the moon's x1.5 cash is added on payout, so the cap is what actually lands
     S.queue.push({ title, chips, mults, total, t: 0, shown: 0, mult: 1, paid: false });
     S.pending += total;
     if (G.Game.run) G.Game.run.tricks++;

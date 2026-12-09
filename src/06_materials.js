@@ -143,6 +143,17 @@ G.Materials = (() => {
             float c = 0.5 + 0.5 * sin(uvm.x * 6.2831 * 3.5);
             alb *= mix(0.7, 1.05, c) * mix(0.9, 1.05, nz.r);
             fRough = 0.7; fMetal = 0.1;
+          } else if (style == 11.0) { // moon regolith: layered dust, darker maria patches, pockmark craters
+            vec2 wp = vFW.xz;
+            float a1 = texture2D(uNoise, wp * 0.017 + 0.13).r, a2 = texture2D(uNoise, wp * 0.09 + 0.41).g, a3 = texture2D(uNoise, wp * 0.47 + 0.77).b, a4 = texture2D(uNoise, wp * 1.9).a;
+            alb *= mix(0.62, 1.08, smoothstep(0.25, 0.75, a1)) * mix(0.84, 1.1, a2) * mix(0.9, 1.07, a3) * mix(0.93, 1.05, a4);
+            for (int k = 0; k < 2; k++) {
+              float sc = k == 0 ? 4.0 : 1.3; vec2 q = wp / sc + float(k) * 17.3, cell = floor(q), f = fract(q) - 0.5;
+              float h = fh(cell); vec2 o = vec2(fh(cell + 3.1), fh(cell + 7.7)) - 0.5; float r = 0.12 + 0.2 * fh(cell + 1.9);
+              float d = length(f - o * 0.5) / r;
+              if (h > 0.58) alb *= d < 1.0 ? mix(0.66, 0.97, d * d) : 1.0 + 0.14 * exp(-pow((d - 1.12) * 6.0, 2.0));
+            }
+            fRough = 0.97;
           } else { // plain concrete / roof
             alb *= mix(0.92, 1.06, nz.r);
             fRough = 0.92;

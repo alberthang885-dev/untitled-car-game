@@ -30,6 +30,18 @@ G.VehicleFactory = (() => {
   }
 
   // profile evaluator for a body definition
+  // a chainsaw chain: teeth spaced round a loop (top run forward, round the nose, bottom run back, round the motor); t = how far it has run
+  VF.chainStep = function (c, t) {
+    const L = c.len, r = c.r, per = 2 * L + 2 * Math.PI * r, n = c.teeth.length;
+    for (let k = 0; k < n; k++) {
+      let s = ((k / n) * per + t) % per; if (s < 0) s += per; const tooth = c.teeth[k]; let y, z, a;
+      if (s < L) { y = r; z = s; a = 0; }
+      else if ((s -= L) < Math.PI * r) { a = s / r; y = Math.cos(a) * r; z = L + Math.sin(a) * r; }
+      else if ((s -= Math.PI * r) < L) { y = -r; z = L - s; a = Math.PI; }
+      else { s -= L; a = Math.PI + s / r; y = Math.cos(a) * r; z = Math.sin(a) * r; }
+      tooth.position.set(0, y, z); tooth.rotation.x = -a;
+    }
+  };
   VF.profile = function (b) {
     const top = monotone(b.top), L = b.L;
     const zf = b.wheelZ + b.WB / 2, zr = b.wheelZ - b.WB / 2, Ra = b.wheelR + 0.07;
@@ -493,7 +505,7 @@ G.VehicleFactory = (() => {
       }
       const cp = prof(0.42); for (const dz of [-0.25, 0.35]) for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.42, 0.08, 0.42), black, chassis, s * 0.32, cp.ybot + 0.45, cp.z + dz); add(new THREE.BoxGeometry(0.42, 0.42, 0.08), black, chassis, s * 0.32, cp.ybot + 0.66, cp.z + dz - 0.2, -0.15); }
     }
-    if (p.saw || p.turret || p.cannon || p.tracks || p.bigRockets || p.springs || p.cozy || p.busStripes || p.armourSlits) {
+    if (p.saw || p.turret || p.cannon || p.tracks || p.bigRockets || p.springs || p.cozy || p.busStripes || p.armourSlits || p.chainsaws || p.guns) {
       const steel = VF.steelMat || (VF.steelMat = new THREE.MeshStandardMaterial({ color: 0x8a9098, metalness: 0.6, roughness: 0.5, flatShading: true }));
       const dark = Mt.trim, M2 = (geo, mat, par, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; par.add(m); return m; };
       if (p.saw) {
@@ -538,16 +550,51 @@ G.VehicleFactory = (() => {
         M2(new THREE.CylinderGeometry(0.17, 0.17, 0.35, 10).rotateX(Math.PI / 2), dark, yaw, 0, 0.45, 3.95);
         spec.turret = yaw; spec.muzzle = [0, 0.45, 4.15]; spec.big = true;
       }
-      if (p.bigRockets) {
-        const rp = prof(0.2), y = rp.ytop + 0.18, orange = Mt.paint(def.accent || '#ff5a1f', 'none', '#111');
+      if (p.bigRockets) { // (big trucks: along the bed edges, leaving the middle for a gun)
+        const k = p.rocketScale || 1, rp = prof(k > 1 ? 0.1 : 0.2), y = rp.ytop + 0.18 * k, orange = Mt.paint(def.accent || '#ff5a1f', 'none', '#111');
         for (const s of [-1, 1]) {
-          const x = s * rp.hw * 0.62;
-          M2(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 12).rotateX(Math.PI / 2), steel, chassis, x, y, rp.z + 0.2);
-          M2(new THREE.ConeGeometry(0.2, 0.42, 12).rotateX(Math.PI / 2), orange, chassis, x, y, rp.z + 1.16);
-          M2(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12).rotateX(Math.PI / 2), orange, chassis, x, y, rp.z - 0.2);
-          M2(new THREE.CylinderGeometry(0.16, 0.24, 0.24, 12).rotateX(Math.PI / 2), dark, chassis, x, y, rp.z - 0.62);
-          for (const r of [0, Math.PI / 2]) M2(new THREE.BoxGeometry(0.02, 0.5, 0.3), orange, chassis, x, y, rp.z - 0.4, 0, 0, r);
-          (spec.boost = spec.boost || []).push([x, y, rp.z - 0.78]);
+          const x = s * rp.hw * (k > 1 ? 0.76 : 0.62), g = new THREE.Group(); g.position.set(x, y, rp.z); g.scale.setScalar(k); chassis.add(g);
+          M2(new THREE.CylinderGeometry(0.2, 0.2, 1.5, 12).rotateX(Math.PI / 2), steel, g, 0, 0, 0.2);
+          M2(new THREE.ConeGeometry(0.2, 0.42, 12).rotateX(Math.PI / 2), orange, g, 0, 0, 1.16);
+          M2(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12).rotateX(Math.PI / 2), orange, g, 0, 0, -0.2);
+          M2(new THREE.CylinderGeometry(0.16, 0.24, 0.24, 12).rotateX(Math.PI / 2), dark, g, 0, 0, -0.62);
+          for (const r of [0, Math.PI / 2]) M2(new THREE.BoxGeometry(0.02, 0.5, 0.3), orange, g, 0, 0, -0.4, 0, 0, r);
+          (spec.boost = spec.boost || []).push([x, y, rp.z - 0.78 * k]);
+        }
+      }
+      if (p.chainsaws) { // two chainsaw bars out front; the chain (teeth) runs round the bar (VF.chainStep, animated in 17c_specials / 18d_chief)
+        spec.chains = []; const len = 2.1, hh = 0.2, yS = front.ybot + 0.5, orange = Mt.paint(def.accent || '#d8261e', 'none', '#111'), tGeo = new THREE.BoxGeometry(0.09, 0.07, 0.12);
+        for (const s of [-1, 1]) {
+          const x = s * front.hw * 0.6, z0 = zF + 0.1;
+          box(chassis, orange, 0.42, 0.5, 0.7, x, yS, zF - 0.15); box(chassis, dark, 0.44, 0.1, 0.5, x, yS + 0.3, zF - 0.15); // motor housing
+          M2(new THREE.BoxGeometry(0.06, hh * 2, len), steel, chassis, x, yS, z0 + len / 2);
+          M2(new THREE.CylinderGeometry(hh, hh, 0.06, 14).rotateZ(Math.PI / 2), steel, chassis, x, yS, z0 + len);
+          const tg = new THREE.Group(); tg.position.set(x, yS, z0); chassis.add(tg); const teeth = [];
+          for (let k = 0; k < 22; k++) teeth.push(M2(tGeo, dark, tg, 0, 0, 0));
+          const c = { teeth, len, r: hh + 0.04, t: s * 0.3 }; VF.chainStep(c, 0); spec.chains.push(c);
+        }
+      }
+      if (p.guns) { // two machine-gun turrets on the cab roof, a cannon on the bed, two rocket pods
+        spec.guns = []; const hull = Mt.paint(def.paint || '#111', 'none', '#111'), red = Mt.paint(def.accent || '#d8261e', 'none', '#111');
+        const cp = prof(0.69);
+        for (const s of [-1, 1]) {
+          const yaw = new THREE.Group(); yaw.position.set(s * cp.hw * 0.5, cp.ytop + 0.32, cp.z); chassis.add(yaw);
+          M2(new THREE.CylinderGeometry(0.3, 0.36, 0.3, 10), dark, chassis, s * cp.hw * 0.5, cp.ytop + 0.12, cp.z);
+          M2(new THREE.BoxGeometry(0.62, 0.38, 0.8), hull, yaw, 0, 0.08, 0); M2(new THREE.BoxGeometry(0.64, 0.06, 0.3), red, yaw, 0, 0.29, -0.1);
+          for (const b2 of [-1, 1]) M2(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 8).rotateX(Math.PI / 2), dark, yaw, b2 * 0.13, 0.08, 0.9);
+          spec.guns.push({ yaw, muzzle: [0, 0.08, 1.45], kind: 'mg', fireT: 0 });
+        }
+        const tp = prof(0.3), cy = new THREE.Group(); cy.position.set(0, tp.ytop, tp.z); chassis.add(cy);
+        M2(new THREE.CylinderGeometry(0.85, 1.0, 0.55, 12), hull, cy, 0, 0.28, 0); M2(new THREE.BoxGeometry(1.4, 0.5, 1.7), hull, cy, 0, 0.45, 0.1); M2(new THREE.BoxGeometry(1.42, 0.08, 0.5), red, cy, 0, 0.72, -0.3);
+        M2(new THREE.CylinderGeometry(0.13, 0.16, 2.8, 10).rotateX(Math.PI / 2), dark, cy, 0, 0.45, 2.2); M2(new THREE.CylinderGeometry(0.2, 0.2, 0.35, 10).rotateX(Math.PI / 2), dark, cy, 0, 0.45, 3.5);
+        spec.guns.push({ yaw: cy, muzzle: [0, 0.45, 3.75], kind: 'cannon', fireT: 1 });
+        const pp = prof(0.64); // rocket pods hang off the sides of the cab
+        for (const s of [-1, 1]) {
+          const px = s * (pp.hw + 0.42), yaw = new THREE.Group(); yaw.position.set(px, pp.ybelt + 0.35, pp.z); chassis.add(yaw);
+          M2(new THREE.BoxGeometry(0.5, 0.14, 0.3), dark, chassis, s * (pp.hw + 0.2), pp.ybelt + 0.02, pp.z);
+          M2(new THREE.BoxGeometry(0.8, 0.62, 1.0), red, yaw, 0, 0, 0);
+          for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) M2(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 10).rotateX(Math.PI / 2), dark, yaw, (i - 1) * 0.24, (j - 0.5) * 0.26, 0.5);
+          spec.guns.push({ yaw, muzzle: [0, 0, 0.6], kind: 'rocket', fireT: 2 + (s > 0 ? 0.6 : 0) });
         }
       }
       if (p.springs) {
@@ -629,7 +676,8 @@ G.VehicleFactory = (() => {
       box(chassis, Mt.trim, 0.2, 0.04, 0.04, dx, hy + 0.01, hz + 0.11);                            // shades
     }
 
-    for (const [s, zw] of [[1, b.wheelZ + b.WB / 2], [-1, b.wheelZ + b.WB / 2], [1, b.wheelZ - b.WB / 2], [-1, b.wheelZ - b.WB / 2]]) { // dark wheel wells: the gap round each tyre reads as depth
+    const zMid = b.wheelZ - b.WB / 2 + b.wheelR * 2 + 0.25; // six-wheelers: a second rear axle just ahead of the first
+    for (const [s, zw] of [[1, b.wheelZ + b.WB / 2], [-1, b.wheelZ + b.WB / 2], [1, b.wheelZ - b.WB / 2], [-1, b.wheelZ - b.WB / 2]].concat(p.sixWheel ? [[1, zMid], [-1, zMid]] : [])) { // dark wheel wells: the gap round each tyre reads as depth
       const ww = Math.max(b.wheelW, b.rearWheelW || 0) + 0.14, wl = new THREE.Mesh(new THREE.CylinderGeometry(b.wheelR + 0.06, b.wheelR + 0.06, ww, detail > 0.5 ? 14 : 8, 1, true, 0, Math.PI), VF.armMat); wl.rotation.z = Math.PI / 2; wl.position.set(s * (b.track - 0.04), b.wheelR, zw); chassis.add(wl);
     }
     for (let i = nInner0; i < chassis.children.length; i++) chassis.children[i].userData.inner = true;
@@ -641,7 +689,7 @@ G.VehicleFactory = (() => {
     const bandMat = p.tyreBand ? new THREE.MeshBasicMaterial({ color: new THREE.Color(p.tyreBand), side: THREE.DoubleSide }) : null;
     const bandGeos = bandMat ? [0, 1, 2, 3, 4, 5].map(k => new THREE.RingGeometry(b.wheelR * 0.74, b.wheelR * 0.82, 6, 1, k * TAU / 6, TAU / 6 * 0.62)) : null;
     const dg = discGeo(b.wheelR);
-    for (const [s, zw, front] of [[1, b.wheelZ + b.WB / 2, true], [-1, b.wheelZ + b.WB / 2, true], [1, b.wheelZ - b.WB / 2, false], [-1, b.wheelZ - b.WB / 2, false]]) {
+    for (const [s, zw, front] of [[1, b.wheelZ + b.WB / 2, true], [-1, b.wheelZ + b.WB / 2, true], [1, b.wheelZ - b.WB / 2, false], [-1, b.wheelZ - b.WB / 2, false]].concat(p.sixWheel ? [[1, zMid, false], [-1, zMid, false]] : [])) {
       const pivot = new THREE.Group(); pivot.position.set(s * b.track, b.wheelR, zw);
       const spin = new THREE.Group(); spin.scale.x = s; pivot.add(spin);
       const tire = new THREE.Mesh(front || !b.rearWheelW ? tg : tgR, Mt.rubber); tire.castShadow = true; spin.add(tire);

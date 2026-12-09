@@ -34,20 +34,22 @@ G.Thai = (() => {
 
   // ------------------------------------------------------------ Nubthong talks to you: a pixel portrait + his line
   // o = { text, car (show his car card), btn, done }. Pauses the game while it is up when a run is live.
+  // v2.6.3: also used by the Chief: o.who / o.name / o.carId / o.carName / o.carSub / o.frame override the Nubthong defaults
   TH.say = function (o) {
+    const who = o.who || 'nubthong', carId = o.carId || 'nubthong';
     const Gm = G.Game, live = Gm.state === 'play'; if (live) { Gm.state = 'cine'; G.Player.enabled = false; }
     const el = document.createElement('div'); el.id = 'nubGift';
     el.style.cssText = 'position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(30,40,64,.92),rgba(6,8,12,.96))';
     el.innerHTML = `<div style="display:flex;gap:28px;align-items:center;max-width:860px;padding:28px;color:#f6ecd8">
-      <canvas width="32" height="35" style="width:224px;height:245px;image-rendering:pixelated;background:#e9e4d6;border:3px solid #2f5fc0"></canvas>
+      <canvas width="32" height="35" style="width:224px;height:245px;image-rendering:pixelated;background:#e9e4d6;border:3px solid ${o.frame || '#2f5fc0'}"></canvas>
       <div style="flex:1"><div class="nt" style="margin-bottom:12px"></div>
         <div style="font-size:19px;line-height:1.5">${o.text}</div>
-        ${o.car ? `<div style="display:flex;align-items:center;gap:16px;margin:18px 0"><img class="ci" style="width:220px;height:124px;object-fit:contain;background:#141822;border:2px solid #2f3a58"><div><div style="color:#ff5fc8;font-size:12px;letter-spacing:.16em">UNIQUE</div><div style="font-size:22px;font-weight:800">NUBTHONG'S CAR</div><div style="color:#c8b898;font-size:13px">Top speed beats every other car in the game.</div></div></div>` : '<div style="height:18px"></div>'}
+        ${o.car ? `<div style="display:flex;align-items:center;gap:16px;margin:18px 0"><img class="ci" style="width:220px;height:124px;object-fit:contain;background:#141822;border:2px solid #2f3a58"><div><div style="color:#ff5fc8;font-size:12px;letter-spacing:.16em">UNIQUE</div><div style="font-size:22px;font-weight:800">${o.carName || "NUBTHONG'S CAR"}</div><div style="color:#c8b898;font-size:13px">${o.carSub || 'Top speed beats every other car in the game.'}</div></div></div>` : '<div style="height:18px"></div>'}
         <button class="btn primary">${o.btn || 'OKAY'}</button></div></div>`;
-    const cv = el.querySelector('canvas'); let k = 0, words = (o.text.match(/\S+/g) || []).length; G.HUD.drawOp(cv, true, 'nubthong', 0);
-    const talk = setInterval(() => { k++; G.HUD.drawOp(cv, k < words * 2.2 && (k % 3) !== 2, 'nubthong', k); }, 105);
-    el.querySelector('.nt').appendChild(G.Pix.canvas(null, 'NUBTHONG', 5, '#ffcc33', '#0b0d12'));
-    if (o.car) try { el.querySelector('.ci').src = G.CarThumb('nubthong'); } catch (e) {}
+    const cv = el.querySelector('canvas'); let k = 0, words = (o.text.match(/\S+/g) || []).length; G.HUD.drawOp(cv, true, who, 0);
+    const talk = setInterval(() => { k++; G.HUD.drawOp(cv, k < words * 2.2 && (k % 3) !== 2, who, k); }, 105);
+    el.querySelector('.nt').appendChild(G.Pix.canvas(null, o.name || 'NUBTHONG', 5, '#ffcc33', '#0b0d12'));
+    if (o.car) try { el.querySelector('.ci').src = G.CarThumb(carId); } catch (e) {}
     document.body.appendChild(el);
     const done = () => {
       clearInterval(talk); document.removeEventListener('keydown', key, true); el.remove(); G.Audio && G.Audio.ui && G.Audio.ui('ok');

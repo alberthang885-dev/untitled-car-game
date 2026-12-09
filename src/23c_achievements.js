@@ -7,7 +7,6 @@
 G.Achievements = (() => {
   const A = {};
   A.LIST = [
-    { id: 'tutorial', name: 'Licensed Driver', desc: 'Finish the tutorial', reward: 1000 },
     { id: 'wreck', name: 'Totalled', desc: 'Get your car wrecked', reward: 500 },
     { id: 'wanted5', name: 'Most Wanted', desc: 'Reach wanted level 5', reward: 1500 },
     { id: 'cops10', name: 'Cop Crusher', desc: 'Wreck 10 police vehicles', reward: 2500, goal: 10, cnt: 'cops' },
@@ -30,27 +29,60 @@ G.Achievements = (() => {
     { id: 'flip3', name: 'Triple Threat', desc: 'Land a triple flip', reward: 4000 },
     { id: 'collector25', name: 'Showroom', desc: 'Own 25 cars', reward: 15000, goal: 25, own: true },
     { id: 'mythical', name: 'Mythical', desc: 'Own a Mythic car', reward: 10000 },
-    { id: 'speed300', name: 'Ludicrous Speed', desc: 'Reach 300 km/h', reward: 10000, car: 'u_halo' },
-    { id: 'millionaire', name: 'Millionaire', desc: 'Earn $1,000,000 in total', reward: 25000, goal: 1000000, earned: true, car: 'u_goldrush' },
-    { id: 'collector50', name: 'Car Museum', desc: 'Own 50 cars', reward: 30000, goal: 50, own: true, car: 'u_museo' },
-    { id: 'worldtour', name: 'World Tour', desc: 'Complete all four story maps', reward: 50000, car: 'u_globe' },
+    { id: 'speed300', name: 'Ludicrous Speed', desc: 'Reach 300 km/h', reward: 10000 },
+    { id: 'millionaire', name: 'Millionaire', desc: 'Earn $1,000,000 in total', reward: 25000, goal: 1000000, earned: true },
+    { id: 'collector50', name: 'Car Museum', desc: 'Own 50 cars', reward: 30000, goal: 50, own: true },
+    { id: 'worldtour', name: 'World Tour', desc: 'Complete all four story maps', reward: 50000 },
     { id: 'switchmaster', name: 'Game Over, Nubthong', desc: "Beat Nubthong at every game on his Switch", reward: 50000 },
+    // v2.6.3: the long haul. Each Unique car needs several of these, so they take days of play
+    { id: 'km2000', name: 'Road Trip', desc: 'Drive 2,000 km in total', reward: 40000, goal: 2000, km: true },
+    { id: 'earn25m', name: 'Tycoon', desc: 'Earn $25,000,000 in total', reward: 100000, goal: 25000000, earned: true },
+    { id: 'cops500', name: 'Police State', desc: 'Wreck 500 police vehicles', reward: 60000, goal: 500, cnt: 'cops' },
+    { id: 'collector120', name: 'Hall of Fame', desc: 'Own 120 cars', reward: 80000, goal: 120, own: true },
+    { id: 'hours48', name: 'No Life', desc: 'Play for 48 hours in total', reward: 100000, goal: 48, hours: true },
+    { id: 'allmaps', name: 'Seen It All', desc: 'Complete every map, Frostbite, Midnight and Dust Bowl included', reward: 60000 },
+    // v2.6.3: more steps for the unique-car questlines, and the Chief's chase
+    { id: 'flip4', name: 'Quad Squad', desc: 'Land a quadruple flip', reward: 8000 },
+    { id: 'speed350', name: 'Escape Velocity', desc: 'Reach 350 km/h', reward: 30000 },
+    { id: 'nearmiss1000', name: 'Needle Threader', desc: 'Near-miss traffic 1,000 times', reward: 25000, goal: 1000, stat: 'nearMisses' },
+    { id: 'bank10m', name: 'Money Bin', desc: 'Have $10,000,000 in the bank at once', reward: 50000, goal: 10000000, bank: true },
+    { id: 'mythic5', name: 'Mythology', desc: 'Own 5 Mythic cars', reward: 40000, goal: 5, mythics: true },
+    { id: 'cases100', name: 'Case Opener', desc: 'Open 100 cases', reward: 20000, goal: 100, cnt: 'cases' },
+    { id: 'cases500', name: 'Case Closed', desc: 'Open 500 cases', reward: 80000, goal: 500, cnt: 'cases' },
+    { id: 'km5000', name: 'Long Haul', desc: 'Drive 5,000 km in total', reward: 80000, goal: 5000, km: true },
+    { id: 'wanted25', name: 'Most Hated', desc: 'Reach wanted level 25', reward: 40000 },
+    { id: 'wanted30', name: 'Off The Charts', desc: 'Reach wanted level 30', reward: 60000 },
+    { id: 'wanted35', name: 'Personal Business', desc: 'Reach wanted level 35: the Chief comes after you himself', reward: 80000 },
+    { id: 'chiefwreck', name: 'The Bigger They Are', desc: "Wreck the Chief's truck", reward: 75000 },
+    { id: 'chimera', name: 'Chimera Monstrosity', desc: 'Reach wanted level 40. The Chief gives up and hands you his truck', reward: 100000, car: 'chimera' },
+    // the Unique cars: each one is a questline. Finish every step (any order) and the car is yours
+    { id: 'u_halo', name: 'HALO X', desc: 'Unique car', reward: 0, car: 'u_halo', needs: ['air5', 'flip3', 'air10', 'drift15', 'speed300', 'flip4', 'nearmiss1000', 'speed350', 'km2000'] },
+    { id: 'u_goldrush', name: 'GOLD RUSH', desc: 'Unique car', reward: 0, car: 'u_goldrush', needs: ['millionaire', 'wanted20', 'bank10m', 'cops500', 'earn25m', 'wanted25'] },
+    { id: 'u_museo', name: 'MUSEO 1', desc: 'Unique car', reward: 0, car: 'u_museo', needs: ['collector50', 'mythical', 'cases100', 'mythic5', 'collector120', 'cases500'] },
+    { id: 'u_globe', name: 'GLOBETROTTER', desc: 'Unique car', reward: 0, car: 'u_globe', needs: ['worldtour', 'allmaps', 'switchmaster', 'hours48', 'km5000'] },
   ];
+  A.MAPS_ALL = ['lakeside', 'purple', 'moon', 'thai', 'winter', 'midnight', 'dust'];
+  // the Chief's questline: shown like the others, but the last step is the wanted-40 hand-over (18d_chief.js)
+  A.QUESTS = { chimera: ['wanted15', 'wanted20', 'wanted25', 'wanted30', 'wanted35', 'chimera'] };
+  const mythicCount = () => D().player.owned.filter(id => { const c = D().player.cars[id], d = G.Save.defOf(id); return ((c && c.rarity) || (d && G.rarityOf(d).id)) === 'mythic'; }).length;
+  A.mythicCount = mythicCount;
   const D = () => G.Save.data;
   A.has = id => !!(D().ach && D().ach[id]);
-  A.progress = a => a.cnt ? Math.min(a.goal, D().cnt[a.cnt] || 0) : (a.id === 'collector' || a.own) ? Math.min(a.goal, D().player.owned.length) : a.earned ? Math.min(a.goal, Math.round(D().stats.earned || 0)) : null;
+  A.progress = a => a.needs ? a.needs.filter(A.has).length : a.stat ? Math.min(a.goal, Math.floor(D().stats[a.stat] || 0)) : a.bank ? Math.min(a.goal, Math.floor(D().player.money || 0)) : a.mythics ? Math.min(a.goal, mythicCount()) : a.km ? Math.min(a.goal, Math.floor((D().stats.distance || 0) / 1000)) : a.hours ? Math.min(a.goal, Math.floor((D().stats.playTime || 0) / 3600)) : a.cnt ? Math.min(a.goal, D().cnt[a.cnt] || 0) : (a.id === 'collector' || a.own) ? Math.min(a.goal, D().player.owned.length) : a.earned ? Math.min(a.goal, Math.round(D().stats.earned || 0)) : null;
   A.unlock = function (id) {
     const a = A.LIST.find(x => x.id === id); if (!a || A.has(id)) return false;
     D().ach[id] = Date.now(); G.Save.save();
-    G.Economy.add(a.reward, 'ACHIEVEMENT', '#ffd166');
+    if (a.reward) G.Economy.add(a.reward, 'ACHIEVEMENT', '#ffd166');
     if (a.car) { const P = D().player; if (!P.owned.includes(a.car)) { P.owned.push(a.car); G.Save.carConfig(a.car); } G.Save.save(); setTimeout(() => G.HUD && G.HUD.toast && G.HUD.toast('UNIQUE CAR: ' + G.Vehicles.get(a.car).name + ' is in your garage'), 1500); }
     A.pop(a);
     G.Audio && G.Audio.cash && G.Audio.cash();
-    G.events.emit('achievement', a); return true;
+    G.events.emit('achievement', a); setTimeout(A.checkCars, 50); return true;
+  };
+  A.checkCars = function () { for (const a of A.LIST) if (a.needs && !A.has(a.id) && a.needs.every(A.has)) A.unlock(a.id);
   };
   A.pop = function (a) {
     let el = document.getElementById('achpop'); if (!el) { el = document.createElement('div'); el.id = 'achpop'; document.body.appendChild(el); }
-    el.innerHTML = '<small>ACHIEVEMENT UNLOCKED</small><b>' + a.name + '</b><span>' + a.desc + ' &middot; +$' + a.reward.toLocaleString() + (a.car ? ' + ' + G.Vehicles.get(a.car).name : '') + '</span>';
+    el.innerHTML = a.needs ? '<small>UNIQUE CAR UNLOCKED</small><b>' + a.name + '</b><span>Every achievement it needed is done. It is in your garage.</span>' : '<small>ACHIEVEMENT UNLOCKED</small><b>' + a.name + '</b><span>' + a.desc + ' &middot; +$' + a.reward.toLocaleString() + '</span>';
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(A._t); A._t = setTimeout(() => el.classList.remove('show'), 4500);
   };
   const live = () => G.Game && G.Game.state === 'play';
@@ -67,20 +99,23 @@ G.Achievements = (() => {
     on('wrecked', e => {
       if (!live()) return;
       if (e.model === G.Player.dmg) A.unlock('wreck');
-      else if (e.model && e.model.police) { const c = D().cnt; c.cops = (c.cops || 0) + 1; G.Save.save(); if (c.cops >= 10) A.unlock('cops10'); if (c.cops >= 50) A.unlock('cops50'); }
+      else if (e.model && e.model.police) { const c = D().cnt; c.cops = (c.cops || 0) + 1; G.Save.save(); if (c.cops >= 10) A.unlock('cops10'); if (c.cops >= 50) A.unlock('cops50'); if (c.cops >= 500) A.unlock('cops500'); }
     });
-    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (e.level >= 5) A.unlock('wanted5'); if (e.level >= 15) A.unlock('wanted15'); if (e.level >= 20) A.unlock('wanted20'); if (e.level >= ((G.MAPS[G.MAP] || {}).done || 10)) A.completeMap(G.MAP); if (e.level >= 15 && G.MAP === 'lakeside' && !D().reached15) { D().reached15 = true; G.Save.save(); if (!(D().unlocked || {}).thai) G.HUD && G.HUD.comic && G.HUD.comic('PLANE TICKET!', 'A RANDOM LOCATION AWAITS · MAP SELECT', '#ffd166', 4200, 'cop'); } });
-    on('land', e => { if (!live() || e.self !== G.Player.vc) return; if (e.airTime >= 5) A.unlock('air5'); if (e.airTime >= 10 && G.MAP !== 'moon') A.unlock('air10'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 3) A.unlock('flip3'); });
+    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (e.level >= 5) A.unlock('wanted5'); if (e.level >= 15) A.unlock('wanted15'); if (e.level >= 20) A.unlock('wanted20'); if (e.level >= 25) A.unlock('wanted25'); if (e.level >= 30) A.unlock('wanted30'); if (e.level >= 35) A.unlock('wanted35'); if (e.level >= ((G.MAPS[G.MAP] || {}).done || 10)) A.completeMap(G.MAP); if (e.level >= 15 && G.MAP === 'lakeside' && !D().reached15) { D().reached15 = true; G.Save.save(); if (!(D().unlocked || {}).thai) G.HUD && G.HUD.comic && G.HUD.comic('PLANE TICKET!', 'A RANDOM LOCATION AWAITS · MAP SELECT', '#ffd166', 4200, 'cop'); } });
+    on('land', e => { if (!live() || e.self !== G.Player.vc) return; if (e.airTime >= 5) A.unlock('air5'); if (e.airTime >= 10 && G.MAP !== 'moon') A.unlock('air10'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 3) A.unlock('flip3'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 4) A.unlock('flip4'); });
     on('driftEnd', e => { if (live() && e.self === G.Player.vc && e.time >= 8 && !e.spun) A.unlock('drift8'); if (live() && e.self === G.Player.vc && e.time >= 15 && !e.spun) A.unlock('drift15'); });
     on('mapComplete', () => { const m = D().mapsDone; if (['lakeside', 'purple', 'moon', 'thai'].every(k => m[k])) A.unlock('worldtour'); });
     setInterval(() => {
       const P = D().player, n = P.owned.length;
-      if (n >= 10) A.unlock('collector'); if (n >= 25) A.unlock('collector25'); if (n >= 50) A.unlock('collector50');
-      if (P.owned.some(id => { const d = G.Save.defOf(id); return d && d.rarity === 'mythic'; })) A.unlock('mythical');
+      if (n >= 10) A.unlock('collector'); if (n >= 25) A.unlock('collector25'); if (n >= 50) A.unlock('collector50'); if (n >= 120) A.unlock('collector120');
+      const st = D().stats; if ((st.earned || 0) >= 25e6) A.unlock('earn25m'); if ((st.distance || 0) >= 2e6) A.unlock('km2000'); if ((st.playTime || 0) >= 48 * 3600) A.unlock('hours48');
+      if (A.MAPS_ALL.every(k => D().mapsDone[k])) A.unlock('allmaps'); if ((st.distance || 0) >= 5e6) A.unlock('km5000'); if ((st.nearMisses || 0) >= 1000) A.unlock('nearmiss1000');
+      if ((P.money || 0) >= 1e7) A.unlock('bank10m'); if (mythicCount() >= 5) A.unlock('mythic5'); const cs = D().cnt.cases || 0; if (cs >= 100) A.unlock('cases100'); if (cs >= 500) A.unlock('cases500'); if ((D().cnt.cops || 0) >= 500) A.unlock('cops500'); A.checkCars();
+      if (mythicCount() >= 1) A.unlock('mythical'); // counts Mythics from cases too (it used to check only the model's own rarity)
       if ((D().stats.earned || 0) >= 1000000) A.unlock('millionaire');
       const m = D().mapsDone; if (['lakeside', 'purple', 'moon', 'thai'].every(k => m[k])) A.unlock('worldtour');
     }, 3000);
-    setInterval(() => { if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 300) A.unlock('speed300'); }, 250);
+    setInterval(() => { if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 300) A.unlock('speed300'); if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 350) A.unlock('speed350'); }, 250);
   };
   return A;
 })();

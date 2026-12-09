@@ -36,7 +36,7 @@ G.Threats = (() => {
   };
 
   // ---------------------------------------------------------------- projectiles
-  T.fire = function (x, y, z, kind = 'rocket') {
+  T.fire = function (x, y, z, kind = 'rocket', mul = 0) { // mul: a fixed damage multiplier (the Chief's guns) instead of the wanted-level one
     const vc = G.Player.vc; if (!vc || !scene) return;
     if (!vc.grounded && vc.pos.y - G.World.groundHeight(vc.pos.x, vc.pos.z, vc.pos.y + 1) > 3) return;   // nobody shoots at a car that is already flying
     const speed = kind === 'shell' ? 62 : kind === 'plasma' ? 34 : 40;
@@ -53,7 +53,7 @@ G.Threats = (() => {
       if (kind === 'shell') g.scale.setScalar(1.4);
     }
     g.position.set(x, y, z); g.lookAt(x + tmp.x, y + tmp.y, z + tmp.z); scene.add(g);
-    T.rockets.push({ g, kind, vel: tmp.clone(), life: 4.5 });
+    T.rockets.push({ g, kind, vel: tmp.clone(), life: 4.5, mul });
     G.Audio && G.Audio.rocket && G.Audio.rocket();
   };
   function updateRockets(dt) {
@@ -66,7 +66,7 @@ G.Threats = (() => {
       let hitWorld = p.y <= W.groundHeight(p.x, p.z, p.y + 0.2) + 0.05;
       if (!hitWorld) for (const s of W.query(p.x, p.z, 0.6)) if (!s.noCollide && W.contains(s, p.x, p.z) && W.topAt(s, p.x, p.z) > p.y && s.y0 <= p.y) { hitWorld = true; break; }
       if (hitCar || hitWorld || r.life <= 0) {
-        G.FX.explosion(p.x, p.y, p.z, r.kind === 'shell' ? 0.85 : r.kind === 'plasma' ? 0.45 : 0.55, r.kind);
+        T.curMul = r.mul || 0; G.FX.explosion(p.x, p.y, p.z, r.kind === 'shell' ? 0.85 : r.kind === 'plasma' ? 0.45 : 0.55, r.kind); T.curMul = 0;
         scene.remove(r.g); T.rockets.splice(i, 1);
       }
     }
@@ -86,7 +86,7 @@ G.Threats = (() => {
     vc.dmgModel && vc.dmgModel.hit(new THREE.Vector3(e.x, vc.pos.y + 0.3, e.z).lerp(vc.pos, 0.8), new THREE.Vector3(dx / d, 0.4, dz / d).normalize(), en * (free ? 1 : 0.4));
     // and a real bite out of your health, bigger the higher your wanted level (an orbital hit at wanted 12 takes ~40%)
     const base = { orbital: 0.12, well: 0.08, shell: 0.06, plasma: 0.05, rocket: 0.04 }[e.kind] || 0.04;
-    vc.dmgModel && vc.dmgModel.hurt && vc.dmgModel.hurt(base * (0.35 + 0.65 * k) * (G.Police.dmgMul ? G.Police.dmgMul() : 1) * (free ? 1 : 0.5));
+    vc.dmgModel && vc.dmgModel.hurt && vc.dmgModel.hurt(base * (0.35 + 0.65 * k) * (T.curMul || (G.Police.dmgMul ? G.Police.dmgMul() : 1)) * (free ? 1 : 0.5));
     return true;
   };
 
