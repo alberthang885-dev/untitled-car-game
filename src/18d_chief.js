@@ -46,7 +46,7 @@ G.Chief = (() => {
     const want = !story() && W >= 35 && !C.busy && G.Game.state === 'play';
     if (!want) { if (C.unit && !C.busy && (W < 35 || story())) { C.unit.dmg.wrecked = true; C.unit.deadT = 99; } return; }
     if (C.unit && C.unit.dmg.wrecked) { // wrecked: an achievement, and he comes back in a while
-      if (!C.unit.wreckSeen) { C.unit.wreckSeen = true; C.respawnT = 25; G.Achievements && G.Achievements.unlock('chiefwreck'); G.HUD.comic && G.HUD.comic('MY TRUCK!', "I'M GETTING ANOTHER ONE", GOLD, 3800, 'chief'); }
+      if (!C.unit.wreckSeen) { C.unit.wreckSeen = true; C.respawnT = 25; G.Achievements && G.Achievements.unlock('chiefwreck'); { const c = G.Save.data.cnt; c.chief = (c.chief || 0) + 1; G.Save.save(); if (c.chief >= 3) G.Achievements && G.Achievements.unlock('chief3'); } G.HUD.comic && G.HUD.comic('MY TRUCK!', "I'M GETTING ANOTHER ONE", GOLD, 3800, 'chief'); }
       C.unit = null;
     }
     C.respawnT -= dt;

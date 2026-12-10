@@ -1,7 +1,14 @@
-# Untitled Car Game v2.6.4: Moon Fix
+# Untitled Car Game v2.6.5: New Uniques
 ## ⬇️ Download **`Untitled-Car-Game.html`** below, then double-click it to play.
 
 ## 🆕 What's new
+
+### v2.6.5: New Unique cars
+Four new Unique cars, each won through a questline as hard as Nubthong's car or the Chimera. Track them under Achievements.
+- **ECLIPSE:** alien hover tech on glowing pads instead of wheels. Complete M.O.O.N., reach wanted 25 and then 30 up there, and wreck 250 alien hovers.
+- **CROWN JEWEL:** Nubthong's best car, in temple gold and royal purple. Beat him at all ten games, then five times at every one, and reach wanted 25 and 30 in his Sanctuary.
+- **WARDEN:** the police department's last resort, armoured, with a lightbar. Take the Chief's truck at wanted 40, wreck his truck three times and wreck 1,000 police vehicles.
+- **APEX ZERO:** the last car in the game, and the fastest. Own every other Unique (Nubthong's car and the Chimera too), drive 10,000 km and play for 100 hours.
 
 ### v2.6.4: Moon fix
 - **The moon's ground and roads line up.** Roads, pavements and lots were drawn as a few huge flat pieces that didn't bend with the small-planet curve, so near you the road sank below the regolith. Cars looked like they floated and gaps opened along the roads. They're now cut into small pieces that follow the curve.
