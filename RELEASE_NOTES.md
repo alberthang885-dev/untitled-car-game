@@ -1,7 +1,11 @@
-# Untitled Car Game v2.6.3: No Escape
+# Untitled Car Game v2.6.4: Moon Fix
 ## ⬇️ Download **`Untitled-Car-Game.html`** below, then double-click it to play.
 
 ## 🆕 What's new
+
+### v2.6.4: Moon fix
+- **The moon's ground and roads line up.** Roads, pavements and lots were drawn as a few huge flat pieces that didn't bend with the small-planet curve, so near you the road sank below the regolith. Cars looked like they floated and gaps opened along the roads. They're now cut into small pieces that follow the curve.
+- **You can't fly forever on the moon.** After 2.5 seconds in the air, nitro stops lifting you and the pull gets stronger. A big jump with nitro held now lands in under 5 seconds. Balloons and the Swan's wings still work as normal.
 
 ### The police never give up
 - **You can't escape any more.** Once they're after you, the chase only ends when you're wrecked.

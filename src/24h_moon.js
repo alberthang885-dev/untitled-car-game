@@ -117,6 +117,7 @@ G.Moon = (() => {
   MO.init = function (scene) {
     if (MO.earth) return;
     MO.earth = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 16), new THREE.MeshBasicMaterial({ map: earthTex(), fog: false })); flatMat(MO.earth.material);
+    setInterval(() => { try { MO.tessPass(scene); } catch (e) { console.warn('moon tess', e); } }, 400); // streamed blocks get cut up as they arrive
     MO.earth.rotation.set(0.4, 0.6, 0.2); MO.earth.renderOrder = -998; scene.add(MO.earth);
     if (G.Water && G.Water.mesh && G.Water.mesh.material && G.Water.mesh.material.color) G.Water.mesh.material.color.set('#3a4048');
   };
@@ -127,6 +128,46 @@ G.Moon = (() => {
   MO.CURVE = 1 / (2 * 650); // drop = d^2 / 2R with R = 650 m: a properly small world
   THREE.ShaderChunk.project_vertex = THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;',
     '#ifndef NO_CURVE\n mvPosition = modelMatrix * mvPosition; { vec2 dd = mvPosition.xz - cameraPosition.xz; mvPosition.y -= dot(dd, dd) * ' + MO.CURVE.toFixed(8) + '; } mvPosition = viewMatrix * mvPosition;\n#else\n mvPosition = modelViewMatrix * mvPosition;\n#endif');
+  // (v2.6.3b) the curve bends each vertex, so a long, flat triangle (a whole road, pavement or lot) stayed a straight chord under the
+  // bending world: near you the road sank below the terrain, cars on it looked like they floated, and gaps opened at its edges.
+  // Every big triangle on this map is cut into pieces no longer than TESS metres, as meshes appear (blocks stream in).
+  const TESS = 12; // a 12 m chord sags under 3 cm on this curve: invisible
+  function tessellate(src) {
+    const g = src.index ? src.toNonIndexed() : src, names = Object.keys(g.attributes), A = {}, out = [];
+    for (const n of names) A[n] = { s: g.attributes[n].itemSize, v: Array.from(g.attributes[n].array) };
+    const P = A.position.v, mids = new Map();
+    const mid = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; let m = mids.get(k); if (m !== undefined) return m;
+      m = P.length / 3; for (const n of names) { const { s, v } = A[n]; for (let c = 0; c < s; c++) v.push((v[a * s + c] + v[b * s + c]) / 2); } mids.set(k, m); return m; };
+    const len = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    const tri = (a, b, c, d) => { const ab = len(a, b), bc = len(b, c), ca = len(c, a), m = Math.max(ab, bc, ca);
+      if (m <= TESS || d > 12) { out.push(a, b, c); return; }
+      if (m === ab) { const x = mid(a, b); tri(a, x, c, d + 1); tri(x, b, c, d + 1); }
+      else if (m === bc) { const x = mid(b, c); tri(a, b, x, d + 1); tri(a, x, c, d + 1); }
+      else { const x = mid(c, a); tri(a, b, x, d + 1); tri(x, b, c, d + 1); } };
+    const groups = g.groups.length ? g.groups : [{ start: 0, count: P.length / 3, materialIndex: 0 }], ng = new THREE.BufferGeometry();
+    for (const gr of groups) { const st = out.length; for (let i = gr.start; i < gr.start + gr.count; i += 3) tri(i, i + 1, i + 2, 0); ng.addGroup(st, out.length - st, gr.materialIndex); }
+    for (const n of names) ng.setAttribute(n, new THREE.BufferAttribute(new Float32Array(A[n].v), A[n].s, g.attributes[n].normalized));
+    ng.setIndex(P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(out, 1) : new THREE.Uint16BufferAttribute(out, 1));
+    if (!src.groups.length) ng.clearGroups();
+    ng.computeBoundingSphere(); ng.computeBoundingBox(); ng.userData.mt = 1; return ng;
+  }
+  const tessDone = new WeakMap();
+  function needs(geo) { const p = geo.attributes.position, idx = geo.index, n = idx ? idx.count : p.count;
+    for (let i = 0; i < n; i += 3) { const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2;
+      for (const [u, v] of [[a, b], [b, c], [c, a]]) if (Math.hypot(p.getX(u) - p.getX(v), p.getY(u) - p.getY(v), p.getZ(u) - p.getZ(v)) > TESS * 1.6) return true; }
+    return false; }
+  MO.tessPass = function (root) {
+    let n = 0;
+    root.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+      const geo = o.geometry; if (geo.userData.mt) return;
+      if (!geo.boundingSphere) geo.computeBoundingSphere(); if (geo.boundingSphere.radius > 450) { geo.userData.mt = 1; return; } // the huge base plane under everything: leave it
+      const mats = [].concat(o.material); if (mats.some(m => m.isShaderMaterial || (m.defines && 'NO_CURVE' in m.defines))) { geo.userData.mt = 1; return; }
+      let ng = tessDone.get(geo); if (ng === undefined) { ng = needs(geo) ? tessellate(geo) : null; tessDone.set(geo, ng); if (!ng) geo.userData.mt = 1; }
+      if (ng) { MO.tessAdded = (MO.tessAdded || 0) + ng.index.count / 3 - (geo.index ? geo.index.count : geo.attributes.position.count) / 3; o.geometry = ng; geo.dispose(); n++; }
+    });
+    return n;
+  };
   const flatMat = m => { m.defines = Object.assign(m.defines || {}, { NO_CURVE: '' }); m.needsUpdate = true; };
 
   // ------------------------------------------------------------ terrain: bowl craters with raised rims, rolling regolith, boulders

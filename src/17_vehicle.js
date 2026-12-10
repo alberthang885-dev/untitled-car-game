@@ -182,7 +182,11 @@ G.VehicleController = class VehicleController {
     this.vel.y -= G.GRAVITY * dt;
     const dr = 1 - 0.06 * dt; this.vel.x *= dr; this.vel.z *= dr;
     // rocket boosters work in the air too: nitro holds you up and pushes you forward
-    if (this.nitroActive) { this.vel.y += Math.min(9, G.GRAVITY * 0.6) * dt; // v2.6.3: nitro lift is always weaker than gravity (on the moon it used to beat it, so you could hover forever)
+    // (v2.6.3b) the moon can't be flown forever: after 2.5 s up, nitro stops lifting and the pull grows to double gravity by 5 s.
+    // Balloons and the Swan's wings are timed abilities and keep working.
+    const moonLong = G.MAP === 'moon' && this.airTime > 2.5 && !(G.Player && G.Player.vc === this && G.Player.bal && G.Player.bal.t > 0);
+    if (moonLong) this.vel.y -= G.GRAVITY * Math.min(1, (this.airTime - 2.5) * 0.4) * dt;
+    if (this.nitroActive && !moonLong) { this.vel.y += Math.min(9, G.GRAVITY * 0.6) * dt; // v2.6.3: nitro lift is always weaker than gravity (on the moon it used to beat it, so you could hover forever)
       this.vel.x += Math.sin(this.heading) * 6 * dt; this.vel.z += Math.cos(this.heading) * 6 * dt; }
     // air control (arcade): W/S push along the heading, A/D slide the car sideways, so tractor beams and rocket launches can be escaped (not while Space+W/S is pitching)
     { const hb = inp.handbrake ? 0.15 : 1, f = (inp.throttle - inp.brake) * hb, sd = inp.steer * hb, sh = Math.sin(this.heading), ch = Math.cos(this.heading);
