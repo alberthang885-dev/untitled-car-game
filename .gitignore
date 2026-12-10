@@ -1,3 +1,4 @@
 # the lossless original is too big for the repo; the build uses the MP3
 music/*.flac
 node_modules/
+unlock-everything-save-code.txt

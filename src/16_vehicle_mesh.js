@@ -380,6 +380,19 @@ G.VehicleFactory = (() => {
     }
     if (p.sharkFin) { const fp = prof(0.12), rp = prof(b.rw ? b.rw[0] + 0.03 : 0.3); const g = new THREE.Shape(); g.moveTo(0, 0); g.lineTo(rp.z - fp.z, 0); g.lineTo(0, Math.max(0.12, rp.ytop - fp.ytop) + 0.06); g.lineTo(0, 0); const fin = new THREE.Mesh(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), paint); fin.rotation.y = -Math.PI / 2; fin.position.set(-0.015, fp.ytop - 0.01, fp.z); chassis.add(fin); chassis.userData.parts.push(fin); }
     if (p.louvres) { const lp0 = prof(0.12), lp1 = prof(b.rw ? Math.max(0.15, b.rw[0] - 0.02) : 0.3); for (let k = 0; k < 6; k++) { const q = (k + 0.5) / 6, lp = prof(0.12 + (lp1.z - lp0.z) / b.L * q); box(chassis, trim, lp.hw * 1.2, 0.025, 0.05, 0, lp.ytop + 0.02, lp.z, -0.3); } }
+    if (p.moneyCharm) { // Golden Piggy charm: a little gold piggy bank on the bonnet
+      const hp = prof(0.93), gold = VF.emblemMat || (VF.emblemMat = new THREE.MeshStandardMaterial({ color: 0xf6c94a, metalness: 0.85, roughness: 0.25, emissive: 0x5a3a00 }));
+      const dark = VF.piggyDark || (VF.piggyDark = new THREE.MeshStandardMaterial({ color: 0x2a1a08, roughness: 0.6 }));
+      const g = new THREE.Group(); g.position.set(0, hp.ytop - 0.01, hp.z); g.scale.setScalar(1.5); chassis.add(g);
+      const E = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+      E(new THREE.SphereGeometry(0.08, 14, 10), gold, 0, 0.1, 0, 1, 0.85, 1.25);                     // body
+      E(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 12), gold, 0, 0.1, 0.105).rotation.x = Math.PI / 2; // snout
+      E(new THREE.SphereGeometry(0.009, 6, 5), dark, -0.012, 0.1, 0.121); E(new THREE.SphereGeometry(0.009, 6, 5), dark, 0.012, 0.1, 0.121); // nostrils
+      E(new THREE.ConeGeometry(0.022, 0.04, 4), gold, -0.04, 0.165, 0.05); E(new THREE.ConeGeometry(0.022, 0.04, 4), gold, 0.04, 0.165, 0.05); // ears
+      for (const [x, z] of [[-0.04, 0.05], [0.04, 0.05], [-0.04, -0.05], [0.04, -0.05]]) E(new THREE.CylinderGeometry(0.016, 0.016, 0.05, 8), gold, x, 0.03, z); // legs
+      E(new THREE.BoxGeometry(0.045, 0.006, 0.01), dark, 0, 0.168, -0.01);                              // coin slot
+      E(new THREE.SphereGeometry(0.008, 6, 5), dark, -0.03, 0.125, 0.085); E(new THREE.SphereGeometry(0.008, 6, 5), dark, 0.03, 0.125, 0.085); // eyes
+    }
     if (p.secondLife) { // Second Life charm: a gold extra-life token standing on the bonnet
       const hp = prof(0.93), gold = VF.emblemMat || (VF.emblemMat = new THREE.MeshStandardMaterial({ color: 0xf6c94a, metalness: 0.85, roughness: 0.25, emissive: 0x5a3a00 }));
       const red = VF.tokenRed || (VF.tokenRed = new THREE.MeshStandardMaterial({ color: 0xe8384a, metalness: 0.2, roughness: 0.4, emissive: 0x3a0008 }));

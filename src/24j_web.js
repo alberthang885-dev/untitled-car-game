@@ -63,6 +63,7 @@ G.Web = (() => {
     let d; try { d = JSON.parse(new TextDecoder().decode(u8)); } catch (e) { throw new Error('That save code looks broken.'); }
     if (m[1] === '2') d = W.expand(d);
     if (!d || !d.player || !Array.isArray(d.player.owned)) throw new Error('That save code looks broken.');
+    if ((+d.player.money || 0) >= 1e11 || d.created === 1796468120967) throw new Error("That save code has been disabled."); // (v2.6.7) the leaked maxed-out codes, and the unlock-everything code that was in the repo
     return d;
   };
   W.summary = d => '$' + Math.round(d.player.money || 0).toLocaleString() + ' · ' + d.player.owned.length + ' cars · ' + Object.keys(d.ach || {}).length + ' achievements';

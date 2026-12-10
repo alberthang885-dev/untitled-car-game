@@ -1,7 +1,20 @@
-# Untitled Car Game v2.6.6: Questlines
+# Untitled Car Game v2.6.7: Golden Piggy
 ## ⬇️ Download **`Untitled-Car-Game.html`** below, then double-click it to play.
 
 ## 🆕 What's new
+
+### v2.6.7: Golden Piggy, and easier Uniques
+- **New charm, Golden Piggy ($30,000):** +25% on all cash you earn while driving that car. It takes the same charm slot as Second Life, so each car has one or the other. A little gold piggy bank rides on the bonnet.
+- **Unique cars are easier to earn:**
+  - Gold Rush: $3M banked (was $10M), $10M earned (was $25M), 200 cops wrecked (was 500).
+  - Museo 1: 80 cars (was 120), 2 Mythics (was 5), 200 cases (was 500).
+  - Globetrotter: 2,000 km (was 5,000) and 16 hours (was 48).
+  - Halo X: 500 near misses (was 1,000) and 1,000 km (was 2,000).
+  - Eclipse: 100 aliens (was 250).
+  - Crown Jewel: 2 wins per Switch game (was 5).
+  - Warden: 2 Chief's trucks (was 3) and 500 cops (was 1,000).
+  - Apex Zero: 4,000 km (was 10,000) and 40 hours (was 100).
+- **Leaked save codes are disabled:** the unlock-everything code and maxed-out codes (carrying $100,000,000,000 or more) are now refused.
 
 ### v2.6.6: More achievements, and a crater fix
 - **23 new achievements:** wanted 20 on every map, 400 km/h, a 30-second drift, a quintuple flip, 5,000 near misses, wrecking 100 and 250 cops, $100,000,000 earned or banked, owning 150 and 180 cars, 10 Mythics, 1,000 cases, 100 wins against Nubthong and more.
