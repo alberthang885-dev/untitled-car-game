@@ -314,7 +314,7 @@ G.VehicleController = class VehicleController {
     } else {
       this.pos.y += this.vel.y * dt;
       this.airSpin += this.yawRate * dt;
-      if (this.pos.y <= h && this.vel.y <= 0) {
+      if (this.pos.y <= h && (this.vel.y <= 0 || h - this.pos.y > 0.12)) { // (v2.6.6) flying up into a slope (a crater wall) lands you on it instead of passing inside
         // landing
         const impactV = -this.vel.y;
         this.pos.y = h; this.grounded = true; this.lastSmooth = smooth;

@@ -67,6 +67,30 @@ G.Achievements = (() => {
     { id: 'nubcar', name: 'His Pride and Joy', desc: "Own Nubthong's car", reward: 0 },
     { id: 'km10000', name: 'Around the World', desc: 'Drive 10,000 km in total', reward: 150000, goal: 10000, km: true },
     { id: 'hours100', name: 'Lifer', desc: 'Play for 100 hours in total', reward: 200000, goal: 100, hours: true },
+    // v2.6.6: more achievements, and cash questlines built from them
+    { id: 'km500', name: 'Commuter', desc: 'Drive 500 km in total', reward: 15000, goal: 500, km: true },
+    { id: 'drift30', name: 'Drift God', desc: 'Hold one drift for 30 seconds', reward: 30000 },
+    { id: 'flip5', name: 'High Five', desc: 'Land a quintuple flip', reward: 30000 },
+    { id: 'speed400', name: 'Light Speed', desc: 'Reach 400 km/h', reward: 60000 },
+    { id: 'nearmiss5000', name: 'Ghost Rider', desc: 'Near-miss traffic 5,000 times', reward: 60000, goal: 5000, stat: 'nearMisses' },
+    { id: 'cops100', name: 'Thin Blue Line', desc: 'Wreck 100 police vehicles', reward: 20000, goal: 100, cnt: 'cops' },
+    { id: 'cops250', name: 'Riot Act', desc: 'Wreck 250 police vehicles', reward: 40000, goal: 250, cnt: 'cops' },
+    { id: 'wreck50', name: 'Frequent Crasher', desc: 'Get your car wrecked 50 times', reward: 20000, goal: 50, cnt: 'wrecks' },
+    { id: 'earn100m', name: 'Fortune 500', desc: 'Earn $100,000,000 in total', reward: 250000, goal: 100000000, earned: true },
+    { id: 'bank100m', name: 'Dragon Hoard', desc: 'Have $100,000,000 in the bank at once', reward: 200000, goal: 100000000, bank: true },
+    { id: 'collector150', name: 'Car Park', desc: 'Own 150 cars', reward: 120000, goal: 150, own: true },
+    { id: 'collector180', name: 'Every Last One', desc: 'Own 180 cars', reward: 250000, goal: 180, own: true },
+    { id: 'mythic10', name: 'Pantheon', desc: 'Own 10 Mythic cars', reward: 100000, goal: 10, mythics: true },
+    { id: 'cases1000', name: 'Case Study', desc: 'Open 1,000 cases', reward: 150000, goal: 1000, cnt: 'cases' },
+    { id: 'switch1', name: 'Player Two', desc: 'Beat Nubthong at any of his games', reward: 10000 },
+    { id: 'switchwins100', name: 'Season Pass', desc: 'Win 100 games against Nubthong', reward: 150000, goal: 100, fn: () => { const r = D().nswitchRec || {}; return Object.values(r).reduce((t, q) => t + (q[0] || 0), 0); } },
+    { id: 'w20_lakeside', name: 'Lakeside Lockdown', desc: 'Reach wanted level 20 on Lakeside', reward: 40000 },
+    { id: 'w20_purple', name: 'Purple Haze', desc: 'Reach wanted level 20 on Zone: Purple', reward: 40000 },
+    { id: 'w20_moon', name: 'Lunar Lockdown', desc: 'Reach wanted level 20 on M.O.O.N.', reward: 40000 },
+    { id: 'w20_thai', name: 'Sanctuary Storm', desc: "Reach wanted level 20 in Nubthong's Sanctuary", reward: 40000 },
+    { id: 'w20_winter', name: 'Black Ice', desc: 'Reach wanted level 20 on Frostbite', reward: 40000 },
+    { id: 'w20_midnight', name: 'Witching Hour', desc: 'Reach wanted level 20 on Midnight', reward: 40000 },
+    { id: 'w20_dust', name: 'Dust Devil', desc: 'Reach wanted level 20 on Dust Bowl', reward: 40000 },
     // the Unique cars: each one is a questline. Finish every step (any order) and the car is yours
     { id: 'u_halo', name: 'HALO X', desc: 'Unique car', reward: 0, car: 'u_halo', needs: ['air5', 'flip3', 'air10', 'drift15', 'speed300', 'flip4', 'nearmiss1000', 'speed350', 'km2000'] },
     { id: 'u_goldrush', name: 'GOLD RUSH', desc: 'Unique car', reward: 0, car: 'u_goldrush', needs: ['millionaire', 'wanted20', 'bank10m', 'cops500', 'earn25m', 'wanted25'] },
@@ -76,6 +100,14 @@ G.Achievements = (() => {
     { id: 'u_crown', name: 'CROWN JEWEL', desc: 'Unique car', reward: 0, car: 'u_crown', needs: ['switchmaster', 'switch5', 'thai25', 'thai30'] },
     { id: 'u_warden', name: 'WARDEN', desc: 'Unique car', reward: 0, car: 'u_warden', needs: ['chimera', 'chief3', 'cops1000'] },
     { id: 'u_apex', name: 'APEX ZERO', desc: 'Unique car', reward: 0, car: 'u_apex', needs: ['u_halo', 'u_goldrush', 'u_museo', 'u_globe', 'u_eclipse', 'u_crown', 'u_warden', 'chimera', 'nubcar', 'km10000', 'hours100'] },
+    // v2.6.6: cash questlines (no car): finish every step and the reward is paid
+    { id: 'q_speed', name: 'SPEED FREAK', desc: 'Questline', reward: 500000, needs: ['speed300', 'speed350', 'speed400', 'nearmiss1000', 'nearmiss5000'] },
+    { id: 'q_stunt', name: 'STUNT LEGEND', desc: 'Questline', reward: 500000, needs: ['air5', 'flip3', 'flip4', 'flip5', 'drift15', 'drift30'] },
+    { id: 'q_law', name: 'PUBLIC ENEMY No. 1', desc: 'Questline', reward: 750000, needs: ['cops100', 'cops250', 'cops500', 'wanted25', 'wreck50'] },
+    { id: 'q_world', name: 'WORLD CONQUEROR', desc: 'Questline', reward: 1000000, needs: ['w20_lakeside', 'w20_purple', 'w20_moon', 'w20_thai', 'w20_winter', 'w20_midnight', 'w20_dust'] },
+    { id: 'q_rich', name: 'OLD MONEY', desc: 'Questline', reward: 1000000, needs: ['earn25m', 'earn100m', 'bank10m', 'bank100m'] },
+    { id: 'q_collect', name: "COLLECTOR'S EDITION", desc: 'Questline', reward: 1000000, needs: ['collector150', 'mythic10', 'cases1000', 'collector180'] },
+    { id: 'q_switch', name: "NUBTHONG'S RIVAL", desc: 'Questline', reward: 500000, needs: ['switch1', 'switchmaster', 'switchwins100'] },
   ];
   A.MAPS_ALL = ['lakeside', 'purple', 'moon', 'thai', 'winter', 'midnight', 'dust'];
   // the Chief's questline: shown like the others, but the last step is the wanted-40 hand-over (18d_chief.js)
@@ -98,7 +130,7 @@ G.Achievements = (() => {
   };
   A.pop = function (a) {
     let el = document.getElementById('achpop'); if (!el) { el = document.createElement('div'); el.id = 'achpop'; document.body.appendChild(el); }
-    el.innerHTML = a.needs ? '<small>UNIQUE CAR UNLOCKED</small><b>' + a.name + '</b><span>Every achievement it needed is done. It is in your garage.</span>' : '<small>ACHIEVEMENT UNLOCKED</small><b>' + a.name + '</b><span>' + a.desc + ' &middot; +$' + a.reward.toLocaleString() + '</span>';
+    el.innerHTML = a.needs && a.car ? '<small>UNIQUE CAR UNLOCKED</small><b>' + a.name + '</b><span>Every achievement it needed is done. It is in your garage.</span>' : a.needs ? '<small>QUESTLINE COMPLETE</small><b>' + a.name + '</b><span>Every step is done &middot; +$' + a.reward.toLocaleString() + '</span>' : '<small>ACHIEVEMENT UNLOCKED</small><b>' + a.name + '</b><span>' + a.desc + ' &middot; +$' + a.reward.toLocaleString() + '</span>';
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(A._t); A._t = setTimeout(() => el.classList.remove('show'), 4500);
   };
   const live = () => G.Game && G.Game.state === 'play';
@@ -114,12 +146,12 @@ G.Achievements = (() => {
     const on = (n, f) => G.events.on(n, f);
     on('wrecked', e => {
       if (!live()) return;
-      if (e.model === G.Player.dmg) A.unlock('wreck');
-      else if (e.model && e.model.police) { const c = D().cnt; c.cops = (c.cops || 0) + 1; G.Save.save(); if (c.cops >= 10) A.unlock('cops10'); if (c.cops >= 50) A.unlock('cops50'); if (c.cops >= 500) A.unlock('cops500'); if (c.cops >= 1000) A.unlock('cops1000'); if (G.MAP === 'moon') { c.aliens = (c.aliens || 0) + 1; if (c.aliens >= 250) A.unlock('aliens250'); } }
+      if (e.model === G.Player.dmg) { A.unlock('wreck'); const c = D().cnt; c.wrecks = (c.wrecks || 0) + 1; if (c.wrecks >= 50) A.unlock('wreck50'); }
+      else if (e.model && e.model.police) { const c = D().cnt; c.cops = (c.cops || 0) + 1; G.Save.save(); if (c.cops >= 10) A.unlock('cops10'); if (c.cops >= 50) A.unlock('cops50'); if (c.cops >= 500) A.unlock('cops500'); if (c.cops >= 1000) A.unlock('cops1000'); if (c.cops >= 100) A.unlock('cops100'); if (c.cops >= 250) A.unlock('cops250'); if (G.MAP === 'moon') { c.aliens = (c.aliens || 0) + 1; if (c.aliens >= 250) A.unlock('aliens250'); } }
     });
-    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (G.MAP === 'moon') { if (e.level >= 25) A.unlock('moon25'); if (e.level >= 30) A.unlock('moon30'); } if (G.MAP === 'thai') { if (e.level >= 25) A.unlock('thai25'); if (e.level >= 30) A.unlock('thai30'); } if (e.level >= 5) A.unlock('wanted5'); if (e.level >= 15) A.unlock('wanted15'); if (e.level >= 20) A.unlock('wanted20'); if (e.level >= 25) A.unlock('wanted25'); if (e.level >= 30) A.unlock('wanted30'); if (e.level >= 35) A.unlock('wanted35'); if (e.level >= ((G.MAPS[G.MAP] || {}).done || 10)) A.completeMap(G.MAP); if (e.level >= 15 && G.MAP === 'lakeside' && !D().reached15) { D().reached15 = true; G.Save.save(); if (!(D().unlocked || {}).thai) G.HUD && G.HUD.comic && G.HUD.comic('PLANE TICKET!', 'A RANDOM LOCATION AWAITS · MAP SELECT', '#ffd166', 4200, 'cop'); } });
-    on('land', e => { if (!live() || e.self !== G.Player.vc) return; if (e.airTime >= 5) A.unlock('air5'); if (e.airTime >= 10 && G.MAP !== 'moon') A.unlock('air10'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 3) A.unlock('flip3'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 4) A.unlock('flip4'); });
-    on('driftEnd', e => { if (live() && e.self === G.Player.vc && e.time >= 8 && !e.spun) A.unlock('drift8'); if (live() && e.self === G.Player.vc && e.time >= 15 && !e.spun) A.unlock('drift15'); });
+    on('wanted', e => { if (!live() || (G.Tutorial && G.Tutorial.active)) return; if (e.level >= 20 && A.LIST.some(x => x.id === 'w20_' + G.MAP)) A.unlock('w20_' + G.MAP); if (G.MAP === 'moon') { if (e.level >= 25) A.unlock('moon25'); if (e.level >= 30) A.unlock('moon30'); } if (G.MAP === 'thai') { if (e.level >= 25) A.unlock('thai25'); if (e.level >= 30) A.unlock('thai30'); } if (e.level >= 5) A.unlock('wanted5'); if (e.level >= 15) A.unlock('wanted15'); if (e.level >= 20) A.unlock('wanted20'); if (e.level >= 25) A.unlock('wanted25'); if (e.level >= 30) A.unlock('wanted30'); if (e.level >= 35) A.unlock('wanted35'); if (e.level >= ((G.MAPS[G.MAP] || {}).done || 10)) A.completeMap(G.MAP); if (e.level >= 15 && G.MAP === 'lakeside' && !D().reached15) { D().reached15 = true; G.Save.save(); if (!(D().unlocked || {}).thai) G.HUD && G.HUD.comic && G.HUD.comic('PLANE TICKET!', 'A RANDOM LOCATION AWAITS · MAP SELECT', '#ffd166', 4200, 'cop'); } });
+    on('land', e => { if (!live() || e.self !== G.Player.vc) return; if (e.airTime >= 5) A.unlock('air5'); if (e.airTime >= 10 && G.MAP !== 'moon') A.unlock('air10'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 3) A.unlock('flip3'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 5) A.unlock('flip5'); if (e.grade !== 'crash' && e.flips >= TAU * 0.92 * 4) A.unlock('flip4'); });
+    on('driftEnd', e => { if (live() && e.self === G.Player.vc && e.time >= 8 && !e.spun) A.unlock('drift8'); if (live() && e.self === G.Player.vc && e.time >= 15 && !e.spun) A.unlock('drift15'); if (live() && e.self === G.Player.vc && e.time >= 30 && !e.spun) A.unlock('drift30'); });
     on('mapComplete', () => { const m = D().mapsDone; if (['lakeside', 'purple', 'moon', 'thai'].every(k => m[k])) A.unlock('worldtour'); });
     setInterval(() => {
       const P = D().player, n = P.owned.length;
@@ -128,12 +160,16 @@ G.Achievements = (() => {
       if (A.MAPS_ALL.every(k => D().mapsDone[k])) A.unlock('allmaps'); if ((st.distance || 0) >= 5e6) A.unlock('km5000'); if ((st.nearMisses || 0) >= 1000) A.unlock('nearmiss1000');
       if ((P.money || 0) >= 1e7) A.unlock('bank10m'); if (mythicCount() >= 5) A.unlock('mythic5'); const cs = D().cnt.cases || 0; if (cs >= 100) A.unlock('cases100'); if (cs >= 500) A.unlock('cases500'); if ((D().cnt.cops || 0) >= 500) A.unlock('cops500'); if ((D().cnt.cops || 0) >= 1000) A.unlock('cops1000'); if ((D().cnt.chief || 0) >= 3) A.unlock('chief3'); if ((D().cnt.aliens || 0) >= 250) A.unlock('aliens250');
       if (P.owned.includes('nubthong')) A.unlock('nubcar'); if ((st.distance || 0) >= 1e7) A.unlock('km10000'); if ((st.playTime || 0) >= 100 * 3600) A.unlock('hours100'); { const sw = A.LIST.find(x => x.id === 'switch5'); if (sw.fn() >= 50) A.unlock('switch5'); }
+      { const cc = D().cnt; if ((cc.cops || 0) >= 100) A.unlock('cops100'); if ((cc.cops || 0) >= 250) A.unlock('cops250'); if ((cc.wrecks || 0) >= 50) A.unlock('wreck50'); if ((cc.cases || 0) >= 1000) A.unlock('cases1000'); }
+      if ((st.distance || 0) >= 5e5) A.unlock('km500'); if ((st.nearMisses || 0) >= 5000) A.unlock('nearmiss5000'); if ((st.earned || 0) >= 1e8) A.unlock('earn100m'); if ((P.money || 0) >= 1e8) A.unlock('bank100m');
+      if (n >= 150) A.unlock('collector150'); if (n >= 180) A.unlock('collector180'); if (mythicCount() >= 10) A.unlock('mythic10');
+      { const sw = A.LIST.find(x => x.id === 'switchwins100').fn(); if (sw >= 1) A.unlock('switch1'); if (sw >= 100) A.unlock('switchwins100'); }
       A.checkCars();
       if (mythicCount() >= 1) A.unlock('mythical'); // counts Mythics from cases too (it used to check only the model's own rarity)
       if ((D().stats.earned || 0) >= 1000000) A.unlock('millionaire');
       const m = D().mapsDone; if (['lakeside', 'purple', 'moon', 'thai'].every(k => m[k])) A.unlock('worldtour');
     }, 3000);
-    setInterval(() => { if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 300) A.unlock('speed300'); if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 350) A.unlock('speed350'); }, 250);
+    setInterval(() => { if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 300) A.unlock('speed300'); if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 350) A.unlock('speed350'); if (live() && G.Player.vc && G.Player.vc.speed * 3.6 >= 400) A.unlock('speed400'); }, 250);
   };
   return A;
 })();

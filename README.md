@@ -6,7 +6,12 @@ Download the file, then double-click it to play. It runs in your browser and nee
 
 ---
 
-## Patch notes (v2.6.5)
+## Patch notes (v2.6.6)
+### v2.6.6: More achievements, and a crater fix
+- **23 new achievements:** wanted 20 on every map, 400 km/h, a 30-second drift, a quintuple flip, 5,000 near misses, wrecking 100 and 250 cops, $100,000,000 earned or banked, owning 150 and 180 cars, 10 Mythics, 1,000 cases, 100 wins against Nubthong and more.
+- **7 new cash questlines,** paying $500,000 to $1,000,000 when every step is done: SPEED FREAK, STUNT LEGEND, PUBLIC ENEMY No. 1, WORLD CONQUEROR, OLD MONEY, COLLECTOR'S EDITION and NUBTHONG'S RIVAL.
+- **Moon craters:** cars no longer sink into crater floors and walls. The physics now uses exactly the ground you see, and flying up into a crater wall lands you on it instead of passing inside.
+
 ### v2.6.5: New Unique cars
 Four new Unique cars, each won through a questline as hard as Nubthong's car or the Chimera. Track them under Achievements.
 - **ECLIPSE:** alien hover tech on glowing pads instead of wheels. Complete M.O.O.N., reach wanted 25 and then 30 up there, and wreck 250 alien hovers.

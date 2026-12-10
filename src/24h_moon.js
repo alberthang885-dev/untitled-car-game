@@ -201,15 +201,31 @@ G.Moon = (() => {
     }
     return h * edge;
   }
+  // (v2.6.6) the physics ground is the drawn ground: the same 2.6 m grid of triangles. It used to be the exact crater formula, and inside
+  // a bowl the drawn triangles sit above that curve, so cars sank into crater floors and walls ("phasing through the craters").
+  const CS = 2.6, grids = new Map();
+  function gridOf(b) {
+    const k = Math.round(b.cx) + ',' + Math.round(b.cz); let g = grids.get(k); if (g) return g;
+    const nx = Math.ceil(2 * C.LXI / CS), nz = Math.ceil(2 * C.LZI / CS), sx = 2 * C.LXI / nx, sz = 2 * C.LZI / nz, x0 = b.cx - C.LXI, z0 = b.cz - C.LZI, H = new Float32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H[j * (nx + 1) + i] = moonH(b, x0 + i * sx, z0 + j * sz);
+    if (grids.size > 400) grids.delete(grids.keys().next().value); // streamed blocks: keep the newest 400
+    g = { nx, nz, sx, sz, x0, z0, H }; grids.set(k, g); return g;
+  }
+  function gridH(b, x, z) { // height of the drawn triangle under (x, z), split the same way as terrain() below
+    const g = gridOf(b), u = M.clamp((x - g.x0) / g.sx, 0, g.nx - 1e-6), v = M.clamp((z - g.z0) / g.sz, 0, g.nz - 1e-6), i = Math.floor(u), j = Math.floor(v), fx = u - i, fz = v - j, W = g.nx + 1, H = g.H;
+    const h00 = H[j * W + i], h10 = H[j * W + i + 1], h01 = H[(j + 1) * W + i], h11 = H[(j + 1) * W + i + 1];
+    return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+  }
+  MO._gridH = gridH;
   const base0 = G.City.base;
   G.City.base = G.World.baseFn = function (x, z) {
     const o = base0(x, z);
-    if (o.type === 'concrete') { const b = (C.ENDLESS && C.streamCell(x, z)) || C.blockAt(x, z); if (b) { o.h = C.CURB + moonH(b, x, z); o.type = 'dirt'; } }
+    if (o.type === 'concrete') { const b = (C.ENDLESS && C.streamCell(x, z)) || C.blockAt(x, z); if (b) { o.h = C.CURB + gridH(b, x, z); o.type = 'dirt'; } }
     return o;
   };
   function terrain(fb, b) {
-    const cs = 2.6, x0 = b.cx - C.LXI, z0 = b.cz - C.LZI, nx = Math.ceil(2 * C.LXI / cs), nz = Math.ceil(2 * C.LZI / cs), sx = 2 * C.LXI / nx, sz = 2 * C.LZI / nz;
-    const H = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) H.push(C.CURB + 0.06 + moonH(b, x0 + i * sx, z0 + j * sz)); // 6 cm clear of the lot, so it never shows through
+    const gg = gridOf(b), x0 = gg.x0, z0 = gg.z0, nx = gg.nx, nz = gg.nz, sx = gg.sx, sz = gg.sz;
+    const H = Array.from(gg.H, h => C.CURB + 0.06 + h); // 6 cm clear of the lot, so it never shows through
     const col = new THREE.Color();
     // (v2.6.3) one continuous surface over the whole block. It used to be a flat sheet with the bumpy cells laid on top, and the two
     // fought at a distance: black ragged steps and a mottled, wet look all over the regolith.
